@@ -15,6 +15,8 @@ jobs:
       matrix:
         os: [ubuntu-latest, macos-15]
         python-version: ["3.12", "3.13", "3.14"]
+        # macOS runners are often unavailable: test only the newest Python there on PRs
+        exclude: ${{ fromJSON(github.event_name == 'pull_request' && '[{"os":"macos-15","python-version":"3.12"},{"os":"macos-15","python-version":"3.13"}]' || '[]') }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
