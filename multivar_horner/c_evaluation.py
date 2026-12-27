@@ -1,6 +1,7 @@
 import ctypes
 import os
 import platform
+import re
 import shutil
 import subprocess
 import tempfile
@@ -30,12 +31,25 @@ def compiled_cache_tag() -> str:
     )
 
 
+def read_c_num_ops(path: Path) -> int | None:
+    """Read the operation count without loading the full evaluator source."""
+    try:
+        with path.open("rb") as c_file:
+            header = c_file.readline(64)
+    except OSError:
+        return None
+    match = re.fullmatch(rb"// num_ops: ([0-9]+)\r?\n", header)
+    return int(match[1]) if match else None
+
+
 def write_c_file(
     nr_coeffs: int,
     nr_dims: int,
     path_out: Path,
     factorisation: Tuple[BasePolynomialNode, FactorContainer],
     verbose: bool = False,
+    *,
+    source_required: bool = True,
 ) -> int:
     tree, factor_container = factorisation
 
@@ -82,8 +96,16 @@ def write_c_file(
     instr += "}\n"
     if verbose:
         print(f"writing in file {path_out}")
-    with open(path_out, "w") as c_file:
-        c_file.write(instr)
+    try:
+        # Publish the header and instructions together, as for compiled libraries.
+        with tempfile.TemporaryDirectory(dir=path_out.parent) as temporary_dir:
+            source = Path(temporary_dir) / path_out.name
+            source.write_text(f"// num_ops: {num_ops}\n{instr}", encoding="ascii")
+            source.replace(path_out)
+    except OSError:
+        # A cached library can still be used if its source cache is read-only.
+        if source_required:
+            raise
     return num_ops
 
 

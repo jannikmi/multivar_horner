@@ -471,9 +471,11 @@ class HornerMultivarPolynomial(AbstractPolynomial):
     def recipe_file(self) -> Path:
         return PATH2CACHE / f"numpy_recipe_{hash(self)}.pickle"
 
-    def _write_c_file(self):
+    def _write_c_file(self, *, source_required: bool = True):
         path_out = self.c_file
-        if path_out.exists():
+        num_ops = c_evaluation.read_c_num_ops(path_out)
+        if num_ops is not None:
+            self.num_ops = num_ops
             return
         # for compiling the instructions the factorisation must be computed first
         self._compute_factorisation()
@@ -486,7 +488,12 @@ class HornerMultivarPolynomial(AbstractPolynomial):
                 "initialise class with 'keep_tree=True`"
             )
         self.num_ops = write_c_file(
-            self.num_monomials, self.dim, path_out, factorisation, self.verbose
+            self.num_monomials,
+            self.dim,
+            path_out,
+            factorisation,
+            self.verbose,
+            source_required=source_required,
         )
 
     def get_c_instructions(self) -> str:
@@ -499,6 +506,8 @@ class HornerMultivarPolynomial(AbstractPolynomial):
     def _compile_c_file(self):
         path_out = self.c_file_compiled
         if path_out.exists():
+            # Restore the count even if the source predates the num_ops header.
+            self._write_c_file(source_required=False)
             self.print(f"using existing compiled C file {path_out}")
             return
 
