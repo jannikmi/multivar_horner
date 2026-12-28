@@ -383,11 +383,6 @@ computing the partial derivative of a polynomial
 
 .. note::
 
-    BETA: untested feature
-
-
-.. note::
-
     partial derivatives will be instances of the same parent class
 
 
@@ -402,6 +397,11 @@ computing the partial derivative of a polynomial
     dimension counting starts with 1 -> the first dimension is #1!
 
 
+.. note::
+
+    the derivative with respect to a variable the polynomial does not depend on is the zero polynomial
+
+
 .. code-block:: python
 
     deriv_2 = polynomial.get_partial_derivative(2, compute_representation=True)
@@ -412,12 +412,6 @@ computing the partial derivative of a polynomial
 
 computing the gradient of a polynomial
 ------------------------------------------------
-
-.. note::
-
-    BETA: untested feature
-
-
 
 .. note::
 

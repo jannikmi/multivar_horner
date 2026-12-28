@@ -24,12 +24,18 @@ EVAL_FCT = "eval"
 # evaluates multiple query points with a single call
 EVAL_MANY_FCT = "eval_many"
 C_TYPE_DOUBLE = ctypes.c_double
+# NOTE: higher levels take longer to compile without speeding up the evaluation.
+OPTIMISATION_LEVEL = "-O1"
+# The optimisation must not change the results:
+# do not fuse multiplications and additions, do not replace calls of `pow()`
+COMPILER_FLAGS = (OPTIMISATION_LEVEL, "-ffp-contract=off", "-fno-builtin-pow")
 
 
 def compiled_cache_tag() -> str:
-    """Identify the platform and process architecture of native evaluators."""
+    """Identify the platform, process architecture and optimisation of native evaluators."""
+    pointer_bits = ctypes.sizeof(ctypes.c_void_p) * 8
     return (
-        f"{platform.system()}-{platform.machine()}-{ctypes.sizeof(ctypes.c_void_p) * 8}"
+        f"{platform.system()}-{platform.machine()}-{pointer_bits}{OPTIMISATION_LEVEL}"
     )
 
 
@@ -146,7 +152,8 @@ def compile_c_file(compiler: str, path_in: Path, path_out: Path):
     # Publish only complete, successfully compiled libraries to the cache.
     with tempfile.TemporaryDirectory(dir=path_out.parent) as temporary_dir:
         temporary_output = Path(temporary_dir) / path_out.name
-        cmd = [compiler, "-shared", "-o", str(temporary_output), "-fPIC", str(path_in)]
+        cmd = [compiler, *COMPILER_FLAGS, "-shared", "-fPIC"]
+        cmd.extend(["-o", str(temporary_output), str(path_in)])
         if platform.system() == "Darwin":
             # A compiler installed under Rosetta can default to x86_64 even
             # when Python runs natively on Apple Silicon (and vice versa).
