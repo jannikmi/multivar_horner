@@ -27,7 +27,11 @@ from multivar_horner.global_settings import (
     TYPE_QUERY,
     UINT_DTYPE,
 )
-from multivar_horner.helper_fcts import rectify_query_point, validate_query_point
+from multivar_horner.helper_fcts import (
+    rectify_query_point,
+    to_numba_compatible,
+    validate_query_point,
+)
 from multivar_horner.helpers_fcts_numba import eval_recipe, eval_recipe_many
 
 
@@ -454,6 +458,7 @@ class HornerMultivarPolynomial(AbstractPolynomial):
         #   also in MultivarPolynomial.eval()
         coefficients = self.coefficients.flatten()
         if x.ndim == 2:
+            x = to_numba_compatible(x)
             values = np.empty(len(x), dtype=dtype)
             eval_recipe_many(
                 x,

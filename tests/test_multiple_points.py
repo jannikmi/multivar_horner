@@ -1,4 +1,5 @@
 import copy
+import subprocess
 
 import numpy as np
 import pytest
@@ -8,6 +9,7 @@ from multivar_horner import (
     HornerMultivarPolynomialOpt,
     MultivarPolynomial,
 )
+from multivar_horner.c_evaluation import get_compiler
 from multivar_horner.classes import horner_poly
 
 COEFFICIENTS = [5.0, 1.0, 2.0, 3.0]
@@ -67,6 +69,42 @@ def test_multiple_points(poly, num_points, dtype):
 def test_memory_layouts(poly, view):
     x = view(random_points(10))
     np.testing.assert_allclose(poly(x), expected_values(x), rtol=1e-12, atol=1e-12)
+
+
+def read_only(x):
+    x = x.copy()
+    x.flags.writeable = False
+    return x
+
+
+def unaligned(x):
+    buffer = np.zeros(x.nbytes + 1, dtype=np.uint8)
+    view = buffer[1:].view(x.dtype).reshape(x.shape)
+    view[:] = x
+    return view
+
+
+@pytest.mark.parametrize(
+    "convert",
+    [read_only, unaligned, lambda x: x.astype(x.dtype.newbyteorder())],
+    ids=["read-only", "unaligned", "byte-order"],
+)
+@pytest.mark.parametrize("dtype", [np.float64, np.complex128])
+def test_unusual_arrays(poly, convert, dtype):
+    x = random_points(4, dtype)
+    evaluate = poly.eval if dtype is np.float64 else poly.eval_complex
+    np.testing.assert_allclose(evaluate(convert(x)), evaluate(x), rtol=1e-14)
+
+
+def test_c_code_compiles_with_old_standard(tmp_path, monkeypatch):
+    monkeypatch.setattr(horner_poly, "PATH2CACHE", tmp_path)
+    poly = HornerMultivarPolynomial(
+        COEFFICIENTS, EXPONENTS, rectify_input=True, store_c_instr=True
+    )
+    # the default of older compilers
+    subprocess.run(
+        [get_compiler(), "-std=gnu89", "-fsyntax-only", str(poly.c_file)], check=True
+    )
 
 
 def test_rectify_input(poly):

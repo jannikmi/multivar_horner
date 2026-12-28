@@ -94,3 +94,13 @@ def validate_query_point(x: np.ndarray, dim: int, dtype: Type = FLOAT_DTYPE) -> 
         raise ValueError(
             f"the query point x does not have the required dimensionality {dim}"
         )
+
+
+def to_numba_compatible(x: np.ndarray) -> np.ndarray:
+    """copies arrays not supported by the just in time compiled functions
+
+    their signatures only accept writeable and aligned arrays with native byte order
+    """
+    if x.flags.behaved and x.dtype.isnative:
+        return x
+    return np.array(x, dtype=x.dtype.newbyteorder("="))

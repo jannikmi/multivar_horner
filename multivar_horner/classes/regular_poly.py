@@ -9,7 +9,11 @@ from multivar_horner.global_settings import (
     TYPE_2D_INT,
     TYPE_QUERY,
 )
-from multivar_horner.helper_fcts import rectify_query_point, validate_query_point
+from multivar_horner.helper_fcts import (
+    rectify_query_point,
+    to_numba_compatible,
+    validate_query_point,
+)
 from multivar_horner.helpers_fcts_numba import (
     count_num_ops_naive,
     naive_eval,
@@ -149,6 +153,7 @@ class MultivarPolynomial(AbstractPolynomial):
         if x.ndim == 1:
             return naive_eval(x, coefficients, self.exponents)
 
+        x = to_numba_compatible(x)
         values = np.empty(len(x), dtype=x.dtype)
         naive_eval_many(x, coefficients, self.exponents, values)
         return values

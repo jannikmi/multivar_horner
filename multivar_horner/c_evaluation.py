@@ -55,7 +55,9 @@ def get_eval_many_instructions(nr_coeffs: int, nr_dims: int) -> str:
         f"void {EVAL_MANY_FCT}(const {DOUBLE} *x, const {DOUBLE} *coeffs, "
         f"{DOUBLE} *buffer, {DOUBLE} *out, size_t nr_points)"
         "{\n"
-        "for (size_t i = 0; i < nr_points; i++) {\n"
+        # NOTE: older compilers do not allow declarations inside of the for statement
+        "size_t i;\n"
+        "for (i = 0; i < nr_points; i++) {\n"
         f"memcpy(buffer, coeffs, {nr_coeffs} * sizeof({DOUBLE}));\n"
         f"out[i] = {EVAL_FCT}(({DOUBLE} *)x + i * {nr_dims}, buffer);\n"
         "}\n"
