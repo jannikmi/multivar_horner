@@ -363,6 +363,7 @@ pass an array with one query point per row to evaluate all points at once:
 
 
 For Horner factorised polynomials this is much faster than calling ``eval()`` for every point, because the loop over the points is compiled as well.
+This requires a C compiler or ``Numba`` (``Numba`` in the case of complex query points).
 
 
 evaluating a polynomial at complex query points

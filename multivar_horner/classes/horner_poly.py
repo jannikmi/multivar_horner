@@ -419,7 +419,7 @@ class HornerMultivarPolynomial(AbstractPolynomial):
                 self.print(exc)
                 self.use_c_eval = False
             else:
-                return self._eval_c(x) if np.ndim(x) == 1 else self._eval_c_many(x)
+                return self._eval_c(x)
 
         return self._eval_recipe(x, dtype=FLOAT_DTYPE)
 
@@ -452,13 +452,13 @@ class HornerMultivarPolynomial(AbstractPolynomial):
             self._compile_recipes()
             recipe = self.recipe
 
+        x = to_numba_compatible(x)
         value_array = np.empty(self.value_array_length, dtype=dtype)
         # the coefficients are being stored at the beginning of the value array
         # TODO remove flatten, always store coefficients as a 1D array (also for horner fact.)?!
         #   also in MultivarPolynomial.eval()
         coefficients = self.coefficients.flatten()
         if x.ndim == 2:
-            x = to_numba_compatible(x)
             values = np.empty(len(x), dtype=dtype)
             eval_recipe_many(
                 x,
@@ -503,7 +503,10 @@ class HornerMultivarPolynomial(AbstractPolynomial):
 
     @property
     def c_eval_fct(self):
-        if not hasattr(self, "_c_eval_fct"):
+        # NOTE: faster than checking for the attribute first
+        try:
+            return self._c_eval_fct
+        except AttributeError:
             self._load_c_functions()
         return self._c_eval_fct
 
@@ -513,7 +516,10 @@ class HornerMultivarPolynomial(AbstractPolynomial):
             self._load_c_functions()
         return self._c_eval_many_fct
 
-    def _eval_c(self, x: np.ndarray) -> float:
+    def _eval_c(self, x: np.ndarray) -> Union[float, np.ndarray]:
+        if x.ndim == 2:
+            return self._eval_c_many(x)
+
         self._ensure_compiled()
         # NOTE: copying the buffers is much faster than converting every element.
         # The coefficients must be copied, because the C function overwrites them.
@@ -536,6 +542,11 @@ class HornerMultivarPolynomial(AbstractPolynomial):
         coefficients = np.require(
             self.coefficients, dtype=FLOAT_DTYPE, requirements=requirements
         )
+        # NOTE: the C function would read beyond the end of a shorter array
+        if coefficients.size != self.num_monomials:
+            raise ValueError(
+                f"expected {self.num_monomials} coefficients, but got {coefficients.size}"
+            )
         buffer = np.empty(self.num_monomials, dtype=FLOAT_DTYPE)
         values = np.empty(len(x), dtype=FLOAT_DTYPE)
         self.c_eval_many_fct(

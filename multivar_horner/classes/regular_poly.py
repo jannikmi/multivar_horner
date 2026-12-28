@@ -149,11 +149,11 @@ class MultivarPolynomial(AbstractPolynomial):
         return self._eval_naive(x)
 
     def _eval_naive(self, x: np.ndarray):
+        x = to_numba_compatible(x)
         coefficients = self.coefficients.flatten()
         if x.ndim == 1:
             return naive_eval(x, coefficients, self.exponents)
 
-        x = to_numba_compatible(x)
         values = np.empty(len(x), dtype=x.dtype)
         naive_eval_many(x, coefficients, self.exponents, values)
         return values

@@ -1,5 +1,6 @@
 import copy
 import subprocess
+import sys
 
 import numpy as np
 import pytest
@@ -9,7 +10,11 @@ from multivar_horner import (
     HornerMultivarPolynomialOpt,
     MultivarPolynomial,
 )
-from multivar_horner.c_evaluation import get_compiler
+from multivar_horner.c_evaluation import (
+    COMPILED_C_ENDING,
+    compile_c_file,
+    get_compiler,
+)
 from multivar_horner.classes import horner_poly
 
 COEFFICIENTS = [5.0, 1.0, 2.0, 3.0]
@@ -93,7 +98,10 @@ def unaligned(x):
 def test_unusual_arrays(poly, convert, dtype):
     x = random_points(4, dtype)
     evaluate = poly.eval if dtype is np.float64 else poly.eval_complex
-    np.testing.assert_allclose(evaluate(convert(x)), evaluate(x), rtol=1e-14)
+    for points in (x, x[0]):
+        np.testing.assert_allclose(
+            evaluate(convert(points)), evaluate(points), rtol=1e-14
+        )
 
 
 def test_c_code_compiles_with_old_standard(tmp_path, monkeypatch):
@@ -105,6 +113,42 @@ def test_c_code_compiles_with_old_standard(tmp_path, monkeypatch):
     subprocess.run(
         [get_compiler(), "-std=gnu89", "-fsyntax-only", str(poly.c_file)], check=True
     )
+
+
+def test_wrong_number_of_coefficients(tmp_path, monkeypatch):
+    monkeypatch.setattr(horner_poly, "PATH2CACHE", tmp_path)
+    poly = HornerMultivarPolynomial(
+        COEFFICIENTS, EXPONENTS, rectify_input=True, store_c_instr=True
+    )
+    poly.coefficients = np.ones((2, 1))
+    with pytest.raises(ValueError, match="expected 4 coefficients"):
+        poly(random_points(3))
+
+
+def test_c_functions_of_other_libraries_are_not_called(tmp_path):
+    source = tmp_path / "foreign.c"
+    source.write_text(
+        "double eval(double *x, double *c) {return 42.0;}\n"
+        "double eval_point(double *x, double *c) {return 42.0;}\n"
+    )
+    library = tmp_path / f"foreign{COMPILED_C_ENDING}"
+    compile_c_file(get_compiler(), source, library)
+    # use another process, since the library is being loaded globally
+    script = f"""
+import ctypes
+from pathlib import Path
+import numpy as np
+from multivar_horner import HornerMultivarPolynomial
+from multivar_horner.classes import horner_poly
+horner_poly.PATH2CACHE = Path({str(tmp_path)!r})
+ctypes.CDLL({str(library)!r}, mode=ctypes.RTLD_GLOBAL)
+poly = HornerMultivarPolynomial({COEFFICIENTS}, {EXPONENTS}, rectify_input=True)
+assert poly.use_c_eval
+x = np.array([[-2.0, 3.0, 1.0], [1.0, 1.0, 1.0]])
+assert poly(x).tolist() == [-29.0, 11.0], poly(x)
+assert poly(x[0]) == -29.0
+"""
+    subprocess.run([sys.executable, "-c", script], check=True)
 
 
 def test_rectify_input(poly):

@@ -23,6 +23,9 @@ COEFFS = "c"
 EVAL_FCT = "eval"
 # evaluates multiple query points with a single call
 EVAL_MANY_FCT = "eval_many"
+# contains the actual instructions
+# NOTE: must be static. calls of exported functions could be redirected to a function of another library
+EVAL_POINT_FCT = "eval_point"
 C_TYPE_DOUBLE = ctypes.c_double
 # NOTE: higher levels take longer to compile without speeding up the evaluation.
 OPTIMISATION_LEVEL = "-O1"
@@ -50,14 +53,18 @@ def read_c_num_ops(path: Path) -> int | None:
     return int(match[1]) if match else None
 
 
-def get_eval_many_instructions(nr_coeffs: int, nr_dims: int) -> str:
+def get_exported_functions(nr_coeffs: int, nr_dims: int) -> str:
     """
-    :return: the definition of the function looping over all query points
+    :return: the definitions of the functions evaluating a single point and looping over all query points
 
     NOTE: evaluating a point overwrites the coefficients -> restore them in ``buffer`` for every point.
     The buffer is provided by the caller, because large arrays do not fit on the stack.
     """
     return (
+        f"{DOUBLE} {EVAL_FCT}({DOUBLE} x[{nr_dims}], {DOUBLE} {COEFFS}[{nr_coeffs}])"
+        "{\n"
+        f"return {EVAL_POINT_FCT}(x, {COEFFS});\n"
+        "}\n"
         f"void {EVAL_MANY_FCT}(const {DOUBLE} *x, const {DOUBLE} *coeffs, "
         f"{DOUBLE} *buffer, {DOUBLE} *out, size_t nr_points)"
         "{\n"
@@ -65,7 +72,7 @@ def get_eval_many_instructions(nr_coeffs: int, nr_dims: int) -> str:
         "size_t i;\n"
         "for (i = 0; i < nr_points; i++) {\n"
         f"memcpy(buffer, coeffs, {nr_coeffs} * sizeof({DOUBLE}));\n"
-        f"out[i] = {EVAL_FCT}(({DOUBLE} *)x + i * {nr_dims}, buffer);\n"
+        f"out[i] = {EVAL_POINT_FCT}(({DOUBLE} *)x + i * {nr_dims}, buffer);\n"
         "}\n"
         "}\n"
     )
@@ -88,9 +95,7 @@ def write_c_file(
     instr = "#include <math.h>\n#include <stddef.h>\n#include <string.h>\n"
     # NOTE: the coefficient array will be used to store intermediary results
     # -> copy to use independent instance of array (NO pointer to external array!)
-    func_def = (
-        f"{DOUBLE} {EVAL_FCT}({DOUBLE} x[{nr_dims}], {DOUBLE} {COEFFS}[{nr_coeffs}])"
-    )
+    func_def = f"static {DOUBLE} {EVAL_POINT_FCT}({DOUBLE} x[{nr_dims}], {DOUBLE} {COEFFS}[{nr_coeffs}])"
     # declare function ("header")
     instr += f"{func_def};\n"
     # function definition
@@ -123,7 +128,7 @@ def write_c_file(
     root_idx = tree.value_idx
     instr += f"return {COEFFS}[{root_idx}];\n"
     instr += "}\n"
-    instr += get_eval_many_instructions(nr_coeffs, nr_dims)
+    instr += get_exported_functions(nr_coeffs, nr_dims)
     if verbose:
         print(f"writing in file {path_out}")
     try:
