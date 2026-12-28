@@ -24,8 +24,9 @@ EVAL_FCT = "eval"
 C_TYPE_DOUBLE = ctypes.c_double
 # NOTE: higher levels take longer to compile without speeding up the evaluation.
 OPTIMISATION_LEVEL = "-O1"
-# do not fuse multiplications and additions: keep the results independent of the platform
-COMPILER_FLAGS = (OPTIMISATION_LEVEL, "-ffp-contract=off")
+# The optimisation must not change the results:
+# do not fuse multiplications and additions, do not replace calls of `pow()`
+COMPILER_FLAGS = (OPTIMISATION_LEVEL, "-ffp-contract=off", "-fno-builtin-pow")
 
 
 def compiled_cache_tag() -> str:

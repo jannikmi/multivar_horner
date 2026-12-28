@@ -1,7 +1,7 @@
 import numpy as np
 import pytest
 
-from multivar_horner import HornerMultivarPolynomial
+from multivar_horner import HornerMultivarPolynomial, c_evaluation
 from multivar_horner.classes import horner_poly
 
 
@@ -40,3 +40,22 @@ def test_memory_layout_of_coefficients(poly):
     assert not coefficients.flags.c_contiguous
     changed = poly.change_coefficients(coefficients)
     assert changed._eval_c(np.array([2.0, 5.0])) == 152.0
+
+
+def test_optimisation_does_not_change_the_results(monkeypatch, tmp_path):
+    rng = np.random.default_rng(7)
+    exponents = np.unique(rng.integers(0, 6, size=(200, 4)), axis=0)
+    coefficients = rng.uniform(-1, 1, len(exponents))
+    # differences are rare: many query points are required
+    query_points = rng.uniform(-1, 1, size=(10_000, 4))
+    results = []
+    for flags in (("-O0", "-ffp-contract=off"), c_evaluation.COMPILER_FLAGS):
+        cache = tmp_path / flags[0]
+        cache.mkdir()
+        monkeypatch.setattr(horner_poly, "PATH2CACHE", cache)
+        monkeypatch.setattr(c_evaluation, "COMPILER_FLAGS", flags)
+        poly = HornerMultivarPolynomial(
+            coefficients, exponents, rectify_input=True, store_c_instr=True
+        )
+        results.append([poly._eval_c(x) for x in query_points])
+    np.testing.assert_array_equal(*results)
