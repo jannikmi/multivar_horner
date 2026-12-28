@@ -134,7 +134,6 @@ class AbstractPolynomial(ABC):
         with open(path, "wb") as f:
             f.write(content)
 
-    # TODO test
     def get_partial_derivative(self, i: int, *args, **kwargs) -> "AbstractPolynomial":
         """retrieves a partial derivative
 
@@ -147,6 +146,7 @@ class AbstractPolynomial(ABC):
 
         Returns:
             the partial derivative of this polynomial wrt. the i-th dimension
+            (the zero polynomial if this polynomial does not depend on the i-th dimension)
         """
 
         assert 0 < i <= self.dim, "invalid dimension i given"
@@ -155,6 +155,15 @@ class AbstractPolynomial(ABC):
         # set all the coefficients not depending on the i-th coordinate to 0
         # this simply means not adding them to the list of coefficients of the new polynomial class instance
         active_rows = np.where(self.exponents[:, coord_index] >= 1)[0]
+
+        if len(active_rows) == 0:
+            # a polynomial needs at least one monomial -> represent 0 as a constant
+            return self.__class__(
+                np.zeros((1, 1), dtype=self.coefficients.dtype),
+                np.zeros((1, self.dim), dtype=self.exponents.dtype),
+                *args,
+                **kwargs,
+            )
 
         new_coefficients = self.coefficients[active_rows]
         new_exponents = self.exponents[active_rows, :]

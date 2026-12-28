@@ -18,6 +18,8 @@ __________
   ``numpy+numba`` evaluation if there is no compiler, instead of raising an error.
 * Fix ``unused_variables``, ``total_degree`` and ``euclidean_degree``, which were
   computed along the wrong axis of the exponents.
+* ``get_partial_derivative()`` and ``get_gradient()`` return the zero polynomial for
+  variables the polynomial does not depend on, instead of raising an error.
 * Support NumPy 2.5 (now requires NumPy >=2.2,<2.6).
 * Add ``CITATION.cff`` with the citation metadata of this package.
 
