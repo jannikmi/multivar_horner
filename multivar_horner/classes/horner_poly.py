@@ -130,8 +130,12 @@ class HornerMultivarPolynomial(AbstractPolynomial):
         "_c_eval_fct",
         "ctype_x",
         "ctype_coeff",
-        "root_class",
     ]
+
+    # the class used for finding a factorisation
+    root_class: Type[BasePolynomialNode] = HeuristicFactorisationRoot
+    # distinguishes the cache files of classes which find different factorisations
+    _cache_file_tag: str = ""
 
     # FIXME: creates duplicate entries in Sphinx autodoc
     def __init__(
@@ -150,7 +154,6 @@ class HornerMultivarPolynomial(AbstractPolynomial):
         super().__init__(
             coefficients, exponents, rectify_input, compute_representation, verbose
         )
-        self.root_class: Type = HeuristicFactorisationRoot
         self.keep_tree: bool = keep_tree
         self.value_array_length: int
         self.recipe: Tuple
@@ -459,7 +462,7 @@ class HornerMultivarPolynomial(AbstractPolynomial):
         return p_x
 
     def get_c_file_name(self, ending: str = ".c") -> str:
-        return f"eval_poly_{hash(self)}{ending}"
+        return f"eval_poly{self._cache_file_tag}_{hash(self)}{ending}"
 
     @property
     def c_file(self) -> Path:
@@ -472,7 +475,7 @@ class HornerMultivarPolynomial(AbstractPolynomial):
 
     @property
     def recipe_file(self) -> Path:
-        return PATH2CACHE / f"numpy_recipe_{hash(self)}.pickle"
+        return PATH2CACHE / f"numpy_recipe{self._cache_file_tag}_{hash(self)}.pickle"
 
     def _write_c_file(self, *, source_required: bool = True):
         path_out = self.c_file
@@ -530,15 +533,17 @@ class HornerMultivarPolynomial(AbstractPolynomial):
 class HornerMultivarPolynomialOpt(HornerMultivarPolynomial):
     """a Horner factorised polynomial with an optimal factorisation found by searching all possible factorisations
 
-    Optimality in this context refers to the minimal amount of operations needed for evaluation
-    in comparison to other Horner factorisation (not other factorisatio/optimisation techniques).
+    Optimality in this context refers to the minimal amount of multiplications needed for evaluation
+    in comparison to other Horner factorisations (not other factorisation/optimisation techniques).
 
     NOTES:
 
     * this requires MUCH more computational resources than just trying one factorisation
         (the number of possible factorisations is growing exponentially with the size of the polynomial!).
 
-    * for the small polynomial examples in the current tests, the found factorisations were not superior
+    * the search does not consider that factors which occur more than once are only being computed once.
+        ``num_ops`` can hence be higher than with the default approach in some cases.
     """
 
     root_class = OptimalFactorisationRoot
+    _cache_file_tag = "_opt"

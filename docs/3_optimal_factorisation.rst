@@ -25,7 +25,7 @@ A use case however is to compute and store a minimal representation of a polynom
 
 **NOTES:**
 
-* for the small polynomial examples in the current tests, the results were identical (in terms of #ops) with the approach of just using the default heuristic = trying one factorisation (further analysis needed)!
+* "minimal" refers to the amount of multiplications. The search does not consider that factors which occur more than once are only being computed once. In some cases the reported ``num_ops`` can hence be higher than with the default heuristic. For C evaluation ``num_ops`` additionally includes other operations (e.g. additions).
 * in some cases this approach currently is trying all possible factorisations, because the heuristic in use is too optimistic (= brute force, further analysis and improvements needed)
 * this requires MUCH more computational resources than just trying one factorisation (the number of possible factorisations is growing exponentially with the size of the polynomial!).
 * there are possibly many optimal Horner factorisations of a multivariate polynomial. one could easily adapt this approach to find all optimal Horner factorisations
