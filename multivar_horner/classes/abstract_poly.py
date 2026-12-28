@@ -67,12 +67,13 @@ class AbstractPolynomial(ABC):
 
         self.num_monomials: int = self.exponents.shape[0]
         self.dim: int = self.exponents.shape[1]
+        # NOTE: exponents have the shape (monomials, dimensions)
         self.unused_variables = np.where(
-            ~np.any(self.exponents.astype(BOOL_DTYPE), axis=1)
+            ~np.any(self.exponents.astype(BOOL_DTYPE), axis=0)
         )[0]
-        self.total_degree: int = np.max(np.sum(self.exponents, axis=0))
+        self.total_degree: int = np.max(np.sum(self.exponents, axis=1))
         self.euclidean_degree: float = np.max(
-            np.linalg.norm(self.exponents, ord=2, axis=0)
+            np.linalg.norm(self.exponents, ord=2, axis=1)
         )
         self.maximal_degree: int = np.max(self.exponents)
         self.num_ops: int = 0

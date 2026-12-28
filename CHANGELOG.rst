@@ -16,6 +16,8 @@ __________
   the polynomial has been evaluated.
 * Compile missing C instructions again when evaluating a polynomial, or use the
   ``numpy+numba`` evaluation if there is no compiler, instead of raising an error.
+* Fix ``unused_variables``, ``total_degree`` and ``euclidean_degree``, which were
+  computed along the wrong axis of the exponents.
 * Support NumPy 2.5 (now requires NumPy >=2.2,<2.6).
 * Add ``CITATION.cff`` with the citation metadata of this package.
 
