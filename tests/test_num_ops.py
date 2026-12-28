@@ -3,7 +3,11 @@ import pickle
 import numpy as np
 import pytest
 
-from multivar_horner import HornerMultivarPolynomial, HornerMultivarPolynomialOpt
+from multivar_horner import (
+    HornerMultivarPolynomial,
+    HornerMultivarPolynomialOpt,
+    MultivarPolynomial,
+)
 from multivar_horner.classes import horner_poly
 
 
@@ -55,3 +59,28 @@ def test_num_ops_of_cached_recipe_is_recomputed(monkeypatch, tmp_path):
         *args, rectify_input=True, store_numpy_recipe=True
     )
     assert reused.num_ops == 3
+
+
+def test_factorisations_do_not_need_more_operations(monkeypatch, tmp_path):
+    """compare the canonical form, the heuristic and the optimal factorisation
+
+    NOTE: the optimal factorisation can have a higher ``num_ops`` than the heuristic one,
+    since the search does not consider that repeated factors are only computed once.
+    ``test_optimal_factorisation.py`` compares the cost which is actually being minimised.
+    """
+    monkeypatch.setattr(horner_poly, "PATH2CACHE", tmp_path)
+    # the recipes provide the same count without having to compile C code
+    kwargs = {"rectify_input": True, "store_numpy_recipe": True}
+    rng = np.random.default_rng(0)
+    num_ops = []
+    for _ in range(100):
+        exponents = np.unique(rng.integers(0, 4, size=(6, 3)), axis=0)
+        coefficients = np.ones(len(exponents))
+        canonical = MultivarPolynomial(coefficients, exponents, rectify_input=True)
+        heuristic = HornerMultivarPolynomial(coefficients, exponents, **kwargs)
+        optimal = HornerMultivarPolynomialOpt(coefficients, exponents, **kwargs)
+        assert heuristic.num_ops <= canonical.num_ops
+        assert optimal.num_ops <= canonical.num_ops
+        num_ops.append((canonical.num_ops, heuristic.num_ops, optimal.num_ops))
+    canonical_mean, heuristic_mean, optimal_mean = np.mean(num_ops, axis=0)
+    assert optimal_mean < heuristic_mean < canonical_mean
