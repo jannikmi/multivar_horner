@@ -72,6 +72,26 @@ def test_unwritable_c_source_only_blocks_new_compilation(monkeypatch, tmp_path):
         HornerMultivarPolynomial(*args, rectify_input=True, store_c_instr=True)
 
 
+def test_unsaved_num_ops_is_only_computed_once(monkeypatch, tmp_path):
+    monkeypatch.setattr(horner_poly, "PATH2CACHE", tmp_path)
+    args = ([2.0, 3.0], [[0], [2]])
+    fresh = HornerMultivarPolynomial(*args, rectify_input=True, store_c_instr=True)
+    # A directory at the source path prevents replacement even when running as root.
+    fresh.c_file.unlink()
+    fresh.c_file.mkdir()
+    HornerMultivarPolynomial(*args, rectify_input=True, store_c_instr=True)
+
+    def unexpected_factorisation(self):
+        pytest.fail("the operation count should not be computed again")
+
+    monkeypatch.setattr(
+        HornerMultivarPolynomial, "_compute_factorisation", unexpected_factorisation
+    )
+    reused = HornerMultivarPolynomial(*args, rectify_input=True, store_c_instr=True)
+    assert reused.num_ops == fresh.num_ops > 0
+    assert reused(np.array([4.0])) == 50.0
+
+
 def test_native_cache_ignores_legacy_and_foreign_libraries(monkeypatch, tmp_path):
     monkeypatch.setattr(horner_poly, "PATH2CACHE", tmp_path)
     poly = HornerMultivarPolynomial(
