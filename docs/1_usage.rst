@@ -304,6 +304,11 @@ to load again:
     polynomial = load_pickle(path)
 
 
+the cached instructions are not part of the exported file.
+If they are missing (e.g. on another machine), they will be compiled again for the first evaluation.
+Without a C compiler ``numpy+numba`` evaluation will be used.
+
+
 
 evaluating a polynomial
 -----------------------
