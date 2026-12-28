@@ -4,6 +4,9 @@ Changelog
 Unreleased
 __________
 
+* ``eval()`` and ``eval_complex()`` accept multiple query points at once, given as an array
+  with shape ``(num_points, dim)``. For Horner polynomials this is much
+  faster than evaluating the points one by one.
 * Restore ``num_ops`` when cached C evaluators are reused, instead of reporting 0.
 * ``num_ops`` now is the amount of multiplications for every evaluation method. With C
   evaluation it also included additions and counted exponentiations differently. With

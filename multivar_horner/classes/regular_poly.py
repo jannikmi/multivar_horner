@@ -1,9 +1,20 @@
+from typing import Union
+
 import numpy as np
 
 from multivar_horner.classes.horner_poly import AbstractPolynomial
-from multivar_horner.global_settings import COMPLEX_DTYPE, TYPE_1D_FLOAT, TYPE_2D_INT
+from multivar_horner.global_settings import (
+    COMPLEX_DTYPE,
+    TYPE_1D_FLOAT,
+    TYPE_2D_INT,
+    TYPE_QUERY,
+)
 from multivar_horner.helper_fcts import rectify_query_point, validate_query_point
-from multivar_horner.helpers_fcts_numba import count_num_ops_naive, naive_eval
+from multivar_horner.helpers_fcts_numba import (
+    count_num_ops_naive,
+    naive_eval,
+    naive_eval_many,
+)
 
 
 class MultivarPolynomial(AbstractPolynomial):
@@ -87,42 +98,57 @@ class MultivarPolynomial(AbstractPolynomial):
         self.representation = representation
         return self.representation
 
-    def eval(self, x: TYPE_1D_FLOAT, rectify_input: bool = False) -> float:
+    def eval(
+        self, x: TYPE_QUERY, rectify_input: bool = False
+    ) -> Union[float, np.ndarray]:
         """computes the value of the polynomial at query point x
 
         makes use of fast ``Numba`` just in time compiled functions
 
         Args:
             x: ndarray of floats with shape = [self.dim] representing the query point
+                or with shape = [num_points, self.dim] representing multiple query points
             rectify_input: bool, default=False
                 whether to convert coefficients and exponents into compatible numpy arrays
                 with this set to True, the query point x can be given in standard python arrays
 
         Returns:
              the value of the polynomial at point x
+             or an ndarray with shape [num_points] in the case of multiple query points
 
         Raises:
             TypeError: if x is not given as ndarray of dtype float
-            ValueError: if x does not have the shape ``[self.dim]``
+            ValueError: if x does not have the shape ``[self.dim]`` or ``[num_points, self.dim]``
         """
         if rectify_input:
             x = rectify_query_point(x)
         validate_query_point(x, self.dim)
 
-        return naive_eval(x, self.coefficients.flatten(), self.exponents)
+        return self._eval_naive(x)
 
-    def eval_complex(self, x: np.ndarray) -> COMPLEX_DTYPE:
+    def eval_complex(self, x: np.ndarray) -> Union[COMPLEX_DTYPE, np.ndarray]:
         """computes the value of the polynomial at a complex query point x
 
         Args:
-            x: the query point given as numpy complex type
+            x: the query point given as numpy complex type with shape = [self.dim]
+                or multiple query points with shape = [num_points, self.dim]
 
         Returns:
              the complex value of the polynomial at point x
+             or an ndarray with shape [num_points] in the case of multiple query points
 
         Raises:
             TypeError: if x is not given as ndarray of dtype complex
-            ValueError: if x does not have the shape ``[self.dim]``
+            ValueError: if x does not have the shape ``[self.dim]`` or ``[num_points, self.dim]``
         """
         validate_query_point(x, self.dim, dtype=COMPLEX_DTYPE)
-        return naive_eval(x, self.coefficients.flatten(), self.exponents)
+        return self._eval_naive(x)
+
+    def _eval_naive(self, x: np.ndarray):
+        coefficients = self.coefficients.flatten()
+        if x.ndim == 1:
+            return naive_eval(x, coefficients, self.exponents)
+
+        values = np.empty(len(x), dtype=x.dtype)
+        naive_eval_many(x, coefficients, self.exponents, values)
+        return values

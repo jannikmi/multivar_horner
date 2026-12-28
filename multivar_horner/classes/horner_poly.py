@@ -1,7 +1,7 @@
 import ctypes
 import pickle
 from pathlib import Path
-from typing import Callable, Tuple, Type, TypeVar
+from typing import Callable, Tuple, Type, Union
 
 import numpy as np
 
@@ -24,13 +24,11 @@ from multivar_horner.global_settings import (
     COMPLEX_DTYPE,
     FLOAT_DTYPE,
     PATH2CACHE,
-    TYPE_1D_FLOAT,
+    TYPE_QUERY,
     UINT_DTYPE,
 )
 from multivar_horner.helper_fcts import rectify_query_point, validate_query_point
-from multivar_horner.helpers_fcts_numba import eval_recipe
-
-T = TypeVar("T")
+from multivar_horner.helpers_fcts_numba import eval_recipe, eval_recipe_many
 
 
 class HornerMultivarPolynomial(AbstractPolynomial):
@@ -126,6 +124,7 @@ class HornerMultivarPolynomial(AbstractPolynomial):
         "use_c_eval",
         "recipe",
         "_c_eval_fct",
+        "_c_eval_many_fct",
         "ctype_x",
         "ctype_coeff",
     ]
@@ -157,6 +156,7 @@ class HornerMultivarPolynomial(AbstractPolynomial):
         self.recipe: Tuple
 
         self._c_eval_fct: Callable
+        self._c_eval_many_fct: Callable
         self._set_ctypes()
 
         self._configure_evaluation(store_c_instr, store_numpy_recipe)
@@ -176,7 +176,7 @@ class HornerMultivarPolynomial(AbstractPolynomial):
     def __getstate__(self):
         """exclude the ctypes objects, since they can neither be pickled nor copied"""
         instance_dict, slots = super().__getstate__()
-        for name in ("ctype_x", "ctype_coeff", "_c_eval_fct"):
+        for name in ("ctype_x", "ctype_coeff", "_c_eval_fct", "_c_eval_many_fct"):
             slots.pop(name, None)
         return instance_dict, slots
 
@@ -379,22 +379,26 @@ class HornerMultivarPolynomial(AbstractPolynomial):
         # do not rely on the stored count: earlier versions counted differently
         self.num_ops = self._count_recipe_multiplications()
 
-    def eval(self, x: TYPE_1D_FLOAT, rectify_input: bool = False) -> float:
+    def eval(
+        self, x: TYPE_QUERY, rectify_input: bool = False
+    ) -> Union[float, np.ndarray]:
         """computes the value of the polynomial at query point x
 
         either uses C  or numpy+Numba evaluation
 
         Args:
             x: ndarray of floats with shape = [self.dim] representing the query point
+                or with shape = [num_points, self.dim] representing multiple query points
             rectify_input: whether to convert coefficients and exponents into compatible numpy arrays
                 with this set to True, the query point x can be given in standard python arrays
 
         Returns:
              the value of the polynomial at point x
+             or an ndarray with shape [num_points] in the case of multiple query points
 
         Raises:
             TypeError: if x is not given as ndarray of dtype float
-            ValueError: if x does not have the shape ``[self.dim]``
+            ValueError: if x does not have the shape ``[self.dim]`` or ``[num_points, self.dim]``
         """
         if rectify_input:
             x = rectify_query_point(x)
@@ -411,28 +415,30 @@ class HornerMultivarPolynomial(AbstractPolynomial):
                 self.print(exc)
                 self.use_c_eval = False
             else:
-                return self._eval_c(x)
+                return self._eval_c(x) if np.ndim(x) == 1 else self._eval_c_many(x)
 
         return self._eval_recipe(x, dtype=FLOAT_DTYPE)
 
-    def eval_complex(self, x: np.ndarray) -> COMPLEX_DTYPE:
+    def eval_complex(self, x: np.ndarray) -> Union[COMPLEX_DTYPE, np.ndarray]:
         """computes the value of the polynomial at a complex query point x
 
         Args:
-            x: the query point given as numpy complex type
+            x: the query point given as numpy complex type with shape = [self.dim]
+                or multiple query points with shape = [num_points, self.dim]
 
         Returns:
              the complex value of the polynomial at point x
+             or an ndarray with shape [num_points] in the case of multiple query points
 
         Raises:
             TypeError: if x is not given as ndarray of dtype complex
-            ValueError: if x does not have the shape ``[self.dim]``
+            ValueError: if x does not have the shape ``[self.dim]`` or ``[num_points, self.dim]``
         """
         validate_query_point(x, self.dim, dtype=COMPLEX_DTYPE)
         return self._eval_recipe(x, dtype=COMPLEX_DTYPE)
 
-    def _eval_recipe(self, x: TYPE_1D_FLOAT, dtype: Type[T]) -> T:
-        """computes the value of the polynomial at query point x
+    def _eval_recipe(self, x: np.ndarray, dtype: Type):
+        """computes the value of the polynomial at one or multiple query points x
 
         makes use of fast ``Numba`` just in time compiled functions
         """
@@ -446,7 +452,20 @@ class HornerMultivarPolynomial(AbstractPolynomial):
         # the coefficients are being stored at the beginning of the value array
         # TODO remove flatten, always store coefficients as a 1D array (also for horner fact.)?!
         #   also in MultivarPolynomial.eval()
-        value_array[: self.num_monomials] = self.coefficients.flatten()
+        coefficients = self.coefficients.flatten()
+        if x.ndim == 2:
+            values = np.empty(len(x), dtype=dtype)
+            eval_recipe_many(
+                x,
+                coefficients.astype(dtype),
+                value_array,
+                *recipe,
+                self.root_value_idx,
+                values,
+            )
+            return values
+
+        value_array[: self.num_monomials] = coefficients
         return eval_recipe(
             x,
             value_array,
@@ -463,21 +482,33 @@ class HornerMultivarPolynomial(AbstractPolynomial):
         if not hasattr(self, "_c_eval_fct") and not self.c_file_compiled.exists():
             self._compile_c_file()
 
+    def _load_c_functions(self):
+        cdll = ctypes.CDLL(str(self.c_file_compiled))
+        fct = getattr(cdll, c_evaluation.EVAL_FCT)
+        fct.argtypes = (self.ctype_x, self.ctype_coeff)
+        fct.restype = c_evaluation.C_TYPE_DOUBLE
+
+        fct_many = getattr(cdll, c_evaluation.EVAL_MANY_FCT)
+        # pointers to: x, coefficients, buffer, output
+        fct_many.argtypes = (ctypes.c_void_p,) * 4 + (ctypes.c_size_t,)
+        fct_many.restype = None
+
+        self._c_eval_fct = fct
+        self._c_eval_many_fct = fct_many
+
     @property
     def c_eval_fct(self):
-        try:
-            return self._c_eval_fct
-        except AttributeError:
-            compiled_file = self.c_file_compiled
-            cdll = ctypes.CDLL(str(compiled_file))
-            fct = getattr(cdll, c_evaluation.EVAL_FCT)
-            fct.argtypes = (self.ctype_x, self.ctype_coeff)
-            fct.restype = c_evaluation.C_TYPE_DOUBLE
-            self._c_eval_fct = fct
-
+        if not hasattr(self, "_c_eval_fct"):
+            self._load_c_functions()
         return self._c_eval_fct
 
-    def _eval_c(self, x: TYPE_1D_FLOAT) -> float:
+    @property
+    def c_eval_many_fct(self):
+        if not hasattr(self, "_c_eval_many_fct"):
+            self._load_c_functions()
+        return self._c_eval_many_fct
+
+    def _eval_c(self, x: np.ndarray) -> float:
         self._ensure_compiled()
         x_typed = self.ctype_x(*x)
         coeffs = self.coefficients.flatten()
@@ -486,8 +517,30 @@ class HornerMultivarPolynomial(AbstractPolynomial):
         p_x = self.c_eval_fct(x_typed, coeffs_typed)
         return p_x
 
+    def _eval_c_many(self, x: np.ndarray) -> np.ndarray:
+        """computes the values of the polynomial at all query points (rows of x) with a single C call"""
+        self._ensure_compiled()
+        # the C function requires plain, gapless arrays (e.g. no transposed or sliced views)
+        requirements = ("C_CONTIGUOUS", "ALIGNED")
+        x = np.require(x, dtype=FLOAT_DTYPE, requirements=requirements)
+        coefficients = np.require(
+            self.coefficients, dtype=FLOAT_DTYPE, requirements=requirements
+        )
+        buffer = np.empty(self.num_monomials, dtype=FLOAT_DTYPE)
+        values = np.empty(len(x), dtype=FLOAT_DTYPE)
+        self.c_eval_many_fct(
+            x.ctypes.data,
+            coefficients.ctypes.data,
+            buffer.ctypes.data,
+            values.ctypes.data,
+            len(x),
+        )
+        return values
+
     def get_c_file_name(self, ending: str = ".c") -> str:
-        return f"eval_poly{self._cache_file_tag}_{hash(self)}{ending}"
+        # NOTE: increase the version whenever the generated C functions change,
+        # in order to not reuse incompatible cached files
+        return f"eval_poly_v2{self._cache_file_tag}_{hash(self)}{ending}"
 
     @property
     def c_file(self) -> Path:

@@ -2,7 +2,7 @@ import abc
 import pickle
 from abc import ABC, abstractmethod
 from copy import deepcopy
-from typing import List
+from typing import List, Union
 
 import numpy as np
 
@@ -13,6 +13,7 @@ from multivar_horner.global_settings import (
     DEFAULT_PICKLE_FILE_NAME,
     TYPE_1D_FLOAT,
     TYPE_2D_INT,
+    TYPE_QUERY,
 )
 from multivar_horner.helper_fcts import (
     rectify_coefficients,
@@ -84,7 +85,7 @@ class AbstractPolynomial(ABC):
     def __repr__(self):
         return self.representation
 
-    def __call__(self, *args, **kwargs) -> float:
+    def __call__(self, *args, **kwargs) -> Union[float, np.ndarray]:
         return self.eval(*args, **kwargs)
 
     def __hash__(self):
@@ -220,24 +221,26 @@ class AbstractPolynomial(ABC):
     @abstractmethod
     def eval(
         self,
-        x: TYPE_1D_FLOAT,
+        x: TYPE_QUERY,
         rectify_input: bool = False,
-    ) -> float:
+    ) -> Union[float, np.ndarray]:
         pass
 
     @abstractmethod
-    def eval_complex(self, x: np.ndarray) -> COMPLEX_DTYPE:
+    def eval_complex(self, x: np.ndarray) -> Union[COMPLEX_DTYPE, np.ndarray]:
         """computes the value of the polynomial at a complex query point x
 
         Args:
-            x: the query point given as numpy complex type
+            x: the query point given as numpy complex type with shape = [self.dim]
+                or multiple query points with shape = [num_points, self.dim]
 
         Returns:
              the complex value of the polynomial at point x
+             or an ndarray with shape [num_points] in the case of multiple query points
 
         Raises:
             TypeError: if x is not given as ndarray of dtype complex
-            ValueError: if x does not have the shape ``[self.dim]``
+            ValueError: if x does not have the shape ``[self.dim]`` or ``[num_points, self.dim]``
         """
         pass
 

@@ -21,6 +21,8 @@ DOUBLE = "double"
 FACTORS = "f"
 COEFFS = "c"
 EVAL_FCT = "eval"
+# evaluates multiple query points with a single call
+EVAL_MANY_FCT = "eval_many"
 C_TYPE_DOUBLE = ctypes.c_double
 
 
@@ -42,6 +44,25 @@ def read_c_num_ops(path: Path) -> int | None:
     return int(match[1]) if match else None
 
 
+def get_eval_many_instructions(nr_coeffs: int, nr_dims: int) -> str:
+    """
+    :return: the definition of the function looping over all query points
+
+    NOTE: evaluating a point overwrites the coefficients -> restore them in ``buffer`` for every point.
+    The buffer is provided by the caller, because large arrays do not fit on the stack.
+    """
+    return (
+        f"void {EVAL_MANY_FCT}(const {DOUBLE} *x, const {DOUBLE} *coeffs, "
+        f"{DOUBLE} *buffer, {DOUBLE} *out, size_t nr_points)"
+        "{\n"
+        "for (size_t i = 0; i < nr_points; i++) {\n"
+        f"memcpy(buffer, coeffs, {nr_coeffs} * sizeof({DOUBLE}));\n"
+        f"out[i] = {EVAL_FCT}(({DOUBLE} *)x + i * {nr_dims}, buffer);\n"
+        "}\n"
+        "}\n"
+    )
+
+
 def write_c_file(
     nr_coeffs: int,
     nr_dims: int,
@@ -56,7 +77,7 @@ def write_c_file(
     # count and return the required amount of multiplications
     num_ops = 0
 
-    instr = "#include <math.h>\n"
+    instr = "#include <math.h>\n#include <stddef.h>\n#include <string.h>\n"
     # NOTE: the coefficient array will be used to store intermediary results
     # -> copy to use independent instance of array (NO pointer to external array!)
     func_def = (
@@ -94,6 +115,7 @@ def write_c_file(
     root_idx = tree.value_idx
     instr += f"return {COEFFS}[{root_idx}];\n"
     instr += "}\n"
+    instr += get_eval_many_instructions(nr_coeffs, nr_dims)
     if verbose:
         print(f"writing in file {path_out}")
     try:
