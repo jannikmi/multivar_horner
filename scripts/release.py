@@ -6,7 +6,7 @@ Usage::
 
 Updates the version in ``pyproject.toml`` and the ``version`` and ``date-released``
 entries in ``CITATION.cff``. The release date defaults to today.
-Add the corresponding entry ("<version> (<date>)") to ``CHANGELOG.rst`` manually
+Rename the "Unreleased" section in ``CHANGELOG.rst`` to "<version> (<date>)" manually
 and check the result with ``python scripts/validate_release.py``.
 """
 

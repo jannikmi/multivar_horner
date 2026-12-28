@@ -1,6 +1,14 @@
 Changelog
 =========
 
+Unreleased
+__________
+
+* Restore ``num_ops`` when cached C evaluators are reused, instead of reporting 0.
+* Support NumPy 2.5 (now requires NumPy >=2.2,<2.6).
+* Add ``CITATION.cff`` with the citation metadata of this package.
+
+
 3.2.1 (2026-09-17)
 __________________
 

@@ -62,7 +62,8 @@ If you are proposing a feature:
 Changelog, Issues and Future Work
 ---------------------------------
 
-* ``CHANGELOG.rst`` only contains entries of released versions. Do not add TODOs or ideas to it.
+* Document notable changes in the "Unreleased" section at the top of ``CHANGELOG.rst`` as part of the pull request.
+  Do not add TODOs or ideas to it.
 * Concrete tasks and bugs are tracked as `Github Issues`_.
 * The "Future work" section in the documentation (``docs/2_about.rst``) only lists ideas without a GitHub issue.
   Once an issue is created for an item, remove the item from the documentation.
@@ -73,7 +74,8 @@ Releases
 
 The version of the package is stored in ``pyproject.toml`` and ``CITATION.cff``. To prepare a release:
 
-* Add an entry ``<version> (<YYYY-MM-DD>)`` at the top of ``CHANGELOG.rst``.
+* Rename the "Unreleased" section in ``CHANGELOG.rst`` to ``<version> (<YYYY-MM-DD>)`` and adjust its underline.
+  The next notable change adds a new "Unreleased" section above it.
 * Run ``python scripts/release.py <version> --date <YYYY-MM-DD>`` to set the version
   in ``pyproject.toml`` and the ``version`` and ``date-released`` in ``CITATION.cff``.
 * Run ``python scripts/validate_release.py`` to check that all release metadata is consistent.
