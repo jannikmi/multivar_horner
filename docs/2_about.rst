@@ -79,7 +79,7 @@ Even though the amount of operations required for evaluating the polynomials gro
 
 .. figure:: _static/num_ops_growth.png
 
-    amount of operations required to evaluate randomly generated polynomials.
+    amount of operations (multiplications) required to evaluate randomly generated polynomials.
 
 
 
@@ -128,6 +128,12 @@ Speed tests
 The following speed benchmarks have been performed on a 2017 MacBook Pro: 4x2,8 GHz Intel Core i7 CPU, 16 GB 2133 MHz LPDDR3 RAM, macOS 10.13 High Sierra.
 The software versions in use were: ``multivar_horner 2.0.0``, ``python 3.8.2``, ``numpy 1.18.1`` and ``numba 0.48.0``
 Both evaluation algorithms (with and without Horner factorisation) make use of ``Numba`` just in time compiled functions.
+
+.. note::
+
+    the column "# operations" uses the counting method of version 2.0.0, which also included additions
+    and counted exponentiations as a single operation.
+    The values are hence not comparable to the current ``num_ops``, which only counts multiplications.
 
 
 

@@ -151,11 +151,8 @@ class ScalarFactor(AbstractFactor):
 
     @property
     def num_ops(self) -> int:
-        # the number of instructions required for computing the value
-        if self.exponent > 1:
-            return 2
-        else:
-            return 1
+        # count exponentiations as exponent-1 multiplications
+        return int(self.exponent) - 1
 
     def compute(self, x, value_array):
         value_array[self.value_idx] = x[self.dimension] ** self.exponent
@@ -222,7 +219,7 @@ class MonomialFactor(AbstractFactor):
 
     @property
     def num_ops(self):
-        # count the number of instructions done during compute (during eval() only looks up the computed value)
+        # count the multiplications done during compute (during eval() only looks up the computed value)
         return len(self.scalar_factors) - 1  # product of all scalar factors
 
     def compute(self, x, value_array):
