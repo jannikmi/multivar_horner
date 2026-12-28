@@ -109,7 +109,6 @@ class FactorisationNode:
             ]
             op_recipe += [ID_ADD]
 
-        self.num_ops = len(tree_recipe) + len(op_recipe)
         return tree_recipe, op_recipe
 
     def get_instructions(self, coeff_array: str, factor_array: str) -> str:
@@ -137,7 +136,6 @@ class FactorisationNode:
             # ADD this value to the value of node 1
             source = node2.value_idxs[0]
             instr += f"{target_instr} += {coeff_array}[{source}];\n"
-            self.num_ops += 1
 
         return instr
 
@@ -421,7 +419,6 @@ class BasePolynomialNode:
                 ]
                 op_recipe += [ID_ADD]
 
-        self.num_ops = len(tree_recipe) + len(op_recipe)
         return tree_recipe, op_recipe
 
     def get_instructions(self, coeff_array: str, factor_array: str) -> str:
@@ -464,7 +461,6 @@ class BasePolynomialNode:
 
             # add this value to the previously computed value (stored at the first coeff idx)
             instr += f"{first_target_instr}  += {coeff_array}[{target}];\n"
-            self.num_ops += 1
 
         return instr
 

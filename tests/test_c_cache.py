@@ -11,7 +11,7 @@ from multivar_horner.classes import horner_poly
 @pytest.mark.parametrize(
     "args, ops, value",
     [
-        (([2.0, 3.0], [[0], [2]]), 4, 50.0),
+        (([2.0, 3.0], [[0], [2]]), 2, 50.0),
         (([3.0], [[0]]), 0, 3.0),
     ],
     ids=["quadratic", "constant"],

@@ -31,7 +31,8 @@ class MultivarPolynomial(AbstractPolynomial):
         dim: the dimensionality m of the polynomial
             NOTE: the polynomial needs not to actually depend on all m dimensions
         unused_variables: the dimensions the polynomial does not depend on
-        num_ops: the amount of mathematical operations required to evaluate the polynomial in this representation
+        num_ops: the amount of multiplications required to evaluate the polynomial in this representation
+            (:math:`x^e` counts as e-1 multiplications, additions are not counted)
         representation: a human readable string visualising the polynomial representation
 
     Raises:

@@ -53,7 +53,7 @@ def write_c_file(
 ) -> int:
     tree, factor_container = factorisation
 
-    # count and return the required amount of operations
+    # count and return the required amount of multiplications
     num_ops = 0
 
     instr = "#include <math.h>\n"
