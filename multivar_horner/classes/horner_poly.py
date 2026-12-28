@@ -1,7 +1,7 @@
 import ctypes
 import pickle
 from pathlib import Path
-from typing import Callable, Dict, Tuple, Type, TypeVar
+from typing import Callable, Tuple, Type, TypeVar
 
 import numpy as np
 
@@ -31,9 +31,6 @@ from multivar_horner.helper_fcts import rectify_query_point, validate_query_poin
 from multivar_horner.helpers_fcts_numba import eval_recipe
 
 T = TypeVar("T")
-
-# operation counts which could not be persisted, because the C source cache is not writable
-_UNSAVED_NUM_OPS: Dict[Path, int] = {}
 
 
 class HornerMultivarPolynomial(AbstractPolynomial):
@@ -477,8 +474,6 @@ class HornerMultivarPolynomial(AbstractPolynomial):
     def _write_c_file(self, *, source_required: bool = True):
         path_out = self.c_file
         num_ops = c_evaluation.read_c_num_ops(path_out)
-        if num_ops is None and not source_required:
-            num_ops = _UNSAVED_NUM_OPS.get(path_out)
         if num_ops is not None:
             self.num_ops = num_ops
             return
@@ -500,9 +495,6 @@ class HornerMultivarPolynomial(AbstractPolynomial):
             self.verbose,
             source_required=source_required,
         )
-        if not source_required and c_evaluation.read_c_num_ops(path_out) is None:
-            # avoid repeating the expensive factorisation for every new instance
-            _UNSAVED_NUM_OPS[path_out] = self.num_ops
 
     def get_c_instructions(self) -> str:
         path = self.c_file
