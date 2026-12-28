@@ -20,6 +20,8 @@ __________
   computed along the wrong axis of the exponents.
 * ``get_partial_derivative()`` and ``get_gradient()`` return the zero polynomial for
   variables the polynomial does not depend on, instead of raising an error.
+* Speed up ``eval()`` with C evaluation, especially for polynomials with many
+  monomials. Compiling large polynomials for the first time takes longer.
 * Support NumPy 2.5 (now requires NumPy >=2.2,<2.6).
 * Add ``CITATION.cff`` with the citation metadata of this package.
 

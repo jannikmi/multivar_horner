@@ -479,9 +479,14 @@ class HornerMultivarPolynomial(AbstractPolynomial):
 
     def _eval_c(self, x: TYPE_1D_FLOAT) -> float:
         self._ensure_compiled()
-        x_typed = self.ctype_x(*x)
-        coeffs = self.coefficients.flatten()
-        coeffs_typed = self.ctype_coeff(*coeffs)
+        # NOTE: copying the buffers is much faster than converting every element.
+        # The coefficients must be copied, because the C function overwrites them.
+        x_typed = self.ctype_x.from_buffer_copy(
+            np.ascontiguousarray(x, dtype=FLOAT_DTYPE)
+        )
+        coeffs_typed = self.ctype_coeff.from_buffer_copy(
+            np.ascontiguousarray(self.coefficients, dtype=FLOAT_DTYPE)
+        )
 
         p_x = self.c_eval_fct(x_typed, coeffs_typed)
         return p_x
