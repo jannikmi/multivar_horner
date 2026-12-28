@@ -11,7 +11,6 @@ from multivar_horner.helpers_fcts_numba import (
     count_num_ops_naive,
     count_usage,
     factor_num_ops,
-    num_ops_1D_horner,
 )
 
 
@@ -110,7 +109,6 @@ class FactorisationNode:
             ]
             op_recipe += [ID_ADD]
 
-        self.num_ops = len(tree_recipe) + len(op_recipe)
         return tree_recipe, op_recipe
 
     def get_instructions(self, coeff_array: str, factor_array: str) -> str:
@@ -138,7 +136,6 @@ class FactorisationNode:
             # ADD this value to the value of node 1
             source = node2.value_idxs[0]
             instr += f"{target_instr} += {coeff_array}[{source}];\n"
-            self.num_ops += 1
 
         return instr
 
@@ -161,8 +158,9 @@ class OptimalFactorisationNode(FactorisationNode):
         self.update_properties()
 
     def update_properties(self):
+        # computing the factor and multiplying the factorised polynomial with it
         self.cost_estimate = (
-            factor_num_ops(*self.factor) + self.node1_fact.cost_estimate
+            factor_num_ops(*self.factor) + 1 + self.node1_fact.cost_estimate
         )
         self.factorisation_measure = self.node1_fact.factorisation_measure
 
@@ -421,7 +419,6 @@ class BasePolynomialNode:
                 ]
                 op_recipe += [ID_ADD]
 
-        self.num_ops = len(tree_recipe) + len(op_recipe)
         return tree_recipe, op_recipe
 
     def get_instructions(self, coeff_array: str, factor_array: str) -> str:
@@ -464,7 +461,6 @@ class BasePolynomialNode:
 
             # add this value to the previously computed value (stored at the first coeff idx)
             instr += f"{first_target_instr}  += {coeff_array}[{target}];\n"
-            self.num_ops += 1
 
         return instr
 
@@ -521,13 +517,14 @@ class OptimalPolynomialNode(BasePolynomialNode):
 
     def estimate_cost(self):
         """
-        :return: the estimated amount of operations required needed when evaluating this polynomial in fully
+        :return: the estimated amount of multiplications needed when evaluating this polynomial in fully
             factorized form. true amount when fully factorized otherwise a lower bound.
 
-        Every existing factor (represented by exponents) has to be evaluated, which minimally
-        requires the amount of operations all respective 1D-Horner factorisations would take.
-        NOTE: not counting the amount of ADD operations and operations needed because of the coefficients,
-            since they stay constant in sum irrespective of the factorisation (= number of monomials)
+        Every variable has to be multiplied at least as often as its highest exponent.
+        This bound must never exceed the true amount, otherwise the search could discard the optimal factorisation.
+        NOTE: not counting the amount of ADD operations, since it is independent of the factorisation
+        NOTE: the multiplications with the coefficients are included, their amount does depend on the factorisation:
+            e.g. x + x y = x (1 + y) requires one less
 
         TODO: improvement idea: more ops certainly needed when exponents appear multiple times in exponent vectors
          (monomials are unique) and can hence by definition not be fully factorized... but do not count multiple times
@@ -537,11 +534,7 @@ class OptimalPolynomialNode(BasePolynomialNode):
             # the actual operation count can be computed:
             self.cost_estimate = count_num_ops_naive(self.exponents)
         else:
-            # count one multiplication with the coefficients for each monomial
-            heuristic = np.count_nonzero(np.any(self.exponents, axis=1))
-            for dim_unique_exp in self.unique_exponents:
-                heuristic += num_ops_1D_horner(dim_unique_exp)
-            self.cost_estimate = heuristic
+            self.cost_estimate = np.sum(np.max(self.exponents, axis=0))
 
     def get_all_options(self):
         """
@@ -649,7 +642,8 @@ class OptimalFactorisationRoot(OptimalPolynomialNode):
         their lowest possible amount of operations needed for evaluation (heuristic)
         iteratively factorize the most promising factorisation further until a full factorisation has been found
 
-    guaranteed to yield a factorisation with the minimal amount of operations required during evaluation (optimal)
+    guaranteed to yield a factorisation with the minimal amount of multiplications required during evaluation (optimal)
+    NOTE: this does not consider that factors which occur more than once are only being computed once
     memory and time consumption is much higher than with using a heuristic to pick a single factorisation
 
     TODO improvement: analyse and optimize runtime of optimal factorisation search

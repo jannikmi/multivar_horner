@@ -128,45 +128,6 @@ def eval_recipe(
     return value_array[root_value_address]  # return value of the root node
 
 
-@njit(UINT(UINT_1D), cache=True)
-def num_ops_1D_horner(unique_exponents):
-    """
-    :param unique_exponents: np array of unique exponents sorted in increasing order without 0
-    :return: the number of operations of the one dimensional Horner factorisation
-        without counting additions (just MUL & POW) and without considering the coefficients
-    do not count additions and exponentiations. just multiplications
-    do not consider the multiplications with the coefficients (amount stays constant)
-
-
-    NOTE: in 1D the Horner factorisation is both unique and optimal (minimal amount of operations)
-    -> gives a lower bound for the amount of required operations
-    (=required property for usage as cost estimation heuristic)
-    """
-    nr_unique_exponents = unique_exponents.shape[0]
-    # assert not np.any(unique_exponents == 0), "the exponent 0 must not be present"
-    if nr_unique_exponents == 0:
-        return 0
-
-    # one MUL operation is required !between! all factors in the factorisation chain
-    # the amount of factors (= "length of factorisation chain") is equal to the amount of unique existing exponents
-    num_ops = -1
-
-    # start with exponent 0 (not in unique exponents)
-    # the difference between one and the next exponent determines if a POW operation is needed to evaluate a factor
-    # unique exponents are sorted: prev_exp < exp
-    prev_exp = 0
-    for i in range(nr_unique_exponents):
-        exp = unique_exponents[i]
-        # the exponents MUST increase -> count at least one operation (multiplication)
-        # for every exponent difference >1
-        # count exponent-1 additional multiplications for computing the exponentiations
-        exp_diff = exp - prev_exp
-        num_ops += exp_diff
-        prev_exp = exp
-
-    return num_ops
-
-
 @njit(UINT(UINT_2D), cache=True)
 def count_num_ops_naive(exponent_matrix):
     """counts the amount of multiplications required during evaluation

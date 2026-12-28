@@ -5,6 +5,13 @@ Unreleased
 __________
 
 * Restore ``num_ops`` when cached C evaluators are reused, instead of reporting 0.
+* ``num_ops`` now is the amount of multiplications for every evaluation method. With C
+  evaluation it also included additions and counted exponentiations differently. With
+  ``numpy+numba`` it was too low for products of more than two factors.
+* Fix ``HornerMultivarPolynomialOpt``, which used the default heuristic instead of
+  searching for an optimal factorisation. Constructing it now takes longer.
+* Fix the optimal factorisation search, which could return a factorisation with more
+  multiplications than necessary.
 * Support NumPy 2.5 (now requires NumPy >=2.2,<2.6).
 * Add ``CITATION.cff`` with the citation metadata of this package.
 

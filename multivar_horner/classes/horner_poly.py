@@ -73,7 +73,8 @@ class HornerMultivarPolynomial(AbstractPolynomial):
         dim: the dimensionality m of the polynomial
             NOTE: the polynomial needs not to actually depend on all m dimensions
         unused_variables: the dimensions the polynomial does not depend on
-        num_ops: the amount of mathematical operations required to evaluate the polynomial in this representation
+        num_ops: the amount of multiplications required to evaluate the polynomial in this representation
+            (:math:`x^e` counts as e-1 multiplications, additions are not counted)
         representation: a human readable string visualising the polynomial representation
 
         total_degree: the usual notion of degree for a polynomial.
@@ -127,8 +128,12 @@ class HornerMultivarPolynomial(AbstractPolynomial):
         "_c_eval_fct",
         "ctype_x",
         "ctype_coeff",
-        "root_class",
     ]
+
+    # the class used for finding a factorisation
+    root_class: Type[BasePolynomialNode] = HeuristicFactorisationRoot
+    # distinguishes the cache files of classes which find different factorisations
+    _cache_file_tag: str = ""
 
     # FIXME: creates duplicate entries in Sphinx autodoc
     def __init__(
@@ -147,7 +152,6 @@ class HornerMultivarPolynomial(AbstractPolynomial):
         super().__init__(
             coefficients, exponents, rectify_input, compute_representation, verbose
         )
-        self.root_class: Type = HeuristicFactorisationRoot
         self.keep_tree: bool = keep_tree
         self.value_array_length: int
         self.recipe: Tuple
@@ -288,10 +292,6 @@ class HornerMultivarPolynomial(AbstractPolynomial):
         copy_recipe = []  # skip computing factors with exp 1, just copy x value
         scalar_recipe = []
         monomial_recipe = []
-        self.num_ops = 0
-
-        # count the amount of multiplications encoded by the recipes
-        # NOTE: count exponentiations as exponent-1 multiplications, e.g. x^3 <-> 2 operations
 
         # -> IMPORTANT: value idx assignment must happen first for the scalar factors
         for scalar_factor in self.factor_container.scalar_factors:
@@ -300,9 +300,6 @@ class HornerMultivarPolynomial(AbstractPolynomial):
             copy_instr, scalar_instr = scalar_factor.get_recipe()
             copy_recipe += copy_instr
             scalar_recipe += scalar_instr
-            if len(scalar_instr) > 0:
-                exponent = scalar_instr[0][2]
-                self.num_ops += exponent - 1
 
         for monomial_factor in self.factor_container.monomial_factors:
             monomial_factor.value_idx = value_idx
@@ -312,16 +309,12 @@ class HornerMultivarPolynomial(AbstractPolynomial):
             ]
             monomial_instr = monomial_factor.get_recipe()
             monomial_recipe += monomial_instr
-            self.num_ops += 1  # every monomial instruction encodes one multiplication
 
         # compile the recipe for evaluating the Horner factorisation tree
         tree_recipe, tree_ops = self.factorisation_tree.get_recipe()
         # convert the recipes into the data types expected by the jit compiled functions
         # and store them
         tree_ops = np.array(tree_ops, dtype=BOOL_DTYPE)
-        self.num_ops += len(tree_ops) - np.count_nonzero(
-            tree_ops
-        )  # every 0/False encodes a multiplication
 
         copy_recipe = np.array(copy_recipe, dtype=UINT_DTYPE).reshape((-1, 2))
         scalar_recipe = np.array(scalar_recipe, dtype=UINT_DTYPE).reshape((-1, 3))
@@ -335,7 +328,16 @@ class HornerMultivarPolynomial(AbstractPolynomial):
             tree_recipe,
             tree_ops,
         )
+        self.num_ops = self._count_recipe_multiplications()
         self._pickle_recipe()
+
+    def _count_recipe_multiplications(self) -> int:
+        _, scalar_recipe, monomial_recipe, _, tree_ops = self.recipe
+        # NOTE: count exponentiations as exponent-1 multiplications, e.g. x^3 <-> 2 operations
+        num_exponentiation_ops = int(np.sum(scalar_recipe[:, 2])) - len(scalar_recipe)
+        # every 0/False encodes a multiplication, every 1/True an addition
+        num_tree_ops = len(tree_ops) - int(np.count_nonzero(tree_ops))
+        return num_exponentiation_ops + len(monomial_recipe) + num_tree_ops
 
     def _pickle_recipe(self):
         path = self.recipe_file
@@ -356,9 +358,9 @@ class HornerMultivarPolynomial(AbstractPolynomial):
         self.print(f'loading recipe from file "{path}"')
         with open(path, "rb") as f:
             pickle_obj = pickle.load(f)
-        self.recipe, self.num_ops, self.value_array_length, self.root_value_idx = (
-            pickle_obj
-        )
+        self.recipe, _, self.value_array_length, self.root_value_idx = pickle_obj
+        # do not rely on the stored count: earlier versions counted differently
+        self.num_ops = self._count_recipe_multiplications()
 
     def eval(self, x: TYPE_1D_FLOAT, rectify_input: bool = False) -> float:
         """computes the value of the polynomial at query point x
@@ -456,7 +458,7 @@ class HornerMultivarPolynomial(AbstractPolynomial):
         return p_x
 
     def get_c_file_name(self, ending: str = ".c") -> str:
-        return f"eval_poly_{hash(self)}{ending}"
+        return f"eval_poly{self._cache_file_tag}_{hash(self)}{ending}"
 
     @property
     def c_file(self) -> Path:
@@ -469,7 +471,7 @@ class HornerMultivarPolynomial(AbstractPolynomial):
 
     @property
     def recipe_file(self) -> Path:
-        return PATH2CACHE / f"numpy_recipe_{hash(self)}.pickle"
+        return PATH2CACHE / f"numpy_recipe{self._cache_file_tag}_{hash(self)}.pickle"
 
     def _write_c_file(self, *, source_required: bool = True):
         path_out = self.c_file
@@ -522,15 +524,17 @@ class HornerMultivarPolynomial(AbstractPolynomial):
 class HornerMultivarPolynomialOpt(HornerMultivarPolynomial):
     """a Horner factorised polynomial with an optimal factorisation found by searching all possible factorisations
 
-    Optimality in this context refers to the minimal amount of operations needed for evaluation
-    in comparison to other Horner factorisation (not other factorisatio/optimisation techniques).
+    Optimality in this context refers to the minimal amount of multiplications needed for evaluation
+    in comparison to other Horner factorisations (not other factorisation/optimisation techniques).
 
     NOTES:
 
     * this requires MUCH more computational resources than just trying one factorisation
         (the number of possible factorisations is growing exponentially with the size of the polynomial!).
 
-    * for the small polynomial examples in the current tests, the found factorisations were not superior
+    * the search does not consider that factors which occur more than once are only being computed once.
+        ``num_ops`` can hence be higher than with the default approach in some cases.
     """
 
     root_class = OptimalFactorisationRoot
+    _cache_file_tag = "_opt"
