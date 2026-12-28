@@ -28,14 +28,24 @@ jobs:
           tox -e "${PYTHON_FACTOR},${PYTHON_FACTOR}-numba"
 
   # macOS runners are often unavailable, which cancels these jobs without running them.
-  # They are hence not part of `all-checks-passed` and do not block PRs, but `deploy` requires them.
-  # On PRs only the newest Python is being tested.
+  # They are hence not part of `all-checks-passed` and do not block PRs.
+  # `deploy` requires only the newest Python on macOS.
   test-macos:
     runs-on: macos-15
     strategy:
       fail-fast: false
       matrix:
-        python-version: ${{ fromJSON(github.event_name == 'pull_request' && '["3.14"]' || '["3.12", "3.13", "3.14"]') }}
+        python-version: ["3.14"]
+    steps: *test-steps
+
+  # Informational: neither PRs nor `deploy` depend on the older Python versions on macOS.
+  test-macos-older-python:
+    if: github.event_name != 'pull_request'
+    runs-on: macos-15
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.12", "3.13"]
     steps: *test-steps
 
   lint:
@@ -149,7 +159,7 @@ jobs:
 
   # Single stable status check for branch protection: require only this job,
   # so changes to the job list or matrices never need a settings update.
-  # Keep `needs` in sync with every job that must pass before merging (all except `test-macos`).
+  # Keep `needs` in sync with every job that must pass before merging (all except the macOS jobs).
   all-checks-passed:
     if: always()
     needs: [test, lint, release-metadata, docs, locked-dependencies, build, smoke]
