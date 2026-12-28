@@ -128,8 +128,10 @@ class AbstractPolynomial(ABC):
 
     def export_pickle(self, path: str = DEFAULT_PICKLE_FILE_NAME):
         self.print(f'storing polynomial in file "{path}"')
+        # do not create a file if pickling fails
+        content = pickle.dumps(self)
         with open(path, "wb") as f:
-            pickle.dump(self, f)
+            f.write(content)
 
     # TODO test
     def get_partial_derivative(self, i: int, *args, **kwargs) -> "AbstractPolynomial":

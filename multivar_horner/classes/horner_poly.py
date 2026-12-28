@@ -157,9 +157,7 @@ class HornerMultivarPolynomial(AbstractPolynomial):
         self.recipe: Tuple
 
         self._c_eval_fct: Callable
-        double = c_evaluation.C_TYPE_DOUBLE
-        self.ctype_x = double * self.dim
-        self.ctype_coeff = double * self.num_monomials
+        self._set_ctypes()
 
         self._configure_evaluation(store_c_instr, store_numpy_recipe)
         self.compute_string_representation(*args, **kwargs)
@@ -169,6 +167,25 @@ class HornerMultivarPolynomial(AbstractPolynomial):
                 del self.factorisation
             except AttributeError:
                 pass
+
+    def _set_ctypes(self):
+        double = c_evaluation.C_TYPE_DOUBLE
+        self.ctype_x = double * self.dim
+        self.ctype_coeff = double * self.num_monomials
+
+    def __getstate__(self):
+        """exclude the ctypes objects, since they can neither be pickled nor copied"""
+        instance_dict, slots = super().__getstate__()
+        for name in ("ctype_x", "ctype_coeff", "_c_eval_fct"):
+            slots.pop(name, None)
+        return instance_dict, slots
+
+    def __setstate__(self, state):
+        instance_dict, slots = state
+        for name, value in {**(instance_dict or {}), **slots}.items():
+            setattr(self, name, value)
+        # NOTE: the C function is being loaded on demand
+        self._set_ctypes()
 
     def _configure_evaluation(
         self,
@@ -388,7 +405,13 @@ class HornerMultivarPolynomial(AbstractPolynomial):
         validate_query_point(x, self.dim)
 
         if self.use_c_eval:
-            return self._eval_c(x)
+            try:
+                self._ensure_compiled()
+            except ValueError as exc:
+                self.print(exc)
+                self.use_c_eval = False
+            else:
+                return self._eval_c(x)
 
         return self._eval_recipe(x, dtype=FLOAT_DTYPE)
 
@@ -431,6 +454,15 @@ class HornerMultivarPolynomial(AbstractPolynomial):
             self.root_value_idx,
         )
 
+    def _ensure_compiled(self):
+        """compile the C instructions if they are missing, e.g. after loading a polynomial on another machine
+
+        Raises:
+            ValueError: if the compilation is not possible
+        """
+        if not hasattr(self, "_c_eval_fct") and not self.c_file_compiled.exists():
+            self._compile_c_file()
+
     @property
     def c_eval_fct(self):
         try:
@@ -446,10 +478,7 @@ class HornerMultivarPolynomial(AbstractPolynomial):
         return self._c_eval_fct
 
     def _eval_c(self, x: TYPE_1D_FLOAT) -> float:
-        compiled_file = self.c_file_compiled
-        if not compiled_file.exists():
-            raise ValueError(f"missing compiled C file: {compiled_file}")
-
+        self._ensure_compiled()
         x_typed = self.ctype_x(*x)
         coeffs = self.coefficients.flatten()
         coeffs_typed = self.ctype_coeff(*coeffs)

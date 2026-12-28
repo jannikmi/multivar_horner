@@ -12,6 +12,10 @@ __________
   searching for an optimal factorisation. Constructing it now takes longer.
 * Fix the optimal factorisation search, which could return a factorisation with more
   multiplications than necessary.
+* Fix ``export_pickle()`` for Horner polynomials, and ``change_coefficients()`` after
+  the polynomial has been evaluated.
+* Compile missing C instructions again when evaluating a polynomial, or use the
+  ``numpy+numba`` evaluation if there is no compiler, instead of raising an error.
 * Support NumPy 2.5 (now requires NumPy >=2.2,<2.6).
 * Add ``CITATION.cff`` with the citation metadata of this package.
 
