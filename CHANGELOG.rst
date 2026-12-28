@@ -1,8 +1,8 @@
 Changelog
 =========
 
-Unreleased
-__________
+3.3.0 (2026-12-28)
+__________________
 
 * ``eval()`` and ``eval_complex()`` accept multiple query points at once, given as an array
   with shape ``(num_points, dim)``. For Horner polynomials this is much
