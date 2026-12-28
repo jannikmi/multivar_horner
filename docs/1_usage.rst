@@ -351,6 +351,21 @@ As during construction of a polynomial instance, pass ``rectify_input=True`` to 
     the dtypes are fixed due to the just in time compiled ``Numba`` functions
 
 
+evaluating a polynomial at multiple query points
+------------------------------------------------
+
+pass an array with one query point per row to evaluate all points at once:
+
+.. code-block:: python
+
+    x = np.array([[-2.0, 3.0, 1.0], [1.0, 1.0, 1.0]])  # shape [num_points, N]
+    p_x = polynomial(x)  # array([-29.,  11.]), shape [num_points]
+
+
+For Horner factorised polynomials this is much faster than calling ``eval()`` for every point, because the loop over the points is compiled as well.
+This requires a C compiler or ``Numba`` (``Numba`` in the case of complex query points).
+
+
 evaluating a polynomial at complex query points
 -----------------------------------------------
 
@@ -358,6 +373,9 @@ evaluating a polynomial at complex query points
 
     x = np.array([-2.0 + 1.0j, 3.0 - 1.0j, 1.0 + 0.5j], dtype=np.complex128)
     p_x = polynomial.eval_complex(x)
+
+
+Multiple complex query points can also be given as an array with shape ``[num_points, N]``.
 
 
 computing the partial derivative of a polynomial

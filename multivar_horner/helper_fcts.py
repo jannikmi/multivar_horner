@@ -80,13 +80,27 @@ def validate_construction_parameters(
 
 
 def validate_query_point(x: np.ndarray, dim: int, dtype: Type = FLOAT_DTYPE) -> None:
+    """validates a single query point or multiple query points (= rows of x)"""
     if not isinstance(x, np.ndarray):
         raise TypeError("the query point x  must be given as numpy.ndarray")
     if x.dtype.type is not dtype:
         raise TypeError(f"the query point x must have dtype {dtype}")
-    if len(x.shape) != 1:
-        raise ValueError("the query point x must be given as a ndarray of shape [N]")
-    if x.shape[0] != dim:
+    if x.ndim not in (1, 2):
+        raise ValueError(
+            "the query point x must be given as a ndarray of shape [N] "
+            "(or [num_points, N] for multiple query points)"
+        )
+    if x.shape[-1] != dim:
         raise ValueError(
             f"the query point x does not have the required dimensionality {dim}"
         )
+
+
+def to_numba_compatible(x: np.ndarray) -> np.ndarray:
+    """copies arrays not supported by the just in time compiled functions
+
+    their signatures only accept writeable and aligned arrays with native byte order
+    """
+    if x.flags.behaved and x.dtype.isnative:
+        return x
+    return np.array(x, dtype=x.dtype.newbyteorder("="))

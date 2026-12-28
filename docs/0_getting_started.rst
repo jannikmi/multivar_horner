@@ -22,6 +22,13 @@ If you don't have a C compiler (``gcc`` or ``cc``) installed you also need to in
     pip install multivar_horner[numba]
 
 
+.. note::
+
+    With ``Numba`` installed, the first import of this package takes several seconds, because the just in time compiled functions are being compiled.
+    Later imports are fast, since the compiled functions are cached.
+    If ``Numba`` cannot write its cache (e.g. on a read-only file system), every import will take this long.
+
+
 
 Basics
 ------

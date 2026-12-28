@@ -26,6 +26,8 @@ UINT_1D = UINT[:]
 BOOL_1D = b1[:]
 C_1D = C[:]
 UINT_2D = UINT[:, :]
+F_2D = F[:, :]
+C_2D = C[:, :]
 
 
 # time critical helper functions. just in time compiled
@@ -52,6 +54,19 @@ def naive_eval(x, coefficients, exponents):
     # equivalent one liner:
     # TypingError: numba doesn't support kwarg for prod
     # return np.sum(coefficients.T * np.prod(np.power(x, exponents), axis=1), axis=1)[0]
+
+
+@njit(
+    [
+        void(F_2D, F_1D, UINT_2D, F_1D),
+        void(C_2D, F_1D, UINT_2D, C_1D),
+    ],
+    cache=True,
+)
+def naive_eval_many(x, coefficients, exponents, out):
+    """evaluates all query points (rows of x) and stores the values in out"""
+    for i in range(len(x)):
+        out[i] = naive_eval(x[i], coefficients, exponents)
 
 
 # @cc.export('eval_compiled', 'f8(f8[:], f8[:], UINT_2, UINT_2, UINT_2, UINT_2, b1[:], u4)')
@@ -126,6 +141,50 @@ def eval_recipe(
     #     raise ValueError(f'BUG: these idxs have been accessed: {non_accessed_idxs}')
 
     return value_array[root_value_address]  # return value of the root node
+
+
+@njit(
+    [
+        void(
+            *(F_2D, F_1D, F_1D),
+            *(UINT_2D, UINT_2D, UINT_2D, UINT_2D, BOOL_1D, UINT),
+            F_1D,
+        ),
+        void(
+            *(C_2D, C_1D, C_1D),
+            *(UINT_2D, UINT_2D, UINT_2D, UINT_2D, BOOL_1D, UINT),
+            C_1D,
+        ),
+    ],
+    cache=True,
+)
+def eval_recipe_many(
+    x,
+    coefficients,
+    value_array,
+    copy_recipe,
+    scalar_recipe,
+    monomial_recipe,
+    tree_recipe,
+    tree_ops,
+    root_value_address,
+    out,
+):
+    """evaluates all query points (rows of x) and stores the values in out"""
+    num_coefficients = len(coefficients)
+    for i in range(len(x)):
+        # evaluating a point overwrites the coefficients
+        value_array[:num_coefficients] = coefficients
+        out[i] = eval_recipe(
+            x[i],
+            value_array,
+            copy_recipe,
+            scalar_recipe,
+            monomial_recipe,
+            tree_recipe,
+            tree_ops,
+            root_value_address,
+        )
 
 
 @njit(UINT(UINT_2D), cache=True)
