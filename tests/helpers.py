@@ -231,6 +231,17 @@ def check_numerical_errors(poly: AbstractPolynomial, x, values: dict) -> Fractio
     return expected
 
 
+class SpeedResult(NamedTuple):
+    """a single entry of the speed comparison data: the durations of one method in seconds"""
+
+    dim: int
+    num_monomials: int
+    method: str
+    setup: float
+    single_point: float
+    many_points: float
+
+
 class NumericalResult(NamedTuple):
     """a single entry of the numerical benchmark data"""
 

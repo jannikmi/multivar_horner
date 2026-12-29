@@ -23,6 +23,7 @@ from tests.settings import (
     NR_SAMPLES_SPEED_TEST,
     PLOTTING_DIR,
     SHOW_PLOTS,
+    SPEED_COMPARISON_PICKLE,
     SPEED_RUN_PICKLE,
     TEST_RESULTS_PICKLE,
 )
@@ -746,6 +747,58 @@ def plot_numerical_error():
     print("plotting numerical benchmarks done.")
 
 
+def plot_speed_comparison():
+    print(
+        f"generating speed comparison plots. reading data from {SPEED_COMPARISON_PICKLE}..."
+    )
+    try:
+        with open(SPEED_COMPARISON_PICKLE, "rb") as f:
+            df = pd.DataFrame(pickle.load(f))
+    except FileNotFoundError:
+        print(
+            "no data of the speed comparison found. "
+            "run `python -m scripts.speed_comparison` first"
+        )
+        return
+
+    # NOTE: these colors can also be distinguished with color vision deficiencies
+    colors = ["#f47230", "#257de0", "#00b894", "#6a4ce2", "#ee7fac"]
+    palette = dict(zip(df["method"].unique(), colors))
+
+    def scatterplot(ax, data, attribute, title):
+        sns.scatterplot(
+            x="num_monomials",
+            y=attribute,
+            hue="method",
+            style="method",
+            palette=palette,
+            data=data,
+            ax=ax,
+        )
+        ax.set(
+            xscale="log",
+            yscale="log",
+            xlabel="number of coefficients",
+            ylabel="time [s]",
+            title=title,
+        )
+        ax.grid(True)
+        ax.set_axisbelow(True)
+        ax.legend(title=None)
+
+    fig, axes = plt.subplots(1, 2, figsize=(10, 4.8), layout="constrained")
+    scatterplot(axes[0], df, "single_point", "evaluation of a single point")
+    scatterplot(axes[1], df, "many_points", "evaluation of 10,000 points")
+    axes[1].get_legend().remove()
+    export_plot(fig, "speed evaluation", docs_figure="speed_evaluation.png")
+
+    # the NumPy functions require (almost) no setup
+    df_setup = df[~df["method"].str.lower().str.startswith("numpy")]
+    fig, ax = plt.subplots()
+    scatterplot(ax, df_setup, "setup", "setup")
+    export_plot(fig, "speed setup", docs_figure="speed_setup.png")
+
+
 if __name__ == "__main__":
     # TODO plot "lucrative after"
 
@@ -761,3 +814,4 @@ if __name__ == "__main__":
     # plot_speed_results()  # create plots with speed test data
 
     plot_numerical_error()  # create plots with numerical test data
+    plot_speed_comparison()
