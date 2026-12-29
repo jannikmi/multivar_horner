@@ -1,6 +1,11 @@
 Changelog
 =========
 
+Unreleased
+__________
+
+* The README is written in Markdown, since PyPI shows reStructuredText descriptions as plain text.
+
 4.0.0 (2026-12-29)
 __________________
 

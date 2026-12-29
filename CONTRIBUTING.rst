@@ -44,7 +44,7 @@ Write Documentation
 
 Probably for some features the documentation is missing or unclear. You can help with that!
 
-Keep the ``README.rst`` brief. Do not repeat details from the documentation (``docs/``) in it,
+Keep the ``README.md`` brief. Do not repeat details from the documentation (``docs/``) in it,
 e.g. benchmark tables, numbers or examples. Summarise them in one or two sentences and link to the documentation instead.
 
 
@@ -184,7 +184,7 @@ Update them before each release if the core code in ``multivar_horner/`` changed
 Check that the results described in ``docs/2_about.rst`` still match the figures.
 
 The same applies to the figures and tables of the comparison with SymPy and NumPy.
-``scripts/speed_comparison.py`` describes how to generate them. Check that the summary in the ``README.rst`` still matches.
+``scripts/speed_comparison.py`` describes how to generate them. Check that the summary in the ``README.md`` still matches.
 
 
 Paper
