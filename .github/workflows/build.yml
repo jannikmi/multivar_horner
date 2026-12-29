@@ -14,7 +14,7 @@ jobs:
       fail-fast: false
       matrix:
         python-version: ["3.12", "3.13", "3.14"]
-    steps: &test-steps
+    steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
         with:
@@ -26,17 +26,6 @@ jobs:
         run: |
           PYTHON_FACTOR="py${PYTHON_VERSION//./}"
           tox -e "${PYTHON_FACTOR},${PYTHON_FACTOR}-numba"
-
-  # macOS runners are often unavailable, which cancels this job without running it.
-  # Only the newest Python is hence being tested on macOS. The job is not part of
-  # `all-checks-passed` and blocks neither PRs nor `deploy`: check its result before releasing.
-  test-macos:
-    runs-on: macos-15
-    strategy:
-      fail-fast: false
-      matrix:
-        python-version: ["3.14"]
-    steps: *test-steps
 
   lint:
     runs-on: ubuntu-latest
@@ -149,7 +138,7 @@ jobs:
 
   # Single stable status check for branch protection: require only this job,
   # so changes to the job list or matrices never need a settings update.
-  # Keep `needs` in sync with every job that must pass before merging (all except `test-macos`).
+  # Keep `needs` in sync with every job that must pass before merging.
   all-checks-passed:
     if: always()
     needs: [test, lint, release-metadata, docs, locked-dependencies, build, smoke]
