@@ -8,6 +8,8 @@ breaking:
 
 * ``change_coefficients()`` raises a ``ValueError`` instead of an ``AssertionError`` if the
   amount of coefficients does not match the exponents.
+* ``str(factorisation_tree)`` returns the structure of the tree instead of a formula. Use
+  ``compute_string_representation()`` of the polynomial for obtaining the formula.
 
 API:
 
