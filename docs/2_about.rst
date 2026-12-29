@@ -75,7 +75,9 @@ The script ``scripts/numerical_stability.py`` describes how to reproduce the fig
 Note that even though the original monomials are not actually present in a Horner factorisation, the amount of coefficients however is identical to the amount of coefficients of its canonical form.
 
 
-Even though the amount of operations required for evaluating the polynomials grow exponentially with their size irrespective of the representation, the rate of growth is lower for the Horner factorisation.
+The amount of operations required for evaluating the polynomials grows with the amount of coefficients irrespective of the representation.
+For the Horner factorisation it grows roughly proportionally.
+For the canonical form it grows faster, since larger polynomials also have monomials of higher degrees.
 
 
 .. figure:: _static/num_ops_growth.png
