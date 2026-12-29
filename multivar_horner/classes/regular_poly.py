@@ -5,7 +5,6 @@ import numpy as np
 from multivar_horner.classes.horner_poly import AbstractPolynomial
 from multivar_horner.global_settings import (
     COMPLEX_DTYPE,
-    TYPE_1D_FLOAT,
     TYPE_2D_INT,
     TYPE_COEFFICIENTS,
     TYPE_QUERY,

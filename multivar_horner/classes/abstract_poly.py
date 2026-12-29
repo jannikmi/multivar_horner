@@ -11,7 +11,6 @@ from multivar_horner.global_settings import (
     COMPLEX_DTYPE,
     DEBUG,
     DEFAULT_PICKLE_FILE_NAME,
-    TYPE_1D_FLOAT,
     TYPE_2D_INT,
     TYPE_COEFFICIENTS,
     TYPE_QUERY,
