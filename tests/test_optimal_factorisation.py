@@ -125,38 +125,39 @@ def construct_representations(exponents):
 
 
 @pytest.mark.parametrize(
-    "exponents, multiplications, num_ops",
+    "exponents, num_canonical, num_optimal",
     [
-        # multiplications: every occurrence of a factor counts (minimised by the search)
-        # num_ops: repeated factors are only computed once
-        # order: canonical, heuristic, optimal
         # x_1 (1 + x_2 + x_1)
-        (((1, 0), (1, 1), (2, 0)), (5, 3, 3), (5, 3, 3)),
-        # x_1 (x_1 (x_2^2 + 1) + x_2^3) vs. x_1 (x_2^2 (x_2 + x_1) + x_1)
-        (((1, 3), (2, 0), (2, 2)), (10, 7, 6), (10, 7, 6)),
-        # x_1 (x_1 + x_2^2) + x_2^2 vs. x_2^2 (1 + x_1) + x_1^2
-        (((0, 2), (1, 2), (2, 0)), (7, 6, 5), (7, 5, 5)),
-        # x_1 (x_1^2 (x_2^3 + 1) + x_2^2) vs. x_1 (x_2^2 (1 + x_1^2 x_2) + x_1^2)
-        (((1, 2), (3, 0), (3, 3)), (12, 8, 8), (12, 8, 7)),
-        # reusing factors can make the heuristic factorisation cheaper:
-        # x_1 (x_1 (x_2^2 + 1) + 1) + x_2^2 vs. x_2^2 (1 + x_1^2) + x_1 (1 + x_1)
-        (((0, 2), (1, 0), (2, 0), (2, 2)), (9, 6, 6), (9, 5, 6)),
-        # x_1^2 (x_1 + x_2^3) + x_2^3 vs. x_2^3 (1 + x_1^2) + x_1^3
-        (((0, 3), (2, 3), (3, 0)), (11, 9, 8), (11, 7, 8)),
+        (((1, 0), (1, 1), (2, 0)), 5, 3),
+        # x_1 (x_2^2 (x_2 + x_1) + x_1)
+        (((1, 3), (2, 0), (2, 2)), 10, 6),
+        # x_2^2 (1 + x_1) + x_1^2
+        (((0, 2), (1, 2), (2, 0)), 7, 5),
+        # x_1 (x_2^2 (1 + x_1^2 x_2) + x_1^2)
+        (((1, 2), (3, 0), (3, 3)), 12, 8),
+        # x_2^2 (1 + x_1^2) + x_1 (1 + x_1)
+        (((0, 2), (1, 0), (2, 0), (2, 2)), 9, 6),
+        # x_2^3 (1 + x_1^2) + x_1^3
+        (((0, 3), (2, 3), (3, 0)), 11, 8),
     ],
 )
 def test_exact_number_of_multiplications(
-    exponents, multiplications, num_ops, monkeypatch, tmp_path
+    exponents, num_canonical, num_optimal, monkeypatch, tmp_path
 ):
+    """every occurrence of a factor counts (minimised by the search)
+
+    NOTE: only the minimum is well-defined. The heuristic may change, and equally good
+    factorisations can differ in num_ops, since repeated factors are only computed once.
+    """
     monkeypatch.setattr(horner_poly, "PATH2CACHE", tmp_path)
     canonical, heuristic, optimal = construct_representations(exponents)
-    assert min_multiplications(exponents) == multiplications[-1]
-    assert multiplications == (
-        canonical.num_ops,
-        count_multiplications(heuristic.factorisation_tree),
-        count_multiplications(optimal.factorisation_tree),
-    )
-    assert num_ops == (canonical.num_ops, heuristic.num_ops, optimal.num_ops)
+    heuristic_cost = count_multiplications(heuristic.factorisation_tree)
+    optimal_cost = count_multiplications(optimal.factorisation_tree)
+    assert canonical.num_ops == num_canonical
+    assert min_multiplications(exponents) == optimal_cost == num_optimal
+    assert optimal_cost <= heuristic_cost <= canonical.num_ops
+    assert heuristic.num_ops <= heuristic_cost
+    assert optimal.num_ops <= optimal_cost
 
 
 def test_optimality_holds_for_every_polynomial(monkeypatch, tmp_path):

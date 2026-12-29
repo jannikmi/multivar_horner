@@ -31,6 +31,7 @@ internal:
 * Run the macOS tests in a separate, manual workflow.
 * Test the numerical stability on all platforms, by comparing with exact rational arithmetic
   instead of 128-bit floats.
+* Test properties which every factorisation must fulfil, independent of the heuristic in use.
 
 
 3.3.0 (2026-12-28)
