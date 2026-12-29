@@ -54,7 +54,8 @@ It is converted to the types required by the compiled functions:
 As many coefficients as monomials always represent a single polynomial, independent of their shape.
 
 Query points which already have the required type are not copied. Use such arrays for the fastest evaluation.
-Coefficients of type ``float64`` are not copied either: do not modify the array afterwards.
+Coefficients and exponents are always copied. Modifying the given arrays later on does not affect the polynomial,
+use :ref:`change_coefficients() <change_coefficients>` instead.
 
 An error is raised for exponents which are negative, too large or not integers (``2.0`` is accepted, but not ``1.5``),
 for strings and ``None``, and for complex numbers (except in ``eval_complex()``).
@@ -222,6 +223,8 @@ the string representation can be computed after construction as well.
 
 
 
+.. _change_coefficients:
+
 change the coefficients of a polynomial
 ---------------------------------------
 
@@ -357,7 +360,7 @@ Without a C compiler ``numpy+numba`` evaluation will be used.
 converting exported polynomials of earlier versions
 ---------------------------------------------------
 
-Horner polynomials which have been exported with ``keep_tree=True`` by version 3.3.0 or earlier can no longer be loaded.
+Horner polynomials which have been exported by version 3.3.0 or earlier can not be loaded: ``load_pickle()`` raises a ``ValueError``.
 In order to convert them, store the coefficients and exponents with the earlier version:
 
 .. code-block:: python
@@ -381,9 +384,7 @@ and construct the polynomial again with the current version:
     from multivar_horner import HornerMultivarPolynomial
 
     data = np.load("polynomial.npz")
-    polynomial = HornerMultivarPolynomial(
-        data["coefficients"], data["exponents"], keep_tree=True
-    )
+    polynomial = HornerMultivarPolynomial(data["coefficients"], data["exponents"])
     polynomial.export_pickle("polynomial.pickle")
 
 
@@ -496,6 +497,7 @@ computing the partial derivative of a polynomial
 .. note::
 
     dimension counting starts with 1 -> the first dimension is #1!
+    The attribute ``unused_variables`` however contains indices starting with 0 (= columns of the exponents).
 
 
 .. note::

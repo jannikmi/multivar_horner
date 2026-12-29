@@ -1,5 +1,3 @@
-import pickle
-
 import numpy as np
 import pytest
 
@@ -45,13 +43,9 @@ def test_num_ops_independent_of_evaluation_method(poly_class, monkeypatch, tmp_p
         assert poly.num_ops == num_ops_c
 
 
-def test_num_ops_of_cached_recipe_is_recomputed(monkeypatch, tmp_path):
+def test_num_ops_of_cached_recipe(monkeypatch, tmp_path):
     monkeypatch.setenv(CACHE_DIR_ENV, str(tmp_path))
     args = ([1.0], [[1, 1, 1]])
-    poly = HornerMultivarPolynomial(*args, rectify_input=True, store_numpy_recipe=True)
-    recipe, _, *rest = pickle.loads(poly.recipe_file.read_bytes())
-    poly.recipe_file.write_bytes(pickle.dumps((recipe, 2, *rest)))
-    reused = HornerMultivarPolynomial(
-        *args, rectify_input=True, store_numpy_recipe=True
-    )
-    assert reused.num_ops == 3
+    for _ in range(2):
+        poly = HornerMultivarPolynomial(*args, store_numpy_recipe=True)
+        assert poly.num_ops == 3

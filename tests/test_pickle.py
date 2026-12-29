@@ -71,7 +71,7 @@ def test_load_without_cache(
     if not compiler:
         monkeypatch.setenv("PATH", str(tmp_path))
     assert loaded(X) == VALUE
-    assert loaded.use_c_eval == compiler
+    assert loaded._use_c_eval == compiler
     assert loaded.c_file_compiled.exists() == compiler
     assert loaded(X) == VALUE
 
@@ -97,3 +97,32 @@ def test_failed_export_does_not_create_file(tmp_path):
     with pytest.raises(RuntimeError, match="cannot be pickled"):
         poly.export_pickle(str(path))
     assert not path.exists()
+
+
+@pytest.mark.parametrize(
+    "module, name",
+    [
+        ("multivar_horner.classes.factorisation", "HeuristicFactorisationRoot"),
+        ("multivar_horner.classes.horner_poly", "RemovedClass"),
+    ],
+)
+def test_load_removed_class(module, name, tmp_path):
+    path = tmp_path / "poly.pickle"
+    # pickle protocol 0: a reference to the class
+    path.write_bytes(f"c{module}\n{name}\n.".encode())
+    with pytest.raises(ValueError, match="incompatible version"):
+        load_pickle(str(path))
+
+
+@pytest.mark.parametrize("poly_class", HORNER_CLASSES)
+def test_load_unknown_attribute(poly_class, monkeypatch, tmp_path):
+    """must not return a polynomial which can not be evaluated"""
+    poly = poly_class(*ARGS, rectify_input=True)
+    instance_dict, slots = poly.__getstate__()
+    # the name in version 3.3.0
+    slots["use_c_eval"] = slots.pop("_use_c_eval")
+    with monkeypatch.context() as patch:
+        patch.setattr(poly_class, "__getstate__", lambda self: (instance_dict, slots))
+        poly.export_pickle(str(tmp_path / "poly.pickle"))
+    with pytest.raises(ValueError, match="incompatible version"):
+        load_pickle(str(tmp_path / "poly.pickle"))

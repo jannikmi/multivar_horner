@@ -1,4 +1,3 @@
-import numpy as np
 import pytest
 
 from multivar_horner import (
@@ -60,12 +59,6 @@ def test_changed_coefficients(poly_class):
     poly.change_coefficients([4.0, 5.0, 6.0], rectify_input=True, in_place=True)
     assert poly == changed
     assert poly in polynomials
-
-
-def test_shape_of_assigned_coefficients_is_irrelevant(poly_class):
-    poly = build(poly_class)
-    poly.coefficients = np.array(COEFFICIENTS)
-    assert poly == build(poly_class)
 
 
 def test_different_classes():
