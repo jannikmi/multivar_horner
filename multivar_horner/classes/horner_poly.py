@@ -32,6 +32,7 @@ from multivar_horner.global_settings import (
     DEFAULT_COEFF_FMT_STR,
     DEFAULT_FACTOR_FMT_STR,
     FLOAT_DTYPE,
+    TYPE_COMPLEX_QUERY,
     TYPE_QUERY,
     UINT_DTYPE,
 )
@@ -59,19 +60,20 @@ class HornerMultivarPolynomial(AbstractPolynomial):
     which can be processed by (``numba``) just in time compiled functions.
 
     Args:
-        coefficients: ndarray of floats with shape (N,1)
+        coefficients: list or ndarray of numbers with shape (N,) or (N,1)
             representing the coefficients of the monomials
             or with shape (N,k) representing k polynomials which share the same exponents (one column per polynomial)
             NOTE: coefficients with value 0 and 1 are allowed and will not affect the internal representation,
             because coefficients must be replaceable
-        exponents: ndarray of unsigned integers with shape (N,m)
+        exponents: list or ndarray of non negative integers with shape (N,m)
             representing the exponents of the monomials
             where m is the number of dimensions (self.dim),
             the ordering corresponds to the ordering of the coefficients, every exponent row has to be unique!
-        rectify_input: bool, default=False
-            whether to convert coefficients and exponents into compatible numpy arrays
-            with this set to True, coefficients and exponents can be given in standard python arrays
-            and the N coefficients of a single polynomial can have any shape, e.g. (N,)
+        rectify_input: bool, default=True
+            whether to convert coefficients and exponents into compatible numpy arrays.
+            The N coefficients of a single polynomial can then have any shape, e.g. (N,).
+            With ``False`` the coefficients must be an ndarray of dtype ``float64`` with shape (N,1) or (N,k)
+            and the exponents an ndarray of dtype ``uint32``. Otherwise an error is raised
         compute_representation: bool, default=False
             whether to compute a string representation of the polynomial
             NOTE: requires computing the factorisation, even if cached evaluation instructions exist
@@ -132,8 +134,8 @@ class HornerMultivarPolynomial(AbstractPolynomial):
             since only the two operations ADD & MUL need to be encoded.
 
     Raises:
-        TypeError: if coefficients or exponents are not given as ndarrays
-            of the required dtype
+        TypeError: if coefficients or exponents are not real numbers,
+            or do not have the required type with ``rectify_input=False``
         ValueError: if coefficients or exponents do not have the required shape or
             do not fulfill the other requirements
     """
@@ -166,7 +168,7 @@ class HornerMultivarPolynomial(AbstractPolynomial):
         coefficients,
         exponents,
         *,
-        rectify_input: bool = False,
+        rectify_input: bool = True,
         compute_representation: bool = False,
         verbose: bool = False,
         keep_tree: bool = False,
@@ -409,17 +411,17 @@ class HornerMultivarPolynomial(AbstractPolynomial):
         self.num_ops = self._count_recipe_multiplications()
 
     def eval(
-        self, x: TYPE_QUERY, rectify_input: bool = False
+        self, x: TYPE_QUERY, rectify_input: bool = True
     ) -> Union[float, np.ndarray]:
         """computes the value of the polynomial at query point x
 
         either uses C  or numpy+Numba evaluation
 
         Args:
-            x: ndarray of floats with shape = [self.dim] representing the query point
+            x: list or ndarray with shape = [self.dim] representing the query point
                 or with shape = [num_points, self.dim] representing multiple query points
-            rectify_input: whether to convert coefficients and exponents into compatible numpy arrays
-                with this set to True, the query point x can be given in standard python arrays
+            rectify_input: whether to convert x into a compatible numpy array.
+                With ``False`` x must be an ndarray of dtype ``float64``
 
         Returns:
              the value of the polynomial at point x
@@ -428,7 +430,7 @@ class HornerMultivarPolynomial(AbstractPolynomial):
              or [num_points, k] respectively
 
         Raises:
-            TypeError: if x is not given as ndarray of dtype float
+            TypeError: if x does not consist of real numbers
             ValueError: if x does not have the shape ``[self.dim]`` or ``[num_points, self.dim]``
         """
         if rectify_input:
@@ -450,12 +452,16 @@ class HornerMultivarPolynomial(AbstractPolynomial):
 
         return self._eval_recipe(x, dtype=FLOAT_DTYPE)
 
-    def eval_complex(self, x: np.ndarray) -> Union[COMPLEX_DTYPE, np.ndarray]:
+    def eval_complex(
+        self, x: TYPE_COMPLEX_QUERY, rectify_input: bool = True
+    ) -> Union[COMPLEX_DTYPE, np.ndarray]:
         """computes the value of the polynomial at a complex query point x
 
         Args:
-            x: the query point given as numpy complex type with shape = [self.dim]
-                or multiple query points with shape = [num_points, self.dim]
+            x: list or ndarray with shape = [self.dim] representing the complex query point
+                or with shape = [num_points, self.dim] representing multiple query points
+            rectify_input: whether to convert x into a compatible numpy array.
+                With ``False`` x must be an ndarray of dtype ``complex128``
 
         Returns:
              the complex value of the polynomial at point x
@@ -464,9 +470,11 @@ class HornerMultivarPolynomial(AbstractPolynomial):
              or [num_points, k] respectively
 
         Raises:
-            TypeError: if x is not given as ndarray of dtype complex
+            TypeError: if x does not consist of numbers
             ValueError: if x does not have the shape ``[self.dim]`` or ``[num_points, self.dim]``
         """
+        if rectify_input:
+            x = rectify_query_point(x, dtype=COMPLEX_DTYPE)
         validate_query_point(x, self.dim, dtype=COMPLEX_DTYPE)
         return self._eval_recipe(x, dtype=COMPLEX_DTYPE)
 

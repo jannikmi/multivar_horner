@@ -174,6 +174,6 @@ def test_invalid_shapes(poly, shape):
 
 def test_invalid_dtype(poly):
     with pytest.raises(TypeError):
-        poly(np.zeros((2, 3), dtype=np.float32))
+        poly(np.zeros((2, 3), dtype=np.float32), rectify_input=False)
     with pytest.raises(TypeError):
-        poly.eval_complex(np.zeros((2, 3)))
+        poly.eval_complex(np.zeros((2, 3)), rectify_input=False)
