@@ -10,6 +10,7 @@ from multivar_horner.global_settings import (
     TYPE_QUERY,
 )
 from multivar_horner.helper_fcts import (
+    drop_single_axes,
     join_representations,
     rectify_query_point,
     to_numba_compatible,
@@ -19,8 +20,6 @@ from multivar_horner.helpers_fcts_numba import (
     count_num_ops_naive,
     naive_eval,
     naive_eval_many,
-    naive_eval_multi,
-    naive_eval_multi_many,
 )
 
 
@@ -160,23 +159,12 @@ class MultivarPolynomial(AbstractPolynomial):
 
     def _eval_naive(self, x: np.ndarray):
         x = to_numba_compatible(x)
-        coefficients = self._get_coefficient_matrix()
+        coefficients = to_numba_compatible(self._get_coefficient_matrix())
         num_polynomials = coefficients.shape[1]
-        if num_polynomials == 1:
-            coefficients = to_numba_compatible(coefficients.flatten())
-            if x.ndim == 1:
-                return naive_eval(x, coefficients, self.exponents)
+        if x.ndim == 1 and num_polynomials == 1:
+            return naive_eval(x, coefficients[:, 0], self.exponents)
 
-            values = np.empty(len(x), dtype=x.dtype)
-            naive_eval_many(x, coefficients, self.exponents, values)
-            return values
-
-        coefficients = to_numba_compatible(np.ascontiguousarray(coefficients))
-        if x.ndim == 1:
-            values = np.empty(num_polynomials, dtype=x.dtype)
-            naive_eval_multi(x, coefficients, self.exponents, values)
-            return values
-
-        values = np.empty((len(x), num_polynomials), dtype=x.dtype)
-        naive_eval_multi_many(x, coefficients, self.exponents, values)
-        return values
+        points = x.reshape(-1, self.dim)
+        values = np.empty((len(points), num_polynomials), dtype=x.dtype)
+        naive_eval_many(points, coefficients, self.exponents, values)
+        return drop_single_axes(values, x)

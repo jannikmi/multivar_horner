@@ -129,3 +129,10 @@ def to_numba_compatible(x: np.ndarray) -> np.ndarray:
     if x.flags.behaved and x.dtype.isnative:
         return x
     return np.array(x, dtype=x.dtype.newbyteorder("="))
+
+
+def drop_single_axes(values: np.ndarray, x: np.ndarray) -> np.ndarray:
+    """drops the axis of a single query point or polynomial from values of shape [num_points, num_polynomials]"""
+    if x.ndim == 1:
+        return values[0]
+    return values[:, 0] if values.shape[1] == 1 else values
