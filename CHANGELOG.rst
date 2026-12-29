@@ -29,12 +29,15 @@ bugfix:
 
 internal:
 
+* Reduce the memory required for finding the Horner factorisation of large polynomials.
 * Compute the factors of Horner polynomials only once per query point for all polynomials
   sharing the same exponents.
 * Evaluate single and multiple polynomials with the same compiled functions.
 * The generated C functions changed. Cached C evaluators of earlier versions are not reused,
   but compiled again once.
 * Run the macOS tests in a separate, manual workflow.
+* Test the numerical stability on all platforms, by comparing with exact rational arithmetic
+  instead of 128-bit floats.
 * Test properties which every factorisation must fulfil, independent of the heuristic in use.
 * Add immutable data classes for representing factorisations. They are not in use yet.
 
