@@ -13,6 +13,7 @@ from multivar_horner.global_settings import (
     DEFAULT_PICKLE_FILE_NAME,
     TYPE_1D_FLOAT,
     TYPE_2D_INT,
+    TYPE_COEFFICIENTS,
     TYPE_QUERY,
 )
 from multivar_horner.helper_fcts import (
@@ -36,6 +37,7 @@ class AbstractPolynomial(ABC):
         "euclidean_degree",
         "exponents",
         "num_monomials",
+        "num_polynomials",
         "num_ops",
         "dim",
         "maximal_degree",
@@ -48,7 +50,7 @@ class AbstractPolynomial(ABC):
 
     def __init__(
         self,
-        coefficients: TYPE_1D_FLOAT,
+        coefficients: TYPE_COEFFICIENTS,
         exponents: TYPE_2D_INT,
         rectify_input: bool = False,
         compute_representation: bool = False,
@@ -67,6 +69,7 @@ class AbstractPolynomial(ABC):
         self.exponents: np.ndarray = exponents
 
         self.num_monomials: int = self.exponents.shape[0]
+        self.num_polynomials: int = self.coefficients.shape[1]
         self.dim: int = self.exponents.shape[1]
         # NOTE: exponents have the shape (monomials, dimensions)
         self.unused_variables = np.where(
@@ -160,7 +163,7 @@ class AbstractPolynomial(ABC):
         if len(active_rows) == 0:
             # a polynomial needs at least one monomial -> represent 0 as a constant
             return self.__class__(
-                np.zeros((1, 1), dtype=self.coefficients.dtype),
+                np.zeros((1, self.num_polynomials), dtype=self.coefficients.dtype),
                 np.zeros((1, self.dim), dtype=self.exponents.dtype),
                 *args,
                 **kwargs,
@@ -171,16 +174,18 @@ class AbstractPolynomial(ABC):
 
         if DEBUG:  # TODO move to tests
             assert new_coefficients.shape[0] == new_exponents.shape[0]
-            assert new_coefficients.shape[1] == 1 and len(new_coefficients.shape) == 2
+            assert (
+                new_coefficients.shape[1] == self.num_polynomials
+                and len(new_coefficients.shape) == 2
+            )
             assert new_exponents.shape[1] == self.dim and len(new_exponents.shape) == 2
 
         # multiply the coefficients with the exponent of the i-th coordinate
         # f(x) = a x^b
         # f'(x) = ab x^(b-1)
         new_coefficients = np.multiply(
-            new_coefficients.flatten(), new_exponents[:, coord_index]
+            new_coefficients, new_exponents[:, coord_index : coord_index + 1]
         )
-        new_coefficients = new_coefficients.reshape(-1, 1)
 
         # reduce the the exponent of the i-th coordinate by 1
         new_exponents[:, coord_index] -= 1
@@ -203,7 +208,7 @@ class AbstractPolynomial(ABC):
 
     def change_coefficients(
         self,
-        coefficients: TYPE_1D_FLOAT,
+        coefficients: TYPE_COEFFICIENTS,
         rectify_input: bool = False,
         compute_representation: bool = False,
         in_place: bool = False,
@@ -225,6 +230,7 @@ class AbstractPolynomial(ABC):
         updated_poly.compute_representation = compute_representation
 
         updated_poly.coefficients = coefficients
+        updated_poly.num_polynomials = coefficients.shape[1]
         updated_poly.compute_string_representation(*args, **kwargs)
         return updated_poly
 

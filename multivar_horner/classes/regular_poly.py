@@ -7,6 +7,7 @@ from multivar_horner.global_settings import (
     COMPLEX_DTYPE,
     TYPE_1D_FLOAT,
     TYPE_2D_INT,
+    TYPE_COEFFICIENTS,
     TYPE_QUERY,
 )
 from multivar_horner.helper_fcts import (
@@ -18,6 +19,8 @@ from multivar_horner.helpers_fcts_numba import (
     count_num_ops_naive,
     naive_eval,
     naive_eval_many,
+    naive_eval_multi,
+    naive_eval_multi_many,
 )
 
 
@@ -59,7 +62,7 @@ class MultivarPolynomial(AbstractPolynomial):
 
     def __init__(
         self,
-        coefficients: TYPE_1D_FLOAT,
+        coefficients: TYPE_COEFFICIENTS,
         exponents: TYPE_2D_INT,
         rectify_input: bool = False,
         compute_representation: bool = False,
@@ -85,19 +88,33 @@ class MultivarPolynomial(AbstractPolynomial):
     ) -> str:
         representation = "[#ops={}] p(x)".format(self.num_ops)
         if self.compute_representation:
-            representation += " = "
-            monomials = []
-            for i, exp_vect in enumerate(self.exponents):
-                monomial = [coeff_fmt_str.format(self.coefficients[i, 0])]
-                for dim, exp in enumerate(exp_vect):
-                    # show all operations, even 1 * x_i^0
-                    monomial.append(
-                        factor_fmt_str.format(**{"dim": dim + 1, "exp": exp})
-                    )
+            if self.num_polynomials == 1:
+                representation += " = "
+                monomials = []
+                for i, exp_vect in enumerate(self.exponents):
+                    monomial = [coeff_fmt_str.format(self.coefficients[i, 0])]
+                    for dim, exp in enumerate(exp_vect):
+                        # show all operations, even 1 * x_i^0
+                        monomial.append(
+                            factor_fmt_str.format(**{"dim": dim + 1, "exp": exp})
+                        )
 
-                monomials.append(" ".join(monomial))
+                    monomials.append(" ".join(monomial))
 
-            representation += " + ".join(monomials)
+                representation += " + ".join(monomials)
+            else:
+                parts = []
+                for j in range(self.num_polynomials):
+                    monomials = []
+                    for i, exp_vect in enumerate(self.exponents):
+                        monomial = [coeff_fmt_str.format(self.coefficients[i, j])]
+                        for dim, exp in enumerate(exp_vect):
+                            monomial.append(
+                                factor_fmt_str.format(**{"dim": dim + 1, "exp": exp})
+                            )
+                        monomials.append(" ".join(monomial))
+                    parts.append(" + ".join(monomials))
+                representation += " = [" + ", ".join(parts) + "]"
 
         self.representation = representation
         return self.representation
@@ -150,10 +167,21 @@ class MultivarPolynomial(AbstractPolynomial):
 
     def _eval_naive(self, x: np.ndarray):
         x = to_numba_compatible(x)
-        coefficients = self.coefficients.flatten()
-        if x.ndim == 1:
-            return naive_eval(x, coefficients, self.exponents)
+        if self.num_polynomials == 1:
+            coefficients = self.coefficients.flatten()
+            if x.ndim == 1:
+                return naive_eval(x, coefficients, self.exponents)
 
-        values = np.empty(len(x), dtype=x.dtype)
-        naive_eval_many(x, coefficients, self.exponents, values)
+            values = np.empty(len(x), dtype=x.dtype)
+            naive_eval_many(x, coefficients, self.exponents, values)
+            return values
+
+        coefficients = to_numba_compatible(np.ascontiguousarray(self.coefficients))
+        if x.ndim == 1:
+            values = np.empty(self.num_polynomials, dtype=x.dtype)
+            naive_eval_multi(x, coefficients, self.exponents, values)
+            return values
+
+        values = np.empty((len(x), self.num_polynomials), dtype=x.dtype)
+        naive_eval_multi_many(x, coefficients, self.exponents, values)
         return values
