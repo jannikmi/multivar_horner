@@ -39,6 +39,8 @@ API:
 * Lists and arrays of any real data type are accepted without ``rectify_input=True``, also by
   ``eval_complex()``. Pass ``rectify_input=False`` to `only accept the exact data types
   <https://multivar-horner.readthedocs.io/en/latest/1_usage.html#data-types>`__.
+* The package ships its type hints (``py.typed``), so type checkers now check the code using it.
+* The docstrings of the polynomial classes contain examples.
 * Support NumPy 2.6 (now requires NumPy >=2.2,<2.7). Numba can still require an older version.
 * Support `multiple polynomials which share the same exponents
   <https://multivar-horner.readthedocs.io/en/latest/1_usage.html#evaluating-multiple-polynomials-with-the-same-exponents>`__,

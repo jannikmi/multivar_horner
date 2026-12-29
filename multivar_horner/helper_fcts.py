@@ -2,10 +2,19 @@ from typing import Type
 
 import numpy as np
 
-from .global_settings import COMPLEX_DTYPE, FLOAT_DTYPE, UINT_DTYPE
+from .global_settings import (
+    COMPLEX_DTYPE,
+    FLOAT_DTYPE,
+    TYPE_2D_INT,
+    TYPE_COEFFICIENTS,
+    TYPE_QUERY,
+    UINT_DTYPE,
+)
 
 
-def to_numeric_array(values, name: str, dtype: Type = FLOAT_DTYPE) -> np.ndarray:
+def to_numeric_array(
+    values: TYPE_QUERY, name: str, dtype: Type[np.generic] = FLOAT_DTYPE
+) -> np.ndarray:
     """
     convert the input into a numeric array, but reject input which numpy would silently change (e.g. complex -> real)
     :param values: any array-like input, e.g. a (nested) python list
@@ -36,7 +45,9 @@ def to_numeric_array(values, name: str, dtype: Type = FLOAT_DTYPE) -> np.ndarray
     return arr
 
 
-def rectify_coefficients(coefficients, num_monomials: int):
+def rectify_coefficients(
+    coefficients: TYPE_COEFFICIENTS, num_monomials: int
+) -> np.ndarray:
     """
     convert the input into a coefficient array with one row per monomial and one column per polynomial
     :param coefficients: possibly a (nested) python list of coefficients to be converted
@@ -50,16 +61,18 @@ def rectify_coefficients(coefficients, num_monomials: int):
     return arr
 
 
-def rectify_construction_parameters(coefficients, exponents):
+def rectify_construction_parameters(
+    coefficients: TYPE_COEFFICIENTS, exponents: TYPE_2D_INT
+) -> tuple[np.ndarray, np.ndarray]:
     """
     convert the input into numpy arrays valid as input of AbstractPolynomial
     :param coefficients: possibly a python list of coefficients to be converted
     :param exponents: possibly a nested python list of exponents to be converted
     :return: the input converted into appropriate numpy data types
     """
-    exponents = to_numeric_array(exponents, "exponents")
-    is_single_monomial = exponents.ndim < 2
-    exponents = np.atleast_2d(exponents)
+    exponent_array = to_numeric_array(exponents, "exponents")
+    is_single_monomial = exponent_array.ndim < 2
+    exponents = np.atleast_2d(exponent_array)
     rectified_coefficients = rectify_coefficients(coefficients, len(exponents))
     if is_single_monomial and len(rectified_coefficients) > 1:
         raise ValueError(
@@ -82,7 +95,9 @@ def rectify_construction_parameters(coefficients, exponents):
     return rectified_coefficients, rectified_exponents
 
 
-def rectify_query_point(x, dtype=FLOAT_DTYPE):
+def rectify_query_point(
+    x: TYPE_QUERY, dtype: Type[np.generic] = FLOAT_DTYPE
+) -> np.ndarray:
     """
     convert the input into numpy ndarray valid as input to AbstractPolynomial.eval() or eval_complex()
     :param x: possibly a python list to be converted
@@ -96,7 +111,7 @@ def rectify_query_point(x, dtype=FLOAT_DTYPE):
     return np.atleast_1d(arr.astype(dtype, copy=False))
 
 
-def validate_coefficients(coefficients) -> None:
+def validate_coefficients(coefficients: object) -> np.ndarray:
     if not isinstance(coefficients, np.ndarray):
         raise TypeError("coefficients must be given as numpy.ndarray")
     if coefficients.dtype.type is not FLOAT_DTYPE:
@@ -111,6 +126,7 @@ def validate_coefficients(coefficients) -> None:
         raise ValueError("there must be at least one coefficient")
 
     # NOTE: "0 coefficients" are allowed because coefficients should be changeable!
+    return coefficients
 
 
 def validate_num_coefficients(coefficients: np.ndarray, num_monomials: int) -> None:
@@ -124,9 +140,9 @@ def validate_num_coefficients(coefficients: np.ndarray, num_monomials: int) -> N
 
 
 def validate_construction_parameters(
-    coefficients: np.ndarray, exponents: np.ndarray
-) -> None:
-    validate_coefficients(coefficients)
+    coefficients: object, exponents: object
+) -> tuple[np.ndarray, np.ndarray]:
+    coefficients = validate_coefficients(coefficients)
 
     if not isinstance(exponents, np.ndarray):
         raise TypeError("exponents must be given as numpy.ndarray")
@@ -143,9 +159,12 @@ def validate_construction_parameters(
     if exponents.shape != np.unique(exponents, axis=0).shape:
         raise ValueError("there must not be duplicate exponent vectors")
     validate_num_coefficients(coefficients, exponents.shape[0])
+    return coefficients, exponents
 
 
-def validate_query_point(x: np.ndarray, dim: int, dtype: Type = FLOAT_DTYPE) -> None:
+def validate_query_point(
+    x: object, dim: int, dtype: Type[np.generic] = FLOAT_DTYPE
+) -> np.ndarray:
     """validates a single query point or multiple query points (= rows of x)"""
     if not isinstance(x, np.ndarray):
         raise TypeError("the query point x  must be given as numpy.ndarray")
@@ -160,6 +179,7 @@ def validate_query_point(x: np.ndarray, dim: int, dtype: Type = FLOAT_DTYPE) -> 
         raise ValueError(
             f"the query point x does not have the required dimensionality {dim}"
         )
+    return x
 
 
 def join_representations(representations: list[str]) -> str:

@@ -189,7 +189,7 @@ def get_compiler() -> str:
     return compiler
 
 
-def compile_c_file(compiler: str, path_in: Path, path_out: Path):
+def compile_c_file(compiler: str, path_in: Path, path_out: Path) -> None:
     # Publish only complete, successfully compiled libraries to the cache.
     with tempfile.TemporaryDirectory(dir=path_out.parent) as temporary_dir:
         temporary_output = Path(temporary_dir) / path_out.name

@@ -1,4 +1,4 @@
-from typing import Union
+from typing import Any, Union
 
 import numpy as np
 
@@ -28,6 +28,24 @@ from multivar_horner.helpers_fcts_numba import (
 
 class MultivarPolynomial(AbstractPolynomial):
     """a representation of a multivariate polynomial in 'canonical form' (without any factorisation)
+
+    Examples:
+        The polynomial :math:`p(x) = 5 + x_1^3 x_2 + 2 x_1^2 x_3 + 3 x_1 x_2 x_3`
+        is given by one coefficient and one vector of exponents per monomial:
+
+        >>> from multivar_horner import MultivarPolynomial
+        >>> coefficients = [5.0, 1.0, 2.0, 3.0]
+        >>> exponents = [[0, 0, 0], [3, 1, 0], [2, 0, 1], [1, 1, 1]]
+        >>> polynomial = MultivarPolynomial(coefficients, exponents)
+        >>> print(polynomial)
+        [#ops=10] p(x)
+        >>> print(polynomial([-2.0, 3.0, 1.0]))
+        -29.0
+
+        Evaluate multiple points at once, one per row:
+
+        >>> print(polynomial([[-2.0, 3.0, 1.0], [1.0, 1.0, 1.0]]))
+        [-29.  11.]
 
     Args:
         coefficients: list or ndarray of numbers with shape (N,) or (N,1)
@@ -70,6 +88,10 @@ class MultivarPolynomial(AbstractPolynomial):
             do not fulfill the other requirements or ``rectify_input=True`` and there are negative or fractional exponents
     """
 
+    # declared in the parent class, but assigned here as well
+    num_ops: int
+    representation: str
+
     def __init__(
         self,
         coefficients: TYPE_COEFFICIENTS,
@@ -80,14 +102,14 @@ class MultivarPolynomial(AbstractPolynomial):
         verbose: bool = False,
         coeff_fmt_str: str = DEFAULT_COEFF_FMT_STR,
         factor_fmt_str: str = DEFAULT_FACTOR_FMT_STR,
-    ):
+    ) -> None:
         super().__init__(
             coefficients, exponents, rectify_input, compute_representation, verbose
         )
 
         # NOTE: count the number of multiplications of the representation
         # not the actual amount of operations required by the naive evaluation with numpy arrays
-        self.num_ops = count_num_ops_naive(self.exponents)
+        self.num_ops = int(count_num_ops_naive(self.exponents))
         self.compute_string_representation(
             coeff_fmt_str=coeff_fmt_str, factor_fmt_str=factor_fmt_str
         )
@@ -142,13 +164,13 @@ class MultivarPolynomial(AbstractPolynomial):
         """
         if rectify_input:
             x = rectify_query_point(x)
-        validate_query_point(x, self.dim)
+        x = validate_query_point(x, self.dim)
 
         return self._eval_naive(x)
 
     def eval_complex(
         self, x: TYPE_COMPLEX_QUERY, *, rectify_input: bool = True
-    ) -> Union[COMPLEX_DTYPE, np.ndarray]:
+    ) -> Union[complex, np.ndarray]:
         """computes the value of the polynomial at a complex query point x
 
         Args:
@@ -169,10 +191,10 @@ class MultivarPolynomial(AbstractPolynomial):
         """
         if rectify_input:
             x = rectify_query_point(x, dtype=COMPLEX_DTYPE)
-        validate_query_point(x, self.dim, dtype=COMPLEX_DTYPE)
+        x = validate_query_point(x, self.dim, dtype=COMPLEX_DTYPE)
         return self._eval_naive(x)
 
-    def _eval_naive(self, x: np.ndarray):
+    def _eval_naive(self, x: np.ndarray) -> Any:
         x = to_numba_compatible(x)
         coefficients = to_numba_compatible(self._get_coefficient_matrix())
         num_polynomials = coefficients.shape[1]

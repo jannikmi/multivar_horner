@@ -2,13 +2,12 @@ import abc
 import pickle
 from abc import ABC, abstractmethod
 from copy import copy
-from typing import List, Union
+from typing import Any, List, Self, Union
 
 import numpy as np
 
 from multivar_horner.global_settings import (
     BOOL_DTYPE,
-    COMPLEX_DTYPE,
     DEBUG,
     DEFAULT_COEFF_FMT_STR,
     DEFAULT_FACTOR_FMT_STR,
@@ -56,6 +55,20 @@ class AbstractPolynomial(ABC):
         "_hash_val",
     ]
 
+    compute_representation: bool
+    coefficients: np.ndarray
+    euclidean_degree: float
+    exponents: np.ndarray
+    num_monomials: int
+    num_ops: int
+    dim: int
+    maximal_degree: int
+    total_degree: int
+    unused_variables: np.ndarray
+    representation: str
+    verbose: bool
+    _hash_val: int
+
     def __init__(
         self,
         coefficients: TYPE_COEFFICIENTS,
@@ -63,34 +76,32 @@ class AbstractPolynomial(ABC):
         rectify_input: bool = True,
         compute_representation: bool = False,
         verbose: bool = False,
-    ):
-        self._hash_val: int
-        self.verbose: bool = verbose
-        self.compute_representation: bool = compute_representation
+    ) -> None:
+        self.verbose = verbose
+        self.compute_representation = compute_representation
 
         if rectify_input:
             coefficients, exponents = rectify_construction_parameters(
                 coefficients, exponents
             )
-        validate_construction_parameters(coefficients, exponents)
+        coefficients, exponents = validate_construction_parameters(
+            coefficients, exponents
+        )
         # NOTE: copy the input. Otherwise modifying the given arrays later on would change this polynomial,
         # and the exponents would not match the (cached) evaluation instructions any more
-        self.coefficients: np.ndarray = np.array(coefficients)
-        self.exponents: np.ndarray = np.array(exponents)
+        self.coefficients = np.array(coefficients)
+        self.exponents = np.array(exponents)
 
-        self.num_monomials: int = self.exponents.shape[0]
-        self.dim: int = self.exponents.shape[1]
+        self.num_monomials = self.exponents.shape[0]
+        self.dim = self.exponents.shape[1]
         # NOTE: exponents have the shape (monomials, dimensions)
         self.unused_variables = np.where(
             ~np.any(self.exponents.astype(BOOL_DTYPE), axis=0)
         )[0]
-        self.total_degree: int = np.max(np.sum(self.exponents, axis=1))
-        self.euclidean_degree: float = np.max(
-            np.linalg.norm(self.exponents, ord=2, axis=1)
-        )
-        self.maximal_degree: int = np.max(self.exponents)
-        self.num_ops: int = 0
-        self.representation: str
+        self.total_degree = int(np.max(np.sum(self.exponents, axis=1)))
+        self.euclidean_degree = np.max(np.linalg.norm(self.exponents, ord=2, axis=1))
+        self.maximal_degree = int(np.max(self.exponents))
+        self.num_ops = 0
 
     @property
     def num_polynomials(self) -> int:
@@ -119,16 +130,19 @@ class AbstractPolynomial(ABC):
         validate_num_coefficients(coefficients, self.num_monomials)
         return coefficients
 
-    def __str__(self):
+    def __str__(self) -> str:
         return self.representation
 
-    def __repr__(self):
+    def __repr__(self) -> str:
         return self.representation
 
-    def __call__(self, *args, **kwargs) -> Union[float, np.ndarray]:
-        return self.eval(*args, **kwargs)
+    def __call__(
+        self, x: TYPE_QUERY, *, rectify_input: bool = True
+    ) -> Union[float, np.ndarray]:
+        """evaluates the polynomial at the query point(s) x, cf. ``eval()``"""
+        return self.eval(x, rectify_input=rectify_input)
 
-    def __hash__(self):
+    def __hash__(self) -> int:
         """
         encodes the exponents, which determine the factorisation. Identifies cached instructions
         NOTE: does not include the coefficients, because they can be changed without affecting the factorisation.
@@ -145,7 +159,7 @@ class AbstractPolynomial(ABC):
             self._hash_val = hash(props)
         return self._hash_val
 
-    def __eq__(self, other):
+    def __eq__(self, other: object) -> bool:
         """
         Returns: true when ``other`` is of the same class and has equal exponents and coefficients
             NOTE: the order of the monomials matters
@@ -156,7 +170,7 @@ class AbstractPolynomial(ABC):
             self._get_coefficient_matrix(), other._get_coefficient_matrix()
         )
 
-    def _print(self, *args):
+    def _print(self, *args: object) -> None:
         if self.verbose:
             print(*args)
 
@@ -178,14 +192,14 @@ class AbstractPolynomial(ABC):
         """
         ...
 
-    def export_pickle(self, path: str = DEFAULT_PICKLE_FILE_NAME):
+    def export_pickle(self, path: str = DEFAULT_PICKLE_FILE_NAME) -> None:
         self._print(f'storing polynomial in file "{path}"')
         # do not create a file if pickling fails
         content = pickle.dumps(self)
         with open(path, "wb") as f:
             f.write(content)
 
-    def get_partial_derivative(self, i: int, **kwargs) -> "AbstractPolynomial":
+    def get_partial_derivative(self, i: int, **kwargs: Any) -> Self:
         """retrieves a partial derivative
 
         Note:
@@ -247,7 +261,7 @@ class AbstractPolynomial(ABC):
         # must call the proper constructor method also for inherited classes
         return self.__class__(new_coefficients, new_exponents, **kwargs)
 
-    def get_gradient(self, **kwargs) -> List["AbstractPolynomial"]:
+    def get_gradient(self, **kwargs: Any) -> List[Self]:
         """
         Note:
             all keyword arguments will be passed to the constructor of the derivative polynomials
@@ -268,7 +282,7 @@ class AbstractPolynomial(ABC):
         in_place: bool = False,
         coeff_fmt_str: str = DEFAULT_COEFF_FMT_STR,
         factor_fmt_str: str = DEFAULT_FACTOR_FMT_STR,
-    ) -> "AbstractPolynomial":
+    ) -> Self:
         """replaces the coefficients without computing the factorisation again
 
         Args:
@@ -291,7 +305,7 @@ class AbstractPolynomial(ABC):
         if rectify_input:
             coefficients = rectify_coefficients(coefficients, self.num_monomials)
 
-        validate_coefficients(coefficients)
+        coefficients = validate_coefficients(coefficients)
 
         validate_num_coefficients(coefficients, self.num_monomials)
 
@@ -324,7 +338,7 @@ class AbstractPolynomial(ABC):
     @abstractmethod
     def eval_complex(
         self, x: TYPE_COMPLEX_QUERY, *, rectify_input: bool = True
-    ) -> Union[COMPLEX_DTYPE, np.ndarray]:
+    ) -> Union[complex, np.ndarray]:
         """computes the value of the polynomial at a complex query point x
 
         Args:

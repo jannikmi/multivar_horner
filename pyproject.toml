@@ -28,6 +28,7 @@ classifiers = [
     "Topic :: Scientific/Engineering",
     "Topic :: Scientific/Engineering :: Mathematics",
     "Topic :: Scientific/Engineering :: Physics",
+    "Typing :: Typed",
 ]
 description = "Fast, numerically stable evaluation of multivariate polynomials using Horner factorisations"
 authors = ["jannikmi <github@michelfe.it>"]
