@@ -72,6 +72,7 @@ bugfix:
 * ``change_coefficients()`` also works for deeply nested factorisations with ``keep_tree=True``.
 * ``keep_tree=True`` and ``compute_representation=True`` also work for Horner polynomials
   if cached evaluation instructions are being reused.
+* Fix ``MultivarPolynomial.num_ops`` with Numba if the sum of all exponents exceeds the range of ``uint32``.
 
 internal:
 
