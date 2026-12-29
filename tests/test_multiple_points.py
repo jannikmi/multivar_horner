@@ -47,7 +47,7 @@ def poly(request, monkeypatch, tmp_path):
     }.get(request.param, HornerMultivarPolynomial)
     poly = poly_class(COEFFICIENTS, EXPONENTS, rectify_input=True)
     if request.param in ("c", "recipe"):
-        assert poly.use_c_eval == (request.param == "c")
+        assert poly._use_c_eval == (request.param == "c")
     return poly
 
 
@@ -142,7 +142,7 @@ import numpy as np
 from multivar_horner import HornerMultivarPolynomial
 ctypes.CDLL({str(library)!r}, mode=ctypes.RTLD_GLOBAL)
 poly = HornerMultivarPolynomial({COEFFICIENTS}, {EXPONENTS}, rectify_input=True)
-assert poly.use_c_eval
+assert poly._use_c_eval
 x = np.array([[-2.0, 3.0, 1.0], [1.0, 1.0, 1.0]])
 assert poly(x).tolist() == [-29.0, 11.0], poly(x)
 assert poly(x[0]) == -29.0

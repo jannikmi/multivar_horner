@@ -26,6 +26,14 @@ from multivar_horner.helper_fcts import (
 )
 
 
+# contained the classes of the factorisation tree up to version 3.3.0
+REMOVED_FACTORISATION_MODULE = "multivar_horner.classes.factorisation"
+URL_CONVERSION_GUIDE = (
+    "https://multivar-horner.readthedocs.io/en/latest/1_usage.html"
+    "#converting-exported-polynomials-of-earlier-versions"
+)
+
+
 # TODO docstring attributes in parent class, automatic inheritance in sphinx autodoc api docu
 #   -> prevent duplicate docstring in MultivarPolynomial
 class AbstractPolynomial(ABC):
@@ -66,8 +74,10 @@ class AbstractPolynomial(ABC):
                 coefficients, exponents
             )
         validate_construction_parameters(coefficients, exponents)
-        self.coefficients: np.ndarray = coefficients
-        self.exponents: np.ndarray = exponents
+        # NOTE: copy the input. Otherwise modifying the given arrays later on would change this polynomial,
+        # and the exponents would not match the (cached) evaluation instructions any more
+        self.coefficients: np.ndarray = np.array(coefficients)
+        self.exponents: np.ndarray = np.array(exponents)
 
         self.num_monomials: int = self.exponents.shape[0]
         self.dim: int = self.exponents.shape[1]
@@ -150,13 +160,14 @@ class AbstractPolynomial(ABC):
             self._get_coefficient_matrix(), other._get_coefficient_matrix()
         )
 
-    def print(self, *args):
+    def _print(self, *args):
         if self.verbose:
             print(*args)
 
     @abc.abstractmethod
     def compute_string_representation(
         self,
+        *,
         coeff_fmt_str: str = DEFAULT_COEFF_FMT_STR,
         factor_fmt_str: str = DEFAULT_FACTOR_FMT_STR,
     ) -> str:
@@ -172,7 +183,7 @@ class AbstractPolynomial(ABC):
         ...
 
     def export_pickle(self, path: str = DEFAULT_PICKLE_FILE_NAME):
-        self.print(f'storing polynomial in file "{path}"')
+        self._print(f'storing polynomial in file "{path}"')
         # do not create a file if pickling fails
         content = pickle.dumps(self)
         with open(path, "wb") as f:
@@ -255,6 +266,7 @@ class AbstractPolynomial(ABC):
     def change_coefficients(
         self,
         coefficients: TYPE_COEFFICIENTS,
+        *,
         rectify_input: bool = False,
         compute_representation: bool = False,
         in_place: bool = False,
@@ -293,14 +305,18 @@ class AbstractPolynomial(ABC):
 
         updated_poly.compute_representation = compute_representation
 
-        updated_poly.coefficients = coefficients
-        updated_poly.compute_string_representation(coeff_fmt_str, factor_fmt_str)
+        # NOTE: modifying the given array later on must not change the polynomial
+        updated_poly.coefficients = np.array(coefficients)
+        updated_poly.compute_string_representation(
+            coeff_fmt_str=coeff_fmt_str, factor_fmt_str=factor_fmt_str
+        )
         return updated_poly
 
     @abstractmethod
     def eval(
         self,
         x: TYPE_QUERY,
+        *,
         rectify_input: bool = False,
     ) -> Union[float, np.ndarray]:
         pass
@@ -327,6 +343,21 @@ class AbstractPolynomial(ABC):
 
 
 def load_pickle(path: str = DEFAULT_PICKLE_FILE_NAME) -> AbstractPolynomial:
+    """loads a polynomial which has been exported with ``export_pickle()``
+
+    ATTENTION: only load files you trust. Loading a pickle file can execute arbitrary code
+
+    Raises:
+        ValueError: if the polynomial has been exported by an incompatible earlier version
+    """
     print('importing polynomial from file "{}"'.format(path))
     with open(path, "rb") as f:
-        return pickle.load(f)
+        try:
+            return pickle.load(f)
+        except ModuleNotFoundError as exc:
+            if exc.name != REMOVED_FACTORISATION_MODULE:
+                raise
+            raise ValueError(
+                f'the polynomial in "{path}" has been exported with `keep_tree=True` by version 3.3.0 or earlier '
+                f"and can not be loaded any more. How to convert it: {URL_CONVERSION_GUIDE}"
+            ) from exc

@@ -33,7 +33,7 @@ def test_c_cache_restores_num_ops(args, ops, value, source_only, monkeypatch, tm
         HornerMultivarPolynomial, "_compute_factorisation", unexpected_factorisation
     )
     reused = HornerMultivarPolynomial(*args, rectify_input=True)
-    assert reused.use_c_eval
+    assert reused._use_c_eval
     assert reused.num_ops == ops
     assert reused(np.array([4.0])) == value
 
@@ -75,7 +75,7 @@ def test_native_cache_ignores_legacy_and_foreign_libraries(monkeypatch, tmp_path
     poly = HornerMultivarPolynomial(
         [2.0, 3.0], [[0], [2]], rectify_input=True, store_numpy_recipe=True
     )
-    legacy = tmp_path / poly.get_c_file_name(c_evaluation.COMPILED_C_ENDING)
+    legacy = tmp_path / poly._get_c_file_name(c_evaluation.COMPILED_C_ENDING)
     legacy.write_bytes(b"incompatible legacy library")
     native = poly.c_file_compiled
     with monkeypatch.context() as patch:
@@ -90,7 +90,7 @@ def test_native_cache_ignores_legacy_and_foreign_libraries(monkeypatch, tmp_path
     # A second instance can reuse the native cache without a compiler.
     monkeypatch.setattr(horner_poly, "get_compiler", lambda: pytest.fail("cache miss"))
     reused = HornerMultivarPolynomial([2.0, 3.0], [[0], [2]], rectify_input=True)
-    assert reused.use_c_eval
+    assert reused._use_c_eval
     assert reused(np.array([4.0])) == 50.0
 
 

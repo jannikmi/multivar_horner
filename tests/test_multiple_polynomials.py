@@ -58,7 +58,7 @@ def test_single_column_stays_scalar_and_1d(backend):
     coeffs = COEFFS_2D[:, :1].copy()
     poly = poly_class(coeffs, EXPONENTS)
     if mode in ("c", "recipe"):
-        assert poly.use_c_eval == (mode == "c")
+        assert poly._use_c_eval == (mode == "c")
 
     x1 = random_points(1)[0]
     val = poly.eval(x1)
@@ -80,7 +80,7 @@ def test_multiple_polynomials_single_and_many_points(backend, k, dtype):
     kwargs = {} if mode == "canonical" else {"keep_tree": True}
     poly = poly_class(coeffs, EXPONENTS, compute_representation=True, **kwargs)
     if mode in ("c", "recipe"):
-        assert poly.use_c_eval == (mode == "c")
+        assert poly._use_c_eval == (mode == "c")
     assert poly.num_polynomials == k
 
     evaluate = poly.eval if dtype is np.float64 else poly.eval_complex
@@ -168,7 +168,7 @@ def test_constant_polynomial_multiple_columns(backend, tmp_path):
     x_many = np.array([[0.0, 0.0], [1.0, 2.0], [-5.0, 6.0]], dtype=np.float64)
     np.testing.assert_allclose(poly.eval(x_many), np.repeat(coeffs, 3, axis=0))
 
-    if poly_class is HornerMultivarPolynomial and poly.use_c_eval:
+    if poly_class is HornerMultivarPolynomial and poly._use_c_eval:
         compiler = get_compiler()
         subprocess.run(
             [compiler, "-std=gnu89", "-fsyntax-only", str(poly.c_file)],

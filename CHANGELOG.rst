@@ -8,8 +8,15 @@ breaking:
 
 * Polynomials are only equal (``==``) if their coefficients are equal as well.
 * Unknown arguments raise a ``TypeError`` instead of being ignored.
-* All options of the polynomial classes, ``get_partial_derivative()`` and ``get_gradient()``
-  must be given as keyword arguments, e.g. ``rectify_input=True``.
+* All options of the polynomial classes and their methods must be given as keyword arguments,
+  e.g. ``rectify_input=True``.
+* Polynomials copy the given coefficients and exponents. Modifying these arrays later on does
+  not change the polynomial any more, use ``change_coefficients()`` instead.
+* ``str()`` of Horner polynomials returns e.g. ``[#ops=7] p(x)`` instead of an empty string
+  without ``compute_representation=True``, like ``MultivarPolynomial``.
+* Attributes of Horner polynomials which are only required for the evaluation are private, e.g.
+  ``recipe``, ``use_c_eval``, ``value_array_length`` and ``c_eval_fct``. The methods ``print()`` and
+  ``get_c_file_name()`` are private as well.
 * ``change_coefficients()`` raises a ``ValueError`` instead of an ``AssertionError`` if the
   amount of coefficients does not match the exponents.
 * Store the cached evaluation instructions in the cache directory of the user instead of

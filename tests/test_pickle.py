@@ -10,6 +10,7 @@ from multivar_horner import (
     load_pickle,
 )
 from multivar_horner.cache import CACHE_DIR_ENV
+from multivar_horner.classes.horner_poly import RENAMED_ATTRIBUTES
 
 ARGS = ([1.0, 2.0, 3.0], [[1, 0], [1, 1], [1, 2]])
 X = np.array([2.0, 3.0])
@@ -71,7 +72,7 @@ def test_load_without_cache(
     if not compiler:
         monkeypatch.setenv("PATH", str(tmp_path))
     assert loaded(X) == VALUE
-    assert loaded.use_c_eval == compiler
+    assert loaded._use_c_eval == compiler
     assert loaded.c_file_compiled.exists() == compiler
     assert loaded(X) == VALUE
 
@@ -97,3 +98,38 @@ def test_failed_export_does_not_create_file(tmp_path):
     with pytest.raises(RuntimeError, match="cannot be pickled"):
         poly.export_pickle(str(path))
     assert not path.exists()
+
+
+@pytest.mark.parametrize("compiler", [True, False])
+def test_load_renamed_attributes(compiler, monkeypatch, tmp_path):
+    """up to version 3.3.0 these attributes were public"""
+    if not compiler:
+        monkeypatch.setenv("PATH", str(tmp_path))
+    poly = HornerMultivarPolynomial(*ARGS, rectify_input=True, store_numpy_recipe=True)
+    instance_dict, slots = poly.__getstate__()
+    old_slots = {
+        name[1:] if name[1:] in RENAMED_ATTRIBUTES else name: value
+        for name, value in slots.items()
+    }
+    assert {"recipe", "use_c_eval", "root_value_idx"} <= set(old_slots)
+    loaded = object.__new__(HornerMultivarPolynomial)
+    loaded.__setstate__((instance_dict, old_slots))
+    assert loaded == poly
+    assert loaded(X) == VALUE
+    assert loaded.eval_complex(X.astype(np.complex128)) == VALUE
+
+
+@pytest.mark.parametrize(
+    "module, error",
+    [
+        ("multivar_horner.classes.factorisation", ValueError),
+        ("some_other_missing_module", ModuleNotFoundError),
+    ],
+)
+def test_load_removed_module(module, error, tmp_path):
+    path = tmp_path / "poly.pickle"
+    # pickle protocol 0: a reference to the class ``Root`` of the module
+    path.write_bytes(f"c{module}\nRoot\n.".encode())
+    with pytest.raises(error) as exc_info:
+        load_pickle(str(path))
+    assert ("converting-exported" in str(exc_info.value)) == (error is ValueError)

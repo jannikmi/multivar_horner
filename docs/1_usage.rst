@@ -101,6 +101,11 @@ when its factorisation tree should be kept after the factorisation process
 
 .. note::
 
+    the coefficients and exponents are being copied. Modifying the given arrays later on does not affect the polynomial.
+    Use :ref:`change_coefficients() <change_coefficients>` instead.
+
+.. note::
+
     all options must be given as keyword arguments. Unknown options raise a ``TypeError``,
     also options which only exist for Horner polynomials (e.g. ``keep_tree`` for ``MultivarPolynomial``)
 
@@ -211,6 +216,8 @@ the string representation can be computed after construction as well.
     #                   + 2.0e+00 (x1 ** 2) (x2 ** 0) (x3 ** 1) + 3.0e+00 (x1 ** 1) (x2 ** 1) (x3 ** 1)
 
 
+
+.. _change_coefficients:
 
 change the coefficients of a polynomial
 ---------------------------------------
@@ -354,7 +361,8 @@ Without a C compiler ``numpy+numba`` evaluation will be used.
 converting exported polynomials of earlier versions
 ---------------------------------------------------
 
-Horner polynomials which have been exported with ``keep_tree=True`` by version 3.3.0 or earlier can no longer be loaded.
+Horner polynomials which have been exported with ``keep_tree=True`` by version 3.3.0 or earlier can no longer be loaded:
+``load_pickle()`` raises a ``ValueError``.
 In order to convert them, store the coefficients and exponents with the earlier version:
 
 .. code-block:: python
@@ -515,6 +523,7 @@ computing the partial derivative of a polynomial
 .. note::
 
     dimension counting starts with 1 -> the first dimension is #1!
+    The attribute ``unused_variables`` however contains indices starting with 0 (= columns of the exponents).
 
 
 .. note::

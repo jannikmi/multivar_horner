@@ -219,7 +219,7 @@ def test_library_which_can_not_be_loaded(num_points, monkeypatch, tmp_path):
     poly.c_file_compiled.write_bytes(b"incompatible library")
     x = np.array([4.0]) if num_points is None else np.full((num_points, 1), 4.0)
     assert np.all(poly(x) == 50.0)
-    assert not poly.use_c_eval
+    assert not poly._use_c_eval
 
 
 @pytest.mark.skipif(not helpers_fcts_numba.using_numba, reason="requires Numba")

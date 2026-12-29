@@ -54,7 +54,9 @@ class MultivarPolynomial(AbstractPolynomial):
         num_polynomials: the amount of polynomials k sharing the same exponents (= columns of the coefficients)
         dim: the dimensionality m of the polynomial
             NOTE: the polynomial needs not to actually depend on all m dimensions
-        unused_variables: the dimensions the polynomial does not depend on
+        unused_variables: the indices of the dimensions the polynomial does not depend on
+            ATTENTION: counting starts with 0 (= columns of the exponents),
+            in contrast to ``get_partial_derivative()``, which starts with 1
         num_ops: the amount of multiplications required to evaluate the polynomial in this representation
             (:math:`x^e` counts as e-1 multiplications, additions are not counted)
         representation: a human readable string visualising the polynomial representation
@@ -84,10 +86,13 @@ class MultivarPolynomial(AbstractPolynomial):
         # NOTE: count the number of multiplications of the representation
         # not the actual amount of operations required by the naive evaluation with numpy arrays
         self.num_ops = count_num_ops_naive(self.exponents)
-        self.compute_string_representation(coeff_fmt_str, factor_fmt_str)
+        self.compute_string_representation(
+            coeff_fmt_str=coeff_fmt_str, factor_fmt_str=factor_fmt_str
+        )
 
     def compute_string_representation(
         self,
+        *,
         coeff_fmt_str: str = DEFAULT_COEFF_FMT_STR,
         factor_fmt_str: str = DEFAULT_FACTOR_FMT_STR,
     ) -> str:
@@ -111,7 +116,7 @@ class MultivarPolynomial(AbstractPolynomial):
         return self.representation
 
     def eval(
-        self, x: TYPE_QUERY, rectify_input: bool = False
+        self, x: TYPE_QUERY, *, rectify_input: bool = False
     ) -> Union[float, np.ndarray]:
         """computes the value of the polynomial at query point x
 

@@ -40,6 +40,46 @@ def test_constructor_options_are_keyword_only(poly_class):
         poly_class(*ARGS, True)
 
 
+def test_method_options_are_keyword_only(poly):
+    calls = [
+        lambda: poly.eval([1.0, 2.0], True),
+        lambda: poly([1.0, 2.0], True),
+        lambda: poly.change_coefficients([1.0, 2.0], True),
+        lambda: poly.compute_string_representation("{:.1f}"),
+    ]
+    for call in calls:
+        with pytest.raises(TypeError, match="positional"):
+            call()
+
+
+@pytest.mark.parametrize("rectify_input", [True, False])
+def test_input_arrays_are_copied(poly_class, rectify_input):
+    coefficients = np.array([[1.0], [2.0]])
+    exponents = np.array([[0, 0], [1, 2]], dtype=np.uint32)
+    x = np.array([2.0, 3.0])
+    poly = poly_class(coefficients, exponents, rectify_input=rectify_input)
+    coefficients[:] = 5.0
+    exponents[:] = 7
+    assert poly(x) == 37.0
+    assert poly.exponents.tolist() == [[0, 0], [1, 2]]
+
+    for in_place in (False, True):
+        coefficients[:] = 1.0
+        changed = poly.change_coefficients(
+            coefficients, rectify_input=rectify_input, in_place=in_place
+        )
+        coefficients[:] = 5.0
+        assert changed(x) == 19.0
+
+
+def test_default_string_representation(poly_class, poly):
+    expected = f"[#ops={poly.num_ops}] p(x)"
+    assert str(poly) == repr(poly) == expected
+    # also if cached instructions are being reused
+    assert str(poly_class(*ARGS, rectify_input=True)) == expected
+    assert str(poly.change_coefficients(poly.coefficients)) == expected
+
+
 def test_methods_reject_unknown_arguments(poly):
     with pytest.raises(TypeError, match="unknown"):
         poly.get_partial_derivative(1, unknown=True)
