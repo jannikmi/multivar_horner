@@ -6,7 +6,18 @@ readme = "README.rst"
 repository = "https://github.com/jannikmi/multivar_horner"
 homepage = "https://multivar-horner.readthedocs.io/en/latest/"
 documentation = "https://multivar-horner.readthedocs.io/en/latest/"
-keywords = ["mathematics", "polynomials", "evaluation", "multivariate", "horner-scheme"]
+keywords = [
+    "polynomial-evaluation",
+    "multivariate-polynomials",
+    "multivariate",
+    "polynomials",
+    "horner-scheme",
+    "horner-method",
+    "numerical-stability",
+    "numpy",
+    "numba",
+    "mathematics",
+]
 classifiers = [
     "Development Status :: 5 - Production/Stable",
     "Intended Audience :: Developers",
@@ -18,7 +29,7 @@ classifiers = [
     "Topic :: Scientific/Engineering :: Mathematics",
     "Topic :: Scientific/Engineering :: Physics",
 ]
-description = "python package implementing a multivariate Horner scheme for efficiently evaluating multivariate polynomials"
+description = "Fast, numerically stable evaluation of multivariate polynomials using Horner factorisations"
 authors = ["jannikmi <github@michelfe.it>"]
 include = [
     ".editorconfig",

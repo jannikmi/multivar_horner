@@ -5,8 +5,8 @@ message: >-
 type: software
 title: "multivar_horner"
 abstract: >-
-  A python package implementing a multivariate Horner scheme
-  for efficiently evaluating multivariate polynomials.
+  A Python package for fast and numerically stable evaluation
+  of multivariate polynomials using Horner factorisations.
 # The author's family name changed from Michelfeit to Kissinger.
 # The software lists the current name; "preferred-citation" keeps the name
 # as published in the paper. The ORCID identifies the same person in both.
@@ -24,9 +24,10 @@ url: "https://multivar-horner.readthedocs.io/en/latest/"
 keywords:
   - mathematics
   - polynomials
-  - evaluation
+  - polynomial-evaluation
   - multivariate
   - horner-scheme
+  - numerical-stability
 preferred-citation:
   type: article
   title: "multivar_horner: A Python package for computing Horner factorisations of multivariate polynomials"
