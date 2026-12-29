@@ -2,6 +2,7 @@
 
 [![Build status](https://github.com/jannikmi/multivar_horner/actions/workflows/build.yml/badge.svg?branch=master)](https://github.com/jannikmi/multivar_horner/actions?query=branch%3Amaster)
 [![documentation status](https://readthedocs.org/projects/multivar_horner/badge/?version=latest)](https://multivar_horner.readthedocs.io/en/latest/?badge=latest)
+[![supported Python versions](https://img.shields.io/pypi/pyversions/multivar_horner.svg)](https://pypi.python.org/pypi/multivar-horner)
 [![wheel](https://img.shields.io/pypi/wheel/multivar-horner.svg)](https://pypi.python.org/pypi/multivar-horner)
 [![pre-commit](https://img.shields.io/badge/pre--commit-enabled-brightgreen?logo=pre-commit&logoColor=white)](https://github.com/pre-commit/pre-commit)
 [![Total PyPI downloads](https://pepy.tech/badge/multivar-horner)](https://pepy.tech/project/multivar-horner)
@@ -88,7 +89,7 @@ Numba can require an older NumPy version: the `numba` extra then installs the la
 The Python and NumPy minimums follow the three-year and two-year support
 windows, respectively, recommended by
 [SPEC 0](https://scientific-python.org/specs/spec-0000/).
-CI covers Python 3.12–3.14 with the latest and Python 3.12 with the oldest supported
+CI covers Python 3.12–3.15 with the latest and Python 3.12 with the oldest supported
 NumPy version, both with and without the optional Numba extra (Numba >=0.64,<1). Python 3.8–3.11 users should retain the 3.1 series.
 
 Real evaluation uses a C compiler (`gcc` or `cc`) by default. Install

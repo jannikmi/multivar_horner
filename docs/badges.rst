@@ -7,6 +7,10 @@
     :alt: documentation status
     :target: https://multivar_horner.readthedocs.io/en/latest/?badge=latest
 
+.. image:: https://img.shields.io/pypi/pyversions/multivar_horner.svg
+    :alt: supported Python versions
+    :target: https://pypi.python.org/pypi/multivar-horner
+
 .. image:: https://img.shields.io/pypi/wheel/multivar-horner.svg
     :target: https://pypi.python.org/pypi/multivar-horner
 
