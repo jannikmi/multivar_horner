@@ -88,7 +88,7 @@ development dependencies do not.
       $ poetry run pre-commit run --all-files
 
 * Optionally run the tests in isolated environments with ``tox``. The environments are defined in ``pyproject.toml``:
-  every supported Python version with and without Numba, and the documentation.
+  every supported Python version with and without Numba, the oldest supported NumPy version, and the documentation.
   GitHub Actions runs all of them, so running a single one is usually enough:
 
   .. code-block:: sh
@@ -120,6 +120,9 @@ Changelog, Issues and Future Work
 
 * Document notable changes in the "Unreleased" section at the top of ``CHANGELOG.rst`` as part of the pull request.
   Do not add TODOs or ideas to it.
+* Keep changelog entries small: one or two sentences about what changes for the users.
+  Longer instructions, e.g. how to migrate or how to use a new feature, must go into the documentation (``docs/``).
+  Link to them from the changelog entry if necessary.
 * Concrete tasks and bugs are tracked as `Github Issues`_.
 * The "Future work" section in the documentation (``docs/2_about.rst``) only lists ideas without a GitHub issue.
   Once an issue is created for an item, remove the item from the documentation.

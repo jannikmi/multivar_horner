@@ -69,7 +69,8 @@ to create a representation of the multivariate polynomial :math:`p` in Horner fa
 the found factorisation is :math:`p(x) = x_1^1 (x_1^1 (x_1^1 (1.0 x_2^1) + 2.0 x_3^1) + 3.0 x_2^1 x_3^1) + 5.0`.
 
 
-pass ``rectify_input=True`` to automatically try converting the input to the required ``numpy`` data structures and types
+pass ``rectify_input=True`` to automatically try converting the input to the required ``numpy`` data structures and types.
+Exponents given as floats are only accepted if they are integers (``2.0``, but not ``1.5``).
 
 
 .. code-block:: python
@@ -100,7 +101,8 @@ when its factorisation tree should be kept after the factorisation process
 
 .. note::
 
-    all options must be given as keyword arguments. Unknown options raise a ``TypeError``
+    all options must be given as keyword arguments. Unknown options raise a ``TypeError``,
+    also options which only exist for Horner polynomials (e.g. ``keep_tree`` for ``MultivarPolynomial``)
 
 .. note::
 
@@ -473,7 +475,8 @@ comparing polynomials
 ---------------------
 
 polynomials are equal if they are instances of the same class and have the same exponents and coefficients.
-The order of the monomials matters:
+The order of the monomials matters.
+The hash value only depends on the exponents, so it does not change with the coefficients:
 
 .. code-block:: python
 
