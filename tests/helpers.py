@@ -1,7 +1,7 @@
 import itertools
 import random
 from fractions import Fraction
-from typing import List, Tuple
+from typing import List, NamedTuple, Tuple
 
 import numpy as np
 import numpy.testing
@@ -155,29 +155,38 @@ def eval_exact(x, coefficients, exponents) -> Tuple[Fraction, Fraction]:
     :return: the exact value of the polynomial and the sum of the absolute values of all its monomials.
         The larger this sum is relative to the value, the worse is the conditioning.
     """
-    exponents = np.asarray(exponents).tolist()
     # NOTE: the denominator of every float is a power of 2. Computing with integers and a common denominator
     # is much faster than with fractions, which get reduced after every operation.
     coefficients, denominator = to_common_denominator(
         np.asarray(coefficients).flatten().tolist()
     )
-    powers = []
-    for x_d, exponents_d in zip(np.asarray(x).tolist(), zip(*exponents)):
+    exponents = np.asarray(exponents)
+    # sort the monomials lexicographically
+    order = np.lexsort(exponents.T[::-1])
+    exponents = exponents[order]
+    # NOTE: arrays of python integers (unlimited precision)
+    values = np.array(coefficients, dtype=object)[order]
+    magnitudes = np.abs(values)
+    # eliminate one dimension after another by summing up all terms only differing in the last exponent
+    # -> much fewer multiplications than evaluating every monomial separately
+    for x_d in reversed(np.asarray(x).tolist()):
         numerator_d, denominator_d = x_d.as_integer_ratio()
-        degree = max(exponents_d)
+        exponents, exponents_d = exponents[:, :-1], exponents[:, -1]
+        degree = int(exponents_d.max())
         # x^e = numerator^e * denominator^(degree - e) / denominator^degree
-        powers.append(
-            [numerator_d**e * denominator_d ** (degree - e) for e in range(degree + 1)]
+        powers = np.array(
+            [numerator_d**e * denominator_d ** (degree - e) for e in range(degree + 1)],
+            dtype=object,
         )
         denominator *= denominator_d**degree
-
-    value = magnitude = 0
-    for monomial, exponent_vector in zip(coefficients, exponents):
-        for powers_d, exponent in zip(powers, exponent_vector):
-            monomial *= powers_d[exponent]
-        value += monomial
-        magnitude += abs(monomial)
-    return Fraction(value, denominator), Fraction(magnitude, denominator)
+        is_new_group = np.any(exponents[1:] != exponents[:-1], axis=1)
+        group_starts = np.flatnonzero(np.append(True, is_new_group))
+        values = np.add.reduceat(values * powers[exponents_d], group_starts)
+        magnitudes = np.add.reduceat(
+            magnitudes * np.abs(powers)[exponents_d], group_starts
+        )
+        exponents = exponents[group_starts]
+    return Fraction(values[0], denominator), Fraction(magnitudes[0], denominator)
 
 
 def numerical_error(value: float, expected: Fraction) -> Fraction:
@@ -220,3 +229,17 @@ def check_numerical_errors(poly: AbstractPolynomial, x, values: dict) -> Fractio
             f"error {float(error):.2e} > {float(limit):.2e}"
         )
     return expected
+
+
+class NumericalResult(NamedTuple):
+    """a single entry of the numerical benchmark data"""
+
+    dim: int
+    total_degree: int
+    maximal_degree: int
+    num_monomials: int
+    num_ops_naive: int
+    num_ops_horner: int
+    # errors relative to the exact value
+    error_naive: float
+    error_horner: float

@@ -9,13 +9,14 @@ EXPORT_SIZE_X = 19.0  # inch
 EXPORT_SIZE_Y = 11.0  # inch
 SHOW_PLOTS = False
 PLOTTING_DIR = abspath(join(__file__, pardir, "plots"))
+DOCS_FIGURE_DIR = abspath(join(__file__, pardir, pardir, "docs", "_static"))
 
 NR_TEST_POLYNOMIALS = 5  # repetitions
 MAX_COEFF_MAGNITUDE = 1e0
 MAX_INP_MAGNITUDE = MAX_COEFF_MAGNITUDE  # max magnitude of evaluation points x
-MAX_DIMENSION = 5
+MAX_DIMENSION = 7
 DIM_RANGE = list(range(1, MAX_DIMENSION + 1))
-MAX_DEGREE = 5
+MAX_DEGREE = 7
 DEGREE_RANGE = list(range(1, MAX_DEGREE + 1))
 
 # speed tests

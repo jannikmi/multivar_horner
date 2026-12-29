@@ -14,10 +14,11 @@ from scipy.special import binom
 
 from multivar_horner import HornerMultivarPolynomial, MultivarPolynomial
 from multivar_horner.classes.abstract_poly import AbstractPolynomial
-from tests.helpers import numerical_error, rnd_input_list, rnd_settings_list
+from tests.helpers import NumericalResult, rnd_input_list, rnd_settings_list
 from tests.settings import (
     DEGREE_RANGE,
     DIM_RANGE,
+    DOCS_FIGURE_DIR,
     EXPORT_RESOLUTION,
     NR_SAMPLES_SPEED_TEST,
     PLOTTING_DIR,
@@ -35,9 +36,16 @@ def get_plot_name(file_name="plot"):
     )
 
 
-def export_plot(fig, plot_title):
+def export_plot(fig, plot_title, docs_figure=None):
+    """
+    :param docs_figure: the name of the figure in the documentation to replace.
+        By default, a new file gets created in ``PLOTTING_DIR``
+    """
     # fig.set_size_inches(EXPORT_SIZE_X, EXPORT_SIZE_Y, forward=True)
-    path = get_plot_name(plot_title)
+    if docs_figure is None:
+        path = get_plot_name(plot_title)
+    else:
+        path = os.path.join(DOCS_FIGURE_DIR, docs_figure)
     print(f"saving plot in {path}")
     plt.savefig(path, dpi=EXPORT_RESOLUTION)
     plt.clf()  # clear last figure
@@ -366,20 +374,12 @@ def plot_speed_results():
     print("...done.")
 
 
-def extract_numerical_error_horner(result):
-    poly, poly_horner, p_x_expected, p_x, p_x_horner = result
-    abs_error = numerical_error(p_x_horner, p_x_expected)
-    rel_error = float(abs_error / abs(p_x_expected))
-    # return abs_error
-    return rel_error
+def extract_numerical_error_horner(result: NumericalResult):
+    return result.error_horner
 
 
-def extract_numerical_error_naive(result):
-    poly, poly_horner, p_x_expected, p_x, p_x_horner = result
-    abs_error = numerical_error(p_x, p_x_expected)
-    rel_error = float(abs_error / abs(p_x_expected))
-    # return abs_error
-    return rel_error
+def extract_numerical_error_naive(result: NumericalResult):
+    return result.error_naive
 
 
 def has_nonzero_err_horner(result):
@@ -396,54 +396,37 @@ def extract_numerical_difference(result):
     return err_horner - err_naive
 
 
-def extract_poly_properties(result):
-    poly, poly_horner, p_x_expected, p_x, p_x_horner = result
-    return poly.dim, poly.total_degree, poly.num_ops, poly_horner.num_ops
+def extract_dimensionality(result: NumericalResult):
+    return result.dim
 
 
-def extract_dimensionality(result):
-    poly, poly_horner, p_x_expected, p_x, p_x_horner = result
-    return poly.dim
+def extract_total_degree(result: NumericalResult):
+    return result.total_degree
 
 
-def extract_total_degree(result):
-    poly, poly_horner, p_x_expected, p_x, p_x_horner = result
-    return poly.total_degree
+def extract_maximal_degree(result: NumericalResult):
+    return result.maximal_degree
 
 
-def extract_maximal_degree(result):
-    poly, poly_horner, p_x_expected, p_x, p_x_horner = result
-    return poly.maximal_degree
+def extract_num_ops_naive(result: NumericalResult):
+    return result.num_ops_naive
 
 
-def extract_num_ops_naive(result):
-    poly_dim, poly_degree, num_ops_naive, num_ops_horner = extract_poly_properties(
-        result
-    )
-    return num_ops_naive
+def extract_num_ops_horner(result: NumericalResult):
+    return result.num_ops_horner
 
 
-def extract_num_ops_horner(result):
-    poly_dim, poly_degree, num_ops_naive, num_ops_horner = extract_poly_properties(
-        result
-    )
-    return num_ops_horner
-
-
-def extract_num_ops_benefit(result):
-    poly_dim, poly_degree, num_ops_naive, num_ops_horner = extract_poly_properties(
-        result
-    )
-    return num_ops_horner - num_ops_naive
+def extract_num_ops_benefit(result: NumericalResult):
+    return result.num_ops_horner - result.num_ops_naive
 
 
 def has_nonzero_num_ops_horner(result):
     return extract_num_ops_horner(result) != 0
 
 
-def extract_nr_coeffs(result):  # identical in both polynomial representations!
-    poly, poly_horner, p_x_expected, p_x, p_x_horner = result
-    return poly_horner.num_monomials
+def extract_nr_coeffs(result: NumericalResult):
+    # identical in both polynomial representations!
+    return result.num_monomials
 
 
 def extract_sparsity(result):
@@ -576,7 +559,7 @@ def plot_num_err_heatmap(results):
     # plt.xticks(locs, labels=[int(x) for x in labels])  # Set locations and labels
     fig = plt.gcf()
     title = "numerical error heatmap"
-    export_plot(fig, plot_title=title)
+    export_plot(fig, plot_title=title, docs_figure="num_err_heatmap.png")
 
 
 def plot_num_error_growth_comparison(results):
@@ -641,7 +624,7 @@ def plot_num_error_growth_comparison(results):
     plt.yscale("log")
     plt.grid(True)
     fig = plt.gcf()
-    export_plot(fig, plot_title=title)
+    export_plot(fig, plot_title=title, docs_figure="num_err_growth.png")
 
 
 def filter_results(filter_fct, results):
@@ -705,7 +688,7 @@ def plot_num_coeffs2num_ops(results):
     plt.yscale("log")
     plt.grid(True)
     fig = plt.gcf()
-    export_plot(fig, plot_title=title)
+    export_plot(fig, plot_title=title, docs_figure="num_ops_growth.png")
 
     # c = cm(color_idx[dim - 1])
     sns.scatterplot(
