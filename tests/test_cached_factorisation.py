@@ -137,7 +137,8 @@ def test_cached_recipe_of_different_factorisation(poly_class, monkeypatch, tmp_p
     assert poly.c_file.exists()
     assert poly.root_value_idx == other.root_value_idx
     assert poly.value_array_length == other.value_array_length
-    assert poly.eval_complex(X.astype(np.complex128)) == P_X
+    # NOTE: complex powers are not exact with Numba
+    assert poly.eval_complex(X.astype(np.complex128)) == pytest.approx(P_X)
 
 
 def test_representation_of_multiple_polynomials(poly_class, build):
