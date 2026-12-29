@@ -546,7 +546,7 @@ def plot_num_err_heatmap(results):
     sns.heatmap(
         heatmap_data,
         annot=True,
-        # fmt="d",
+        fmt=".1f",
         linewidths=3,
         # cmap="YlGnBu",
     )

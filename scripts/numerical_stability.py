@@ -10,8 +10,8 @@ The first script stores the results in ``TEST_RESULTS_PICKLE``, the second one p
 The random polynomials, coefficients and query points are the same in every run.
 
 NOTE: The ranges are set in ``tests/settings.py``. For 7 dimensions and a maximal degree of 7 there are polynomials
-with up to 2 million monomials.
-Use smaller ranges for a quick check.
+with up to 2 million monomials. The first script then runs for about 30 minutes, almost two thirds of it
+for the largest dimension and degree. Use smaller ranges for a quick check.
 
 The ground truth is computed with exact rational arithmetic. It does not require high precision floats.
 A small version is part of the test suite: ``tests/test_numerical_stability.py``

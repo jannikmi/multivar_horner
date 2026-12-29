@@ -71,6 +71,7 @@ Each of these monomials is being activated with the chosen probability.
 Refer to :cite:`trefethen2017multivariate` for an exact definition of the maximal degree.
 
 For each maximal degree up to 7 and until dimensionality 7, 5 polynomials were drawn randomly.
+The script ``scripts/numerical_stability.py`` describes how to reproduce the figures of the amount of operations and the numerical error.
 Note that even though the original monomials are not actually present in a Horner factorisation, the amount of coefficients however is identical to the amount of coefficients of its canonical form.
 
 
@@ -91,12 +92,13 @@ Numerical error
 ^^^^^^^^^^^^^^^
 
 In order to compute the numerical error, each polynomial has been evaluated at a point chosen uniformly random from $[-1; 1]^m$ with the different methods.
-The polynomial evaluation algorithms use 64-bit floating point numbers, whereas the ground truth has been computed with 128-bit accuracy in order to avoid numerical errors in the ground truth value.
+The polynomial evaluation algorithms use 64-bit floating point numbers, whereas the ground truth has been computed with exact rational arithmetic.
 To receive more representative results, the obtained numerical error is being averaged over 100 tries with uniformly random coefficients each in the range $[-1; 1]$,
-All errors are displayed as (averaged) absolute values.
+All errors are displayed as (averaged) absolute values relative to the ground truth.
 
 
-With increasing size in terms of the amount of included coefficients the numerical error of both the canonical form and the Horner factorisation found by ``multivar_horner`` grow exponentially.
+With increasing size in terms of the amount of included coefficients the numerical error of the canonical form grows considerably,
+whereas the numerical error of the Horner factorisation found by ``multivar_horner`` increases only slightly.
 
 
 .. figure:: _static/num_err_growth.png
