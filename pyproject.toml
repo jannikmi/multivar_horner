@@ -29,7 +29,6 @@ include = [
     "LICENSE",
     "Makefile",
     "README.rst",
-    "tox.ini",
     "tests/*.py",
 ]
 #exclude = ["scripts/*.py"]
