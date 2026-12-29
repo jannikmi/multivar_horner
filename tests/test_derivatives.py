@@ -48,6 +48,14 @@ def test_gradient_of_random_polynomials(poly_class):
 
 
 @pytest.mark.parametrize("poly_class", POLY_CLASSES)
+@pytest.mark.parametrize("i", [-1, 0, 3])
+def test_invalid_dimension_is_rejected(poly_class, i):
+    poly = poly_class([1.0, 2.0], [[1, 0], [0, 2]], rectify_input=True)
+    with pytest.raises(ValueError, match="invalid dimension"):
+        poly.get_partial_derivative(i)
+
+
+@pytest.mark.parametrize("poly_class", POLY_CLASSES)
 @pytest.mark.parametrize(
     "exponents, expected",
     [

@@ -179,9 +179,15 @@ class AbstractPolynomial(ABC):
         Returns:
             the partial derivative of this polynomial wrt. the i-th dimension
             (the zero polynomial if this polynomial does not depend on the i-th dimension)
+
+        Raises:
+            ValueError: if there is no i-th dimension
         """
 
-        assert 0 < i <= self.dim, "invalid dimension i given"
+        if not 0 < i <= self.dim:
+            raise ValueError(
+                f"invalid dimension {i}: must be between 1 and {self.dim} (counting starts with 1)"
+            )
         coord_index = i - 1
         # IMPORTANT: do not modify the stored coefficient and exponent arrays of self!
         # set all the coefficients not depending on the i-th coordinate to 0

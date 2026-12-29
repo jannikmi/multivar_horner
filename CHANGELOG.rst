@@ -8,6 +8,8 @@ breaking:
 
 * ``change_coefficients()`` raises a ``ValueError`` instead of an ``AssertionError`` if the
   amount of coefficients does not match the exponents.
+* ``get_partial_derivative()`` raises a ``ValueError`` instead of an ``AssertionError`` for
+  invalid dimensions.
 
 API:
 
