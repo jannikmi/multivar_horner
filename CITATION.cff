@@ -16,8 +16,8 @@ authors:
     orcid: "https://orcid.org/0000-0002-1819-6975"
 # "version" and "date-released" are maintained by scripts/release.py
 # and checked by scripts/validate_release.py
-version: "3.3.0"
-date-released: "2026-12-28"
+version: "4.0.0"
+date-released: "2026-12-29"
 license: MIT
 repository-code: "https://github.com/jannikmi/multivar_horner"
 url: "https://multivar-horner.readthedocs.io/en/latest/"
