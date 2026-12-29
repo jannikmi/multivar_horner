@@ -8,7 +8,11 @@ from fractions import Fraction
 import numpy as np
 import pytest
 
-from multivar_horner import HornerMultivarPolynomial, MultivarPolynomial
+from multivar_horner import (
+    HornerMultivarPolynomial,
+    HornerMultivarPolynomialStable,
+    MultivarPolynomial,
+)
 from multivar_horner.constants import FLOAT_DTYPE
 from tests.helpers import (
     all_possible_exponents,
@@ -37,10 +41,15 @@ def check_all_evaluations(coefficients, exponents, points):
     points = np.asarray(points, dtype=FLOAT_DTYPE)
     poly = MultivarPolynomial(coefficients, exponents, rectify_input=True)
     poly_horner = HornerMultivarPolynomial(coefficients, exponents, rectify_input=True)
+    poly_stable = HornerMultivarPolynomialStable(
+        coefficients, exponents, rectify_input=True
+    )
     methods = {
         "canonical": poly.eval,
         "horner C": poly_horner._eval_c,
         "horner recipe": lambda x: poly_horner._eval_recipe(x, dtype=FLOAT_DTYPE),
+        "stable C": poly_stable._eval_c,
+        "stable recipe": lambda x: poly_stable._eval_recipe(x, dtype=FLOAT_DTYPE),
     }
     values = {}
     for name, evaluate in methods.items():

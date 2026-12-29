@@ -4,6 +4,7 @@ import pytest
 from multivar_horner import (
     HornerMultivarPolynomial,
     HornerMultivarPolynomialOpt,
+    HornerMultivarPolynomialStable,
     MultivarPolynomial,
 )
 
@@ -11,6 +12,7 @@ POLY_CLASSES = [
     MultivarPolynomial,
     HornerMultivarPolynomial,
     HornerMultivarPolynomialOpt,
+    HornerMultivarPolynomialStable,
 ]
 
 

@@ -12,6 +12,7 @@ import pytest
 from multivar_horner import (
     HornerMultivarPolynomial,
     HornerMultivarPolynomialOpt,
+    HornerMultivarPolynomialStable,
     MultivarPolynomial,
 )
 from multivar_horner.constants import FLOAT_DTYPE
@@ -43,6 +44,7 @@ LARGE = sample_exponents(2, 5, 20, num_samples=5) + sample_exponents(
 every_factorisation = pytest.mark.parametrize(
     "poly_class, exponents",
     [(HornerMultivarPolynomial, exponents) for exponents in SMALL + LARGE]
+    + [(HornerMultivarPolynomialStable, exponents) for exponents in SMALL + LARGE]
     + [(HornerMultivarPolynomialOpt, exponents) for exponents in SMALL],
 )
 

@@ -3,8 +3,9 @@ import hashlib
 import pickle
 import re
 import tempfile
+from collections.abc import Sequence
 from pathlib import Path
-from typing import Any, Callable, Dict, Literal, Optional, Tuple, Type, Union, cast
+from typing import Any, Callable, Dict, Literal, Optional, Self, Tuple, Type, Union, cast
 
 import numpy as np
 
@@ -28,6 +29,11 @@ from multivar_horner.classes.factorisation_processing import (
 )
 from multivar_horner.classes.heuristic_factorisation import find_heuristic_factorisation
 from multivar_horner.classes.optimal_factorisation import find_optimal_factorisation
+from multivar_horner.classes.stable_factorisation import (
+    _find_stable_factorisation_from_weights,
+    compute_monomial_weights,
+    validate_input_scale,
+)
 from multivar_horner.constants import (
     COMPLEX_DTYPE,
     DEFAULT_COEFF_FMT_STR,
@@ -210,6 +216,7 @@ class HornerMultivarPolynomial(AbstractPolynomial):
         )
         self.keep_tree = keep_tree
         self._set_ctypes()
+        self._init_factorisation_state()
 
         if self.keep_tree or self.compute_representation:
             # the cached evaluation instructions do not include the factorisation
@@ -619,10 +626,16 @@ class HornerMultivarPolynomial(AbstractPolynomial):
         )
         return values
 
+    def _init_factorisation_state(self) -> None:
+        pass
+
+    def _get_cache_file_tag(self) -> str:
+        return self._cache_file_tag
+
     def _get_c_file_name(self, ending: str = ".c") -> str:
         # NOTE: increase the version whenever the generated C functions change,
         # in order to not reuse incompatible cached files
-        return f"eval_poly_v4{self._cache_file_tag}_{hash(self)}{ending}"
+        return f"eval_poly_v4{self._get_cache_file_tag()}_{hash(self)}{ending}"
 
     @property
     def c_file(self) -> Path:
@@ -638,7 +651,8 @@ class HornerMultivarPolynomial(AbstractPolynomial):
         # NOTE: change the name whenever the format of the recipes changes. The cache is shared by all
         # environments of a user, which could contain different versions of this package
         return (
-            get_cache_dir() / f"numpy_recipe{self._cache_file_tag}_{hash(self)}.pickle"
+            get_cache_dir()
+            / f"numpy_recipe{self._get_cache_file_tag()}_{hash(self)}.pickle"
         )
 
     def _write_c_file(self, path_out: Path, *, source_required: bool = True) -> None:
@@ -732,3 +746,132 @@ class HornerMultivarPolynomialOpt(HornerMultivarPolynomial):
     # NOTE: increase the version whenever the search may find different factorisations.
     # Otherwise `num_ops` of cached instructions does not match the factorisation tree
     _cache_file_tag = "_opt_v2"
+
+
+class HornerMultivarPolynomialStable(HornerMultivarPolynomial):
+    """a Horner factorised polynomial taking coefficient magnitudes into account
+
+    Uses a running-error-guided heuristic based on Peña & Sauer (2000) to choose a
+    factorisation tree that lowers the running error bound (and orders leaf sums from
+    smallest to largest expected magnitude). This can reduce floating-point rounding
+    error compared to ``HornerMultivarPolynomial`` when coefficients or input scales
+    span wide ranges, at the cost of a slightly higher operation count in some cases.
+
+    Example:
+        >>> from multivar_horner import HornerMultivarPolynomialStable
+        >>> coefficients = [1.0, 1e6, 1e-6, 2.0]
+        >>> exponents = [[0, 0, 0], [3, 1, 0], [2, 0, 1], [1, 1, 1]]
+        >>> polynomial = HornerMultivarPolynomialStable(coefficients, exponents)
+        >>> print(polynomial([1.0, 1.0, 1.0]))
+        1000003.000001
+
+    Args:
+        input_scale: float, sequence of floats, ndarray, or None, default=None
+            positive finite half-widths ``R_d`` defining the expected evaluation box
+            ``[-R_d, R_d]`` for each variable. A scalar is broadcast across all
+            dimensions; ``None`` uses ``1.0`` in every dimension.
+
+    Attributes:
+        input_scale: 1D ``float64`` array of length ``dim`` storing the resolved scales
+
+    NOTES:
+
+    * The factorisation depends on the relative magnitudes of the coefficients passed at
+      construction time (and on ``input_scale``). Cached instructions are keyed by a
+      hash of the normalized monomial weights so different magnitude profiles never
+      collide in cache.
+    * Calling ``change_coefficients()`` still works and reuses the existing factorisation
+      and compiled instructions for speed, but the chosen factorisation is only tuned for
+      the original coefficient magnitudes. Construct a new instance if the magnitudes
+      change substantially.
+    * ``find_factorisation`` is an instance method on this class (using the monomial
+      weights computed at construction time); use
+      ``multivar_horner.classes.stable_factorisation.find_stable_factorisation()``
+      for a standalone call.
+    * Custom subclasses that override ``find_factorisation`` do not include
+      ``_weights_cache_tag`` in their cache filenames (matching
+      ``HornerMultivarPolynomial.__init_subclass__``).
+    """
+
+    __slots__ = [
+        "_raw_input_scale",
+        "input_scale",
+        "_factorisation_weights",
+        "_weights_cache_tag",
+    ]
+
+    _raw_input_scale: Optional[Union[float, Sequence[float], np.ndarray]]
+    input_scale: np.ndarray
+    _factorisation_weights: np.ndarray
+    _weights_cache_tag: str
+
+    # NOTE: increase the version whenever the search may find different factorisations.
+    # Otherwise `num_ops` of cached instructions does not match the factorisation tree
+    _cache_file_tag = "_stable_v1"
+    _has_custom_factorisation: bool = False
+
+    def __init_subclass__(cls, **kwargs: Any) -> None:
+        super().__init_subclass__(**kwargs)
+        if "find_factorisation" in cls.__dict__:
+            cls._has_custom_factorisation = True
+
+    def __init__(
+        self,
+        coefficients: Coefficients,
+        exponents: Exponents,
+        *,
+        rectify_input: bool = True,
+        compute_representation: bool = False,
+        verbose: bool = False,
+        keep_tree: bool = False,
+        store_c_instr: bool = False,
+        store_numpy_recipe: bool = False,
+        coeff_fmt_str: str = DEFAULT_COEFF_FMT_STR,
+        factor_fmt_str: str = DEFAULT_FACTOR_FMT_STR,
+        input_scale: Optional[Union[float, Sequence[float], np.ndarray]] = None,
+    ) -> None:
+        self._raw_input_scale = input_scale
+        super().__init__(
+            coefficients,
+            exponents,
+            rectify_input=rectify_input,
+            compute_representation=compute_representation,
+            verbose=verbose,
+            keep_tree=keep_tree,
+            store_c_instr=store_c_instr,
+            store_numpy_recipe=store_numpy_recipe,
+            coeff_fmt_str=coeff_fmt_str,
+            factor_fmt_str=factor_fmt_str,
+        )
+
+    def _init_factorisation_state(self) -> None:
+        self.input_scale = validate_input_scale(self._raw_input_scale, self.dim)
+        self._raw_input_scale = None
+        self._factorisation_weights = compute_monomial_weights(
+            self.exponents, self.coefficients, input_scale=self.input_scale
+        )
+        # Hash exact canonical float64 weights so distinct weight vectors (including
+        # near-ties that flip leaf or factor ordering) can never collide in cache.
+        weight_bytes = np.ascontiguousarray(
+            self._factorisation_weights + 0.0, dtype=FLOAT_DTYPE
+        ).tobytes()
+        self._weights_cache_tag = hashlib.sha256(weight_bytes).hexdigest()[:16]
+
+    def _get_cache_file_tag(self) -> str:
+        if self._has_custom_factorisation:
+            return self._cache_file_tag
+        return f"{self._cache_file_tag}_{self._weights_cache_tag}"
+
+    def find_factorisation(self, exponents: np.ndarray) -> Node:  # type: ignore[override]
+        if len(exponents) != len(self._factorisation_weights):
+            raise ValueError(
+                f"expected {len(self._factorisation_weights)} monomials matching the "
+                f"stored weights, got {len(exponents)}"
+            )
+        return _find_stable_factorisation_from_weights(
+            exponents, self._factorisation_weights
+        )
+
+    def get_partial_derivative(self, i: int, **kwargs: Any) -> Self:
+        kwargs.setdefault("input_scale", self.input_scale)
+        return super().get_partial_derivative(i, **kwargs)

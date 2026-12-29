@@ -15,6 +15,7 @@ import pytest
 from multivar_horner import (
     HornerMultivarPolynomial,
     HornerMultivarPolynomialOpt,
+    HornerMultivarPolynomialStable,
     MultivarPolynomial,
 )
 
@@ -103,12 +104,25 @@ def test_return_types() -> None:
     for new_polynomial in [changed, derivative, *gradient]:
         assert type(new_polynomial) is HornerMultivarPolynomialOpt
 
+    stable = HornerMultivarPolynomialStable(
+        COEFFICIENTS, EXPONENTS, input_scale=[2.0, 0.5]
+    )
+    stable_changed = stable.change_coefficients([1, 2])
+    stable_deriv = stable.get_partial_derivative(1)
+    stable_grad = stable.get_gradient()
+    assert_type(stable_changed, HornerMultivarPolynomialStable)
+    assert_type(stable_deriv, HornerMultivarPolynomialStable)
+    assert_type(stable_grad, List[HornerMultivarPolynomialStable])
+    for stable_poly in [stable_changed, stable_deriv, *stable_grad]:
+        assert type(stable_poly) is HornerMultivarPolynomialStable
+
 
 def test_attributes_are_python_integers() -> None:
     for polynomial in (
         MultivarPolynomial(COEFFICIENTS, EXPONENTS),
         HornerMultivarPolynomial(COEFFICIENTS, EXPONENTS),
         HornerMultivarPolynomialOpt(COEFFICIENTS, EXPONENTS),
+        HornerMultivarPolynomialStable(COEFFICIENTS, EXPONENTS),
     ):
         assert isinstance(polynomial.total_degree, int)
         assert isinstance(polynomial.maximal_degree, int)

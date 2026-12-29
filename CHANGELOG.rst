@@ -1,6 +1,11 @@
 Changelog
 =========
 
+Unreleased
+__________
+
+* Add ``HornerMultivarPolynomialStable`` to choose Horner factorisations using a Peña & Sauer running error bound that accounts for coefficient magnitudes and optional ``input_scale``, see :ref:`stable_usage`.
+
 4.0.1 (2026-12-29)
 __________________
 

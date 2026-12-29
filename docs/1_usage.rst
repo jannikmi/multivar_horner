@@ -367,6 +367,38 @@ See :ref:`this chapter <optimal>` for further information.
     )
 
 
+.. _stable_usage:
+
+numerically stable Horner factorisations
+----------------------------------------
+
+
+use the class ``HornerMultivarPolynomialStable`` when coefficients or variable scales
+span wide orders of magnitude and you want a factorisation chosen to lower the running
+error bound :cite:`pena2000multivariate2` instead of only minimising ``num_ops``.
+
+.. code-block:: python
+
+    from multivar_horner import HornerMultivarPolynomialStable
+
+    horner_polynomial_stable = HornerMultivarPolynomialStable(
+        coefficients,
+        exponents,
+        input_scale=1.0,
+        compute_representation=True,
+    )
+
+Pass a length-``dim`` sequence for ``input_scale`` when variables have different
+magnitudes (e.g. ``input_scale=[100.0, 1.0, 0.01]``).
+
+.. note::
+
+    The factorisation depends on the relative magnitudes of the initial coefficients
+    and on ``input_scale``, and cached instructions are keyed by a hash of those
+    normalized weights. ``change_coefficients()`` still reuses the existing
+    factorisation for speed; construct a new instance if magnitudes change substantially.
+
+
 
 
 Caching

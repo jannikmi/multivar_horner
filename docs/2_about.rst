@@ -30,7 +30,9 @@ All factors appearing in the factorisation are being evaluated only once (reusin
 
 The impact of computing Horner factorisations has been evaluated in the :ref:`benchmarks below <benchmarks>`.
 
-With this package it is also possible to represent polynomials in :ref:`canonical form <canonical_usage>` and to search for an :ref:`optimal Horner factorisation <optimal_usage>`.
+With this package it is also possible to represent polynomials in :ref:`canonical form <canonical_usage>`,
+to choose a factorisation guided by a running error bound (:ref:`HornerMultivarPolynomialStable <stable_usage>`),
+and to search for an :ref:`optimal Horner factorisation <optimal_usage>`.
 
 
 Also see:
@@ -117,6 +119,29 @@ This has also been visualised in the following figure:
 .. figure:: _static/num_err_heatmap.png
 
     median numerical error of evaluating randomly generated polynomials in canonical form relative to the Horner factorisation.
+
+
+For polynomials whose coefficients or variable scales span many orders of magnitude,
+``HornerMultivarPolynomialStable`` chooses a factorisation that reduces a running error
+bound following :cite:`pena2000multivariate2` (reproduce with ``python -m scripts.stable_benchmark``,
+measured on Python 3.12.7 / NumPy 2.5.5, Windows AMD64; timings include factorisation and
+recipe compilation in an isolated temporary cache):
+
+* Anisotropic ``x in [-100,100] x [-1,1] x [-0.01,0.01]`` (3 vars, deg<=4, 50 mon, 300 evals):
+  bound 16.71 -> 14.01 (-16.2%), ``ops`` 65.9 -> 68.8, median error ``9.76e-17`` (greedy) vs ``1.07e-16`` (stable), 5.2 ms vs 2.1 ms.
+* Near-1 with wide ``10^[-4, 4]`` coefficients (3 vars, deg<=5, 60 mon, 250 evals):
+  bound 29.65 -> 25.86 (-12.8%), median error ``1.87e-16`` (greedy) vs ``2.00e-16`` (stable), 5.3 ms vs 2.3 ms.
+* Wide ``10^[-8, 8]`` coefficients (4 vars, deg<=5, 100 mon, 200 evals):
+  bound 41.84 -> 34.05 (-18.6%), ``p90`` error ``4.18e-16`` -> ``4.13e-16``, 10.5 ms vs 3.5 ms.
+* Strongly cancelling ``(x-1)^6 (y-1)^4`` near ``(1, 1)`` (50 evals):
+  bound 114.47 -> 99.72 (-12.9%), ``ops`` 34 -> 42; actual error depends on sign cancellations at the query point (canonical median ``2.42e+06``, greedy ``7.03e+05``, stable ``1.54e+06``).
+
+Because the criterion propagates a worst-case rounding-error accumulation bound over
+expected absolute monomial magnitudes on ``[-R_d, R_d]`` (rather than Peña & Sauer's
+point-wise runtime bound), realized errors for well-conditioned polynomials near machine
+epsilon can be slightly higher or lower on individual inputs; the main benefit is lowering
+the bound and tail errors when magnitudes vary widely, at the cost of a small increase in
+``num_ops`` and coefficient-dependent caching.
 
 
 .. _which_method:
