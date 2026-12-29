@@ -1,8 +1,8 @@
 Changelog
 =========
 
-Unreleased
-__________
+4.0.1 (2026-12-29)
+__________________
 
 * The README is written in Markdown, since PyPI shows reStructuredText descriptions as plain text.
 * Python 3.15 is tested and listed in the package classifiers.
