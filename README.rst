@@ -84,8 +84,8 @@ If none is installed, install Numba as well:
 Speed
 -----
 
-When evaluating many points at once, ``multivar_horner`` is usually faster than SymPy and NumPy for polynomials with more than
-about 20 coefficients. Example: with 6 variables and 924 coefficients it is about 3 times faster than SymPy and 100 times faster than NumPy.
+When evaluating many points at once, ``multivar_horner`` is usually faster than SymPy and NumPy
+for polynomials with more than about 20 coefficients.
 See the `speed comparison <https://multivar-horner.readthedocs.io/en/latest/2_about.html#speed-compared-to-sympy-and-numpy>`__
 in the documentation for all results.
 
