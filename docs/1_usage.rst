@@ -236,7 +236,7 @@ optimal Horner factorisations
 
 
 use the class ``HornerMultivarPolynomialOpt`` for the construction of the polynomial
-to trigger an adapted A* search to find the optimal factorisation.
+to trigger a search for the optimal factorisation.
 
 See :ref:`this chapter <optimal>` for further information.
 

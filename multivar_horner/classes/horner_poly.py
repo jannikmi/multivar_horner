@@ -13,7 +13,6 @@ from multivar_horner.c_evaluation import (
     write_c_file,
 )
 from multivar_horner.classes.abstract_poly import AbstractPolynomial
-from multivar_horner.classes.factorisation import find_optimal_factorisation
 from multivar_horner.classes.factorisation_data import Factors, Node
 from multivar_horner.classes.factorisation_processing import (
     assign_addresses,
@@ -24,6 +23,7 @@ from multivar_horner.classes.factorisation_processing import (
     get_root_address,
 )
 from multivar_horner.classes.heuristic_factorisation import find_heuristic_factorisation
+from multivar_horner.classes.optimal_factorisation import find_optimal_factorisation
 from multivar_horner.global_settings import (
     BOOL_DTYPE,
     COMPLEX_DTYPE,
