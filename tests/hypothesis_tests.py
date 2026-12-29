@@ -6,7 +6,7 @@ import numpy.testing
 from hypothesis import strategies as s
 
 from multivar_horner import HornerMultivarPolynomial, MultivarPolynomial
-from multivar_horner.global_settings import COMPLEX_DTYPE, FLOAT_DTYPE
+from multivar_horner.constants import COMPLEX_DTYPE, FLOAT_DTYPE
 from multivar_horner.helper_fcts import (
     rectify_construction_parameters,
     rectify_query_point,

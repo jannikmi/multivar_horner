@@ -7,7 +7,7 @@ import numpy as np
 import numpy.testing
 
 from multivar_horner.classes.abstract_poly import AbstractPolynomial
-from multivar_horner.global_settings import FLOAT_DTYPE, UINT_DTYPE
+from multivar_horner.constants import FLOAT_DTYPE, UINT_DTYPE
 
 
 def proto_test_case(data, fct):

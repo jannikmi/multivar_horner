@@ -4,7 +4,7 @@ import numpy as np
 import pytest
 
 from multivar_horner import HornerMultivarPolynomial, MultivarPolynomial
-from multivar_horner.global_settings import UINT_DTYPE
+from multivar_horner.constants import UINT_DTYPE
 from multivar_horner.helper_fcts import rectify_query_point
 
 POLY_CLASSES = [MultivarPolynomial, HornerMultivarPolynomial]

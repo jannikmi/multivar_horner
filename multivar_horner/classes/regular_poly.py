@@ -3,14 +3,16 @@ from typing import Any, Union
 import numpy as np
 
 from multivar_horner.classes.horner_poly import AbstractPolynomial
-from multivar_horner.global_settings import (
+from multivar_horner.constants import (
     COMPLEX_DTYPE,
     DEFAULT_COEFF_FMT_STR,
     DEFAULT_FACTOR_FMT_STR,
-    TYPE_EXPONENTS,
-    TYPE_COEFFICIENTS,
-    TYPE_COMPLEX_QUERY,
-    TYPE_QUERY,
+)
+from multivar_horner.typing_aliases import (
+    Coefficients,
+    ComplexQueryPoint,
+    Exponents,
+    QueryPoint,
 )
 from multivar_horner.helper_fcts import (
     drop_single_axes,
@@ -88,8 +90,8 @@ class MultivarPolynomial(AbstractPolynomial):
 
     def __init__(
         self,
-        coefficients: TYPE_COEFFICIENTS,
-        exponents: TYPE_EXPONENTS,
+        coefficients: Coefficients,
+        exponents: Exponents,
         *,
         rectify_input: bool = True,
         compute_representation: bool = False,
@@ -134,7 +136,7 @@ class MultivarPolynomial(AbstractPolynomial):
         return self.representation
 
     def eval(
-        self, x: TYPE_QUERY, *, rectify_input: bool = True
+        self, x: QueryPoint, *, rectify_input: bool = True
     ) -> Union[float, np.ndarray]:
         """computes the value of the polynomial at query point x
 
@@ -163,7 +165,7 @@ class MultivarPolynomial(AbstractPolynomial):
         return self._eval_naive(x_arr)
 
     def eval_complex(
-        self, x: TYPE_COMPLEX_QUERY, *, rectify_input: bool = True
+        self, x: ComplexQueryPoint, *, rectify_input: bool = True
     ) -> Union[complex, np.ndarray]:
         """computes the value of the polynomial at a complex query point x
 

@@ -28,17 +28,18 @@ from multivar_horner.classes.factorisation_processing import (
 )
 from multivar_horner.classes.heuristic_factorisation import find_heuristic_factorisation
 from multivar_horner.classes.optimal_factorisation import find_optimal_factorisation
-from multivar_horner.global_settings import (
-    BOOL_DTYPE,
+from multivar_horner.constants import (
     COMPLEX_DTYPE,
     DEFAULT_COEFF_FMT_STR,
     DEFAULT_FACTOR_FMT_STR,
     FLOAT_DTYPE,
-    TYPE_EXPONENTS,
-    TYPE_COEFFICIENTS,
-    TYPE_COMPLEX_QUERY,
-    TYPE_QUERY,
     UINT_DTYPE,
+)
+from multivar_horner.typing_aliases import (
+    Coefficients,
+    ComplexQueryPoint,
+    Exponents,
+    QueryPoint,
 )
 from multivar_horner.helper_fcts import (
     drop_single_axes,
@@ -192,8 +193,8 @@ class HornerMultivarPolynomial(AbstractPolynomial):
     # FIXME: creates duplicate entries in Sphinx autodoc
     def __init__(
         self,
-        coefficients: TYPE_COEFFICIENTS,
-        exponents: TYPE_EXPONENTS,
+        coefficients: Coefficients,
+        exponents: Exponents,
         *,
         rectify_input: bool = True,
         compute_representation: bool = False,
@@ -388,7 +389,7 @@ class HornerMultivarPolynomial(AbstractPolynomial):
             np.array(scalar_recipe, dtype=UINT_DTYPE).reshape((-1, 3)),
             np.array(monomial_recipe, dtype=UINT_DTYPE).reshape((-1, 3)),
             np.array(tree_recipe, dtype=UINT_DTYPE).reshape((-1, 2)),
-            np.array(tree_ops, dtype=BOOL_DTYPE),
+            np.array(tree_ops, dtype=bool),
         )
         self.num_ops = self._count_recipe_multiplications()
         self._pickle_recipe()
@@ -431,7 +432,7 @@ class HornerMultivarPolynomial(AbstractPolynomial):
         ) = pickle_obj
 
     def eval(
-        self, x: TYPE_QUERY, *, rectify_input: bool = True
+        self, x: QueryPoint, *, rectify_input: bool = True
     ) -> Union[float, np.ndarray]:
         """computes the value of the polynomial at query point x
 
@@ -473,7 +474,7 @@ class HornerMultivarPolynomial(AbstractPolynomial):
         return self._eval_recipe(x_arr, dtype=FLOAT_DTYPE)
 
     def eval_complex(
-        self, x: TYPE_COMPLEX_QUERY, *, rectify_input: bool = True
+        self, x: ComplexQueryPoint, *, rectify_input: bool = True
     ) -> Union[complex, np.ndarray]:
         """computes the value of the polynomial at a complex query point x
 

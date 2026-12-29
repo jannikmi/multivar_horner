@@ -15,7 +15,7 @@ from multivar_horner.classes.factorisation_processing import (
     compile_tree,
     get_root_address,
 )
-from multivar_horner.global_settings import ID_ADD
+from multivar_horner.constants import ID_ADD
 
 if os.name == "nt":
     COMPILED_C_ENDING = ".dll"
