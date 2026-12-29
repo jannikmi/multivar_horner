@@ -69,8 +69,8 @@ def validate_num_coefficients(coefficients: np.ndarray, num_monomials: int) -> N
     if coefficients.shape[0] != num_monomials:
         raise ValueError(
             "there must be as many exponent vectors as coefficients: "
-            f"expected coefficients of shape [{num_monomials}, k] "
-            "(one row per monomial, one column per polynomial), "
+            f"expected {num_monomials} coefficients per polynomial "
+            f"(shape [{num_monomials}, k]: one row per monomial, one column per polynomial), "
             f"but got shape {list(coefficients.shape)}"
         )
 
@@ -112,6 +112,13 @@ def validate_query_point(x: np.ndarray, dim: int, dtype: Type = FLOAT_DTYPE) -> 
         raise ValueError(
             f"the query point x does not have the required dimensionality {dim}"
         )
+
+
+def join_representations(representations: list[str]) -> str:
+    """:return: the string representation of a single or of multiple polynomials"""
+    if len(representations) == 1:
+        return representations[0]
+    return "[" + ", ".join(representations) + "]"
 
 
 def to_numba_compatible(x: np.ndarray) -> np.ndarray:

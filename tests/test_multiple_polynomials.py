@@ -80,7 +80,6 @@ def test_multiple_polynomials_single_and_many_points(backend, k, dtype):
     if mode in ("c", "recipe"):
         assert poly.use_c_eval == (mode == "c")
     assert poly.num_polynomials == k
-    assert poly.representation
 
     evaluate = poly.eval if dtype is np.float64 else poly.eval_complex
     coeffs_before = coeffs.copy()
@@ -134,11 +133,14 @@ def unaligned(arr):
     ids=["fortran", "rows", "columns", "read-only", "unaligned", "byte-order"],
 )
 @pytest.mark.parametrize("dtype", [np.float64, np.complex128])
-def test_unusual_arrays(backend, convert, dtype):
+@pytest.mark.parametrize("k", [1, 3])
+def test_unusual_arrays(backend, convert, dtype, k):
     _, poly_class = backend
-    coeffs = COEFFS_2D[:, :3].copy()
+    coeffs = COEFFS_2D[:, :k].copy()
     x = random_points(5, dtype)
     expected = expected_values(x, coeffs)
+    if k == 1:
+        expected = expected[:, 0]
     for poly_coeffs, points in (
         (coeffs, convert(x)),
         (convert(coeffs), x),
@@ -266,9 +268,121 @@ def test_rectify_single_polynomial_of_any_shape(backend, shape):
 @pytest.mark.parametrize("rectify_input", [False, True])
 def test_transposed_coefficients_are_rejected(rectify_input):
     coeffs = COEFFS_2D[:, :2].T.copy()
-    match = r"expected coefficients of shape \[4, k\].*got shape \[2, 4\]"
+    match = r"expected 4 coefficients per polynomial .*got shape \[2, 4\]"
     with pytest.raises(ValueError, match=match):
         MultivarPolynomial(coeffs, EXPONENTS, rectify_input=rectify_input)
     poly = MultivarPolynomial(COEFFS_2D.copy(), EXPONENTS)
     with pytest.raises(ValueError, match=match):
         poly.change_coefficients(coeffs, rectify_input=rectify_input)
+
+
+@pytest.mark.parametrize("in_place", [False, True])
+def test_change_coefficients_in_place(backend, in_place):
+    _, poly_class = backend
+    poly = poly_class(COEFFS_2D[:, :1].copy(), EXPONENTS)
+    x = random_points(3)
+    original_values = poly.eval(x)
+    for k in (3, 2, 1):
+        changed = poly.change_coefficients(COEFFS_2D[:, :k].copy(), in_place=in_place)
+        assert (changed is poly) == in_place
+        assert changed.num_polynomials == k
+        expected = expected_values(x, COEFFS_2D[:, :k])
+        np.testing.assert_allclose(
+            changed.eval(x), expected[:, 0] if k == 1 else expected, rtol=1e-12
+        )
+        if not in_place:
+            assert poly.num_polynomials == 1
+            np.testing.assert_array_equal(poly.eval(x), original_values)
+
+
+@pytest.mark.parametrize("dtype", [np.float64, np.complex128])
+def test_coefficients_replaced_during_evaluation(backend, dtype):
+    # e.g. by another thread. Must not mix the old and the new amount of polynomials:
+    # the compiled functions would write out of bounds
+    _, poly_class = backend
+
+    class Concurrent(poly_class):
+        replacement = None
+
+        @property
+        def coefficients(self):
+            current = self._current
+            if self.replacement is not None:
+                self._current = self.replacement
+            return current
+
+        @coefficients.setter
+        def coefficients(self, value):
+            self._current = value
+
+    x = random_points(5, dtype)
+    old, new = COEFFS_2D[:, :2].copy(), COEFFS_2D[:, :3].copy()
+    poly = Concurrent(old, EXPONENTS)
+    evaluate = poly.eval if dtype is np.float64 else poly.eval_complex
+    for points in (x, x[0]):
+        poly.coefficients = old
+        poly.replacement = new
+        expected = expected_values(x, old)
+        np.testing.assert_allclose(
+            evaluate(points), expected if points is x else expected[0], rtol=1e-12
+        )
+        assert poly.num_polynomials == 3
+        poly.replacement = None
+
+
+@pytest.mark.parametrize("shape", [(4,), (1, 4), (4, 1)])
+def test_assign_coefficients_of_single_polynomial(backend, shape):
+    _, poly_class = backend
+    poly = poly_class(COEFFS_2D.copy(), EXPONENTS)
+    poly.coefficients = COEFFS_2D[:, 0].reshape(shape)
+    assert poly.num_polynomials == 1
+    x = random_points(3)
+    expected = expected_values(x, COEFFS_2D[:, 0])
+    np.testing.assert_allclose(poly.eval(x), expected, rtol=1e-12)
+    np.testing.assert_allclose(poly.eval(x[0]), expected[0], rtol=1e-12)
+    np.testing.assert_allclose(
+        poly.eval_complex(x.astype(np.complex128)), expected, rtol=1e-12
+    )
+
+
+def test_assign_invalid_coefficients(backend):
+    _, poly_class = backend
+    poly = poly_class(COEFFS_2D.copy(), EXPONENTS)
+    x = random_points(3)
+    for shape in ((2, 4), (3, 1), (5,)):
+        poly.coefficients = np.ones(shape)
+        for points in (x, x[0]):
+            with pytest.raises(ValueError):
+                poly.eval(points)
+            with pytest.raises(ValueError):
+                poly.eval_complex(points.astype(np.complex128))
+
+
+@pytest.mark.parametrize(
+    "poly_class, k, expected",
+    [
+        (MultivarPolynomial, 1, "[#ops=4] p(x) = 1.0 x_1^1 x_2^0 + 2.0 x_1^1 x_2^2"),
+        (
+            MultivarPolynomial,
+            2,
+            "[#ops=4] p(x) = [1.0 x_1^1 x_2^0 + 2.0 x_1^1 x_2^2, 4.0 x_1^1 x_2^0 + 5.0 x_1^1 x_2^2]",
+        ),
+        (HornerMultivarPolynomial, 1, "[#ops=3] p(x) = x_1 (x_2^2 (2.0) + 1.0)"),
+        (
+            HornerMultivarPolynomial,
+            2,
+            "[#ops=3] p(x) = [x_1 (x_2^2 (2.0) + 1.0), x_1 (x_2^2 (5.0) + 4.0)]",
+        ),
+    ],
+)
+def test_string_representation(poly_class, k, expected, monkeypatch, tmp_path):
+    monkeypatch.setattr(horner_poly, "PATH2CACHE", tmp_path)
+    coeffs, exponents = [[1.0, 4.0], [2.0, 5.0]], [[1, 0], [1, 2]]
+    poly = poly_class(
+        np.array(coeffs)[:, :k],
+        exponents,
+        rectify_input=True,
+        compute_representation=True,
+        keep_tree=True,
+    )
+    assert str(poly) == expected

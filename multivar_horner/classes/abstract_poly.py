@@ -85,7 +85,31 @@ class AbstractPolynomial(ABC):
     def num_polynomials(self) -> int:
         """the amount of polynomials sharing the same exponents (= columns of the coefficients)"""
         # NOTE: not stored, because polynomials pickled by earlier versions lack this attribute
-        return self.coefficients.shape[1]
+        return self._get_coefficient_matrix().shape[1]
+
+    def _get_coefficient_matrix(self) -> np.ndarray:
+        """
+        IMPORTANT: call this only once per evaluation and derive the amount of polynomials from the returned array.
+        Another thread could replace the coefficients in the meantime
+        and compiled functions would access memory out of bounds.
+
+        Returns:
+            the coefficients with shape [num_monomials, num_polynomials],
+            also if the coefficients of a single polynomial have been assigned with another shape
+
+        Raises:
+            ValueError: if the amount of coefficients does not match the exponents
+        """
+        coefficients = self.coefficients
+        shape = coefficients.shape
+        if len(shape) == 2 and shape[0] == self.num_monomials:
+            # NOTE: skip any further operation in the usual case (speed)
+            return coefficients
+        if coefficients.size == self.num_monomials:
+            return coefficients.reshape(-1, 1)
+        validate_coefficients(coefficients)
+        validate_num_coefficients(coefficients, self.num_monomials)
+        return coefficients
 
     def __str__(self):
         return self.representation
@@ -162,24 +186,26 @@ class AbstractPolynomial(ABC):
         # IMPORTANT: do not modify the stored coefficient and exponent arrays of self!
         # set all the coefficients not depending on the i-th coordinate to 0
         # this simply means not adding them to the list of coefficients of the new polynomial class instance
+        coefficients = self._get_coefficient_matrix()
+        num_polynomials = coefficients.shape[1]
         active_rows = np.where(self.exponents[:, coord_index] >= 1)[0]
 
         if len(active_rows) == 0:
             # a polynomial needs at least one monomial -> represent 0 as a constant
             return self.__class__(
-                np.zeros((1, self.num_polynomials), dtype=self.coefficients.dtype),
+                np.zeros((1, num_polynomials), dtype=coefficients.dtype),
                 np.zeros((1, self.dim), dtype=self.exponents.dtype),
                 *args,
                 **kwargs,
             )
 
-        new_coefficients = self.coefficients[active_rows]
+        new_coefficients = coefficients[active_rows]
         new_exponents = self.exponents[active_rows, :]
 
         if DEBUG:  # TODO move to tests
             assert new_coefficients.shape[0] == new_exponents.shape[0]
             assert (
-                new_coefficients.shape[1] == self.num_polynomials
+                new_coefficients.shape[1] == num_polynomials
                 and len(new_coefficients.shape) == 2
             )
             assert new_exponents.shape[1] == self.dim and len(new_exponents.shape) == 2
@@ -219,6 +245,25 @@ class AbstractPolynomial(ABC):
         *args,
         **kwargs,
     ) -> "AbstractPolynomial":
+        """replaces the coefficients without computing the factorisation again
+
+        Note:
+            all additional arguments will be passed to ``compute_string_representation()``
+
+        Args:
+            coefficients: ndarray of floats with shape (N,1) or (N,k), cf. the constructor.
+                The amount of polynomials k can differ from the current one
+            rectify_input: whether to convert the coefficients into a compatible numpy array
+            compute_representation: whether to compute a string representation of the polynomial
+            in_place: whether to change this polynomial instead of a copy
+
+        Returns:
+            the polynomial with the new coefficients (this instance if ``in_place=True``)
+
+        Raises:
+            TypeError: if the coefficients are not given as ndarray of dtype float
+            ValueError: if the coefficients do not have the required shape
+        """
         if rectify_input:
             coefficients = rectify_coefficients(coefficients, self.num_monomials)
 

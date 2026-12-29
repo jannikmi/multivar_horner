@@ -18,6 +18,10 @@ API:
   polynomial are unchanged.
 * Add the attribute ``num_polynomials``.
 
+bugfix:
+
+* Support coefficients with non-native byte order for ``MultivarPolynomial``.
+
 internal:
 
 * Compute the factors of Horner polynomials only once per query point for all polynomials
