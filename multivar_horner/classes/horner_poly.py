@@ -1,5 +1,6 @@
 import ctypes
 import pickle
+import tempfile
 from pathlib import Path
 from typing import Callable, Tuple, Type, Union
 
@@ -12,6 +13,7 @@ from multivar_horner.c_evaluation import (
     get_compiler,
     write_c_file,
 )
+from multivar_horner.cache import get_cache_dir
 from multivar_horner.classes.abstract_poly import AbstractPolynomial
 from multivar_horner.classes.factorisation import (
     BasePolynomialNode,
@@ -23,7 +25,6 @@ from multivar_horner.global_settings import (
     BOOL_DTYPE,
     COMPLEX_DTYPE,
     FLOAT_DTYPE,
-    PATH2CACHE,
     TYPE_QUERY,
     UINT_DTYPE,
 )
@@ -395,8 +396,11 @@ class HornerMultivarPolynomial(AbstractPolynomial):
             self.value_array_length,
             self.root_value_idx,
         )
-        with open(path, "wb") as f:
-            pickle.dump(pickle_obj, f)
+        # other processes must never read incomplete files
+        with tempfile.TemporaryDirectory(dir=path.parent) as temporary_dir:
+            temporary_file = Path(temporary_dir) / path.name
+            temporary_file.write_bytes(pickle.dumps(pickle_obj))
+            temporary_file.replace(path)
 
     def _load_recipe(self):
         path = self.recipe_file
@@ -587,16 +591,20 @@ class HornerMultivarPolynomial(AbstractPolynomial):
 
     @property
     def c_file(self) -> Path:
-        return PATH2CACHE / self.get_c_file_name()
+        return get_cache_dir() / self.get_c_file_name()
 
     @property
     def c_file_compiled(self):
         ending = f"_{c_evaluation.compiled_cache_tag()}{COMPILED_C_ENDING}"
-        return PATH2CACHE / self.get_c_file_name(ending=ending)
+        return get_cache_dir() / self.get_c_file_name(ending=ending)
 
     @property
     def recipe_file(self) -> Path:
-        return PATH2CACHE / f"numpy_recipe{self._cache_file_tag}_{hash(self)}.pickle"
+        # NOTE: change the name whenever the format of the recipes changes. The cache is shared by all
+        # environments of a user, which could contain different versions of this package
+        return (
+            get_cache_dir() / f"numpy_recipe{self._cache_file_tag}_{hash(self)}.pickle"
+        )
 
     def _write_c_file(self, *, source_required: bool = True):
         path_out = self.c_file

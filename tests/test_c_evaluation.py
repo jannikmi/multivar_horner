@@ -2,12 +2,12 @@ import numpy as np
 import pytest
 
 from multivar_horner import HornerMultivarPolynomial, c_evaluation
-from multivar_horner.classes import horner_poly
+from multivar_horner.cache import CACHE_DIR_ENV
 
 
 @pytest.fixture
 def poly(monkeypatch, tmp_path):
-    monkeypatch.setattr(horner_poly, "PATH2CACHE", tmp_path)
+    monkeypatch.setenv(CACHE_DIR_ENV, str(tmp_path))
     # 2 + 3 x_1 x_2^2
     return HornerMultivarPolynomial(
         [2.0, 3.0], [[0, 0], [1, 2]], rectify_input=True, store_c_instr=True
@@ -52,7 +52,7 @@ def test_optimisation_does_not_change_the_results(monkeypatch, tmp_path):
     for flags in (("-O0", "-ffp-contract=off"), c_evaluation.COMPILER_FLAGS):
         cache = tmp_path / flags[0]
         cache.mkdir()
-        monkeypatch.setattr(horner_poly, "PATH2CACHE", cache)
+        monkeypatch.setenv(CACHE_DIR_ENV, str(cache))
         monkeypatch.setattr(c_evaluation, "COMPILER_FLAGS", flags)
         poly = HornerMultivarPolynomial(
             coefficients, exponents, rectify_input=True, store_c_instr=True

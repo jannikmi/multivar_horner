@@ -9,7 +9,7 @@ from multivar_horner import (
     HornerMultivarPolynomialOpt,
     MultivarPolynomial,
 )
-from multivar_horner.classes import horner_poly
+from multivar_horner.cache import CACHE_DIR_ENV
 from multivar_horner.classes.factorisation import (
     HeuristicFactorisationRoot,
     OptimalFactorisationRoot,
@@ -79,7 +79,7 @@ def test_search_finds_minimal_factorisation(dim, max_exp, num_monomials):
     ],
 )
 def test_factorisation_algorithm(poly_class, root_class, monkeypatch, tmp_path):
-    monkeypatch.setattr(horner_poly, "PATH2CACHE", tmp_path)
+    monkeypatch.setenv(CACHE_DIR_ENV, str(tmp_path))
     poly = poly_class(
         COEFFICIENTS,
         EXPONENTS,
@@ -92,7 +92,7 @@ def test_factorisation_algorithm(poly_class, root_class, monkeypatch, tmp_path):
 
 
 def test_classes_do_not_share_cache_files(monkeypatch, tmp_path):
-    monkeypatch.setattr(horner_poly, "PATH2CACHE", tmp_path)
+    monkeypatch.setenv(CACHE_DIR_ENV, str(tmp_path))
     x = np.array([2.0, 3.0])
     polys = [
         poly_class(
@@ -149,7 +149,7 @@ def test_exact_number_of_multiplications(
     NOTE: only the minimum is well-defined. The heuristic may change, and equally good
     factorisations can differ in num_ops, since repeated factors are only computed once.
     """
-    monkeypatch.setattr(horner_poly, "PATH2CACHE", tmp_path)
+    monkeypatch.setenv(CACHE_DIR_ENV, str(tmp_path))
     canonical, heuristic, optimal = construct_representations(exponents)
     heuristic_cost = count_multiplications(heuristic.factorisation_tree)
     optimal_cost = count_multiplications(optimal.factorisation_tree)
@@ -161,7 +161,7 @@ def test_exact_number_of_multiplications(
 
 
 def test_optimality_holds_for_every_polynomial(monkeypatch, tmp_path):
-    monkeypatch.setattr(horner_poly, "PATH2CACHE", tmp_path)
+    monkeypatch.setenv(CACHE_DIR_ENV, str(tmp_path))
     rng = np.random.default_rng(0)
     num_without_reuse = 0
     for _ in range(100):

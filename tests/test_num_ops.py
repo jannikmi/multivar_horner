@@ -4,7 +4,7 @@ import numpy as np
 import pytest
 
 from multivar_horner import HornerMultivarPolynomial, HornerMultivarPolynomialOpt
-from multivar_horner.classes import horner_poly
+from multivar_horner.cache import CACHE_DIR_ENV
 
 
 @pytest.mark.parametrize(
@@ -19,7 +19,7 @@ from multivar_horner.classes import horner_poly
     ],
 )
 def test_num_ops_counts_multiplications(exponents, num_ops, monkeypatch, tmp_path):
-    monkeypatch.setattr(horner_poly, "PATH2CACHE", tmp_path)
+    monkeypatch.setenv(CACHE_DIR_ENV, str(tmp_path))
     coefficients = np.arange(1.0, len(exponents) + 1)
     poly = HornerMultivarPolynomial(
         coefficients, exponents, rectify_input=True, store_c_instr=True, keep_tree=True
@@ -33,7 +33,7 @@ def test_num_ops_counts_multiplications(exponents, num_ops, monkeypatch, tmp_pat
     "poly_class", [HornerMultivarPolynomial, HornerMultivarPolynomialOpt]
 )
 def test_num_ops_independent_of_evaluation_method(poly_class, monkeypatch, tmp_path):
-    monkeypatch.setattr(horner_poly, "PATH2CACHE", tmp_path)
+    monkeypatch.setenv(CACHE_DIR_ENV, str(tmp_path))
     rng = np.random.default_rng(0)
     for _ in range(20):
         exponents = np.unique(rng.integers(0, 4, size=(5, 4)), axis=0)
@@ -46,7 +46,7 @@ def test_num_ops_independent_of_evaluation_method(poly_class, monkeypatch, tmp_p
 
 
 def test_num_ops_of_cached_recipe_is_recomputed(monkeypatch, tmp_path):
-    monkeypatch.setattr(horner_poly, "PATH2CACHE", tmp_path)
+    monkeypatch.setenv(CACHE_DIR_ENV, str(tmp_path))
     args = ([1.0], [[1, 1, 1]])
     poly = HornerMultivarPolynomial(*args, rectify_input=True, store_numpy_recipe=True)
     recipe, _, *rest = pickle.loads(poly.recipe_file.read_bytes())

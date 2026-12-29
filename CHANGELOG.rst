@@ -8,6 +8,12 @@ breaking:
 
 * ``change_coefficients()`` raises a ``ValueError`` instead of an ``AssertionError`` if the
   amount of coefficients does not match the exponents.
+* Store the cached evaluation instructions in the cache directory of the user, e.g.
+  ``~/.cache/multivar_horner``, instead of ``site-packages/__pycache__``. Set the environment
+  variable ``MULTIVAR_HORNER_CACHE_DIR`` to use another directory. A temporary directory is
+  being used if the default is not writable. ``global_settings.PATH2CACHE`` has been removed.
+  Files cached by earlier versions (``eval_poly_*`` and ``numpy_recipe_*``) are not used any
+  more and can be deleted.
 
 API:
 
@@ -20,6 +26,9 @@ API:
 
 bugfix:
 
+* Importing the package does not create a directory any more, which failed for read-only
+  installations.
+* Concurrent processes never read incomplete ``numpy+numba`` recipes from the cache.
 * Support coefficients with non-native byte order for ``MultivarPolynomial``.
 * ``keep_tree=True`` and ``compute_representation=True`` had no effect for Horner
   polynomials if cached evaluation instructions (C or ``numpy+numba``) were reused: the

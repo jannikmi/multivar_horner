@@ -1,4 +1,5 @@
 import copy
+import os
 import subprocess
 import sys
 
@@ -15,7 +16,7 @@ from multivar_horner.c_evaluation import (
     compile_c_file,
     get_compiler,
 )
-from multivar_horner.classes import horner_poly
+from multivar_horner.cache import CACHE_DIR_ENV
 
 COEFFICIENTS = [5.0, 1.0, 2.0, 3.0]
 EXPONENTS = [[0, 0, 0], [3, 1, 0], [2, 0, 1], [1, 1, 1]]
@@ -36,7 +37,7 @@ def random_points(num_points, dtype=np.float64):
 
 @pytest.fixture(params=["canonical", "c", "recipe", "optimal"])
 def poly(request, monkeypatch, tmp_path):
-    monkeypatch.setattr(horner_poly, "PATH2CACHE", tmp_path)
+    monkeypatch.setenv(CACHE_DIR_ENV, str(tmp_path))
     if request.param == "recipe":
         # no compiler available
         monkeypatch.setenv("PATH", str(tmp_path))
@@ -105,7 +106,7 @@ def test_unusual_arrays(poly, convert, dtype):
 
 
 def test_c_code_compiles_with_old_standard(tmp_path, monkeypatch):
-    monkeypatch.setattr(horner_poly, "PATH2CACHE", tmp_path)
+    monkeypatch.setenv(CACHE_DIR_ENV, str(tmp_path))
     poly = HornerMultivarPolynomial(
         COEFFICIENTS, EXPONENTS, rectify_input=True, store_c_instr=True
     )
@@ -116,7 +117,7 @@ def test_c_code_compiles_with_old_standard(tmp_path, monkeypatch):
 
 
 def test_wrong_number_of_coefficients(tmp_path, monkeypatch):
-    monkeypatch.setattr(horner_poly, "PATH2CACHE", tmp_path)
+    monkeypatch.setenv(CACHE_DIR_ENV, str(tmp_path))
     poly = HornerMultivarPolynomial(
         COEFFICIENTS, EXPONENTS, rectify_input=True, store_c_instr=True
     )
@@ -137,11 +138,8 @@ def test_c_functions_of_other_libraries_are_not_called(tmp_path):
     # use another process, since the library is being loaded globally
     script = f"""
 import ctypes
-from pathlib import Path
 import numpy as np
 from multivar_horner import HornerMultivarPolynomial
-from multivar_horner.classes import horner_poly
-horner_poly.PATH2CACHE = Path({str(tmp_path)!r})
 ctypes.CDLL({str(library)!r}, mode=ctypes.RTLD_GLOBAL)
 poly = HornerMultivarPolynomial({COEFFICIENTS}, {EXPONENTS}, rectify_input=True)
 assert poly.use_c_eval
@@ -149,7 +147,8 @@ x = np.array([[-2.0, 3.0, 1.0], [1.0, 1.0, 1.0]])
 assert poly(x).tolist() == [-29.0, 11.0], poly(x)
 assert poly(x[0]) == -29.0
 """
-    subprocess.run([sys.executable, "-c", script], check=True)
+    env = {**os.environ, CACHE_DIR_ENV: str(tmp_path)}
+    subprocess.run([sys.executable, "-c", script], check=True, env=env)
 
 
 def test_rectify_input(poly):
