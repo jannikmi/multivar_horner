@@ -14,9 +14,9 @@ DOCS_FIGURE_DIR = abspath(join(__file__, pardir, pardir, "docs", "_static"))
 NR_TEST_POLYNOMIALS = 5  # repetitions
 MAX_COEFF_MAGNITUDE = 1e0
 MAX_INP_MAGNITUDE = MAX_COEFF_MAGNITUDE  # max magnitude of evaluation points x
-MAX_DIMENSION = 7
+MAX_DIMENSION = 6
 DIM_RANGE = list(range(1, MAX_DIMENSION + 1))
-MAX_DEGREE = 7
+MAX_DEGREE = 6
 DEGREE_RANGE = list(range(1, MAX_DEGREE + 1))
 
 # speed tests

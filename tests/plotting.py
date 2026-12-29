@@ -450,17 +450,17 @@ def rmv_zeros(*args):
     return list(zip(*out))
 
 
-def average_discrete(l1, l2):
+def median_discrete(l1, l2):
     """
-    average the entries of l1 where l2 is identical
+    compute the median of the entries of l1 where l2 is identical
     """
     assert len(l1) == len(l2)
     l1 = np.array(l1)
     l2 = np.array(l2)
     unique_entries = np.unique(l2)
-    avgs = np.array([np.average(l1[l2 == e]) for e in unique_entries])
-    assert len(avgs) == len(unique_entries)
-    return avgs, unique_entries
+    medians = np.array([np.median(l1[l2 == e]) for e in unique_entries])
+    assert len(medians) == len(unique_entries)
+    return medians, unique_entries
 
 
 def make_relative(a, b):
@@ -501,7 +501,8 @@ def plot_num_err_heatmap(results):
 
     entries = []
 
-    # average for dim and degree
+    # NOTE: relative errors have large outliers wherever the exact value is close to 0
+    # -> use the median for every dim and degree
     for dim in DIM_RANGE:
         for maximal_deg in DEGREE_RANGE:
             selection_idxs = (df[attr_name_dim] == dim) & (
@@ -510,33 +511,33 @@ def plot_num_err_heatmap(results):
             if not selection_idxs.any():
                 continue
             df_selected = df[selection_idxs]
-            avg_num_err_naive = df_selected[attr_name_numerical_err_naive].mean()
-            avg_num_err_horner = df_selected[attr_name_numerical_err_horner].mean()
-            if avg_num_err_naive == avg_num_err_horner:
-                avg_num_err_naive_rel = 1.0
+            median_num_err_naive = df_selected[attr_name_numerical_err_naive].median()
+            median_num_err_horner = df_selected[attr_name_numerical_err_horner].median()
+            if median_num_err_naive == median_num_err_horner:
+                median_num_err_naive_rel = 1.0
             else:
-                avg_num_err_naive_rel = avg_num_err_naive / avg_num_err_horner
+                median_num_err_naive_rel = median_num_err_naive / median_num_err_horner
 
             entries.append(
                 {
-                    attr_name_numerical_err_rel: avg_num_err_naive_rel,
-                    attr_name_numerical_err_naive: avg_num_err_naive,
-                    attr_name_numerical_err_horner: avg_num_err_horner,
+                    attr_name_numerical_err_rel: median_num_err_naive_rel,
+                    attr_name_numerical_err_naive: median_num_err_naive,
+                    attr_name_numerical_err_horner: median_num_err_horner,
                     attr_name_deg: maximal_deg,
                     attr_name_dim: dim,
                 }
             )
 
-    df_avg = pd.DataFrame(entries)
-    df_avg[attr_name_deg] = df_avg[attr_name_deg].astype(int)
-    df_avg[attr_name_dim] = df_avg[attr_name_dim].astype(int)
+    df_median = pd.DataFrame(entries)
+    df_median[attr_name_deg] = df_median[attr_name_deg].astype(int)
+    df_median[attr_name_dim] = df_median[attr_name_dim].astype(int)
 
-    # sns.relplot(x=attr_name_dim, y=attr_name_deg, data=df_avg,
+    # sns.relplot(x=attr_name_dim, y=attr_name_deg, data=df_median,
     #             hue=attr_name_numerical_err_rel,
     #             size=attr_name_numerical_err_rel,
     #             sizes=(100,300),
     #             )
-    heatmap_data = df_avg.pivot(
+    heatmap_data = df_median.pivot(
         index=attr_name_deg,
         columns=attr_name_dim,
         values=attr_name_numerical_err_rel,
@@ -546,12 +547,12 @@ def plot_num_err_heatmap(results):
     sns.heatmap(
         heatmap_data,
         annot=True,
-        # fmt="d",
+        fmt=".1f",
         linewidths=3,
         # cmap="YlGnBu",
     )
     plot_title = (
-        "avg. numerical error with canonical form relative to Horner factorisation"
+        "median numerical error with canonical form relative to Horner factorisation"
     )
     plt.title(plot_title)
     # plt.xlabel()
@@ -567,31 +568,31 @@ def plot_num_error_growth_comparison(results):
     numerical_err_horner = list(map(extract_numerical_error_horner, results))
     num_coeffs = list(map(extract_nr_coeffs, results))
 
-    # average first! before removing zeros
-    numerical_err_naive_avg, num_coeffs_unique_naive = average_discrete(
+    # compute the median first! before removing zeros
+    numerical_err_naive_median, num_coeffs_unique_naive = median_discrete(
         numerical_err_naive, num_coeffs
     )
-    numerical_err_horner_avg, num_coeffs_unique_horner = average_discrete(
+    numerical_err_horner_median, num_coeffs_unique_horner = median_discrete(
         numerical_err_horner, num_coeffs
     )
 
-    numerical_err_naive_avg, num_coeffs_unique_naive = rmv_zeros(
-        numerical_err_naive_avg, num_coeffs_unique_naive
+    numerical_err_naive_median, num_coeffs_unique_naive = rmv_zeros(
+        numerical_err_naive_median, num_coeffs_unique_naive
     )
-    numerical_err_horner_avg, num_coeffs_unique_horner = rmv_zeros(
-        numerical_err_horner_avg, num_coeffs_unique_horner
+    numerical_err_horner_median, num_coeffs_unique_horner = rmv_zeros(
+        numerical_err_horner_median, num_coeffs_unique_horner
     )
 
     attr_name_representation = "representation"
     attr_name_num_coeff = "number of coefficients"
-    attr_name_numerical_err = "average relative numerical error"
+    attr_name_numerical_err = "median relative numerical error"
     repr_name_horner = "Horner factorisation"
     repr_name_naive = "canonical form"
 
     df_naive = pd.DataFrame(
         {
             attr_name_num_coeff: num_coeffs_unique_naive,
-            attr_name_numerical_err: numerical_err_naive_avg,
+            attr_name_numerical_err: numerical_err_naive_median,
             attr_name_representation: repr_name_naive,
         }
     )
@@ -600,7 +601,7 @@ def plot_num_error_growth_comparison(results):
     df_horner = pd.DataFrame(
         {
             attr_name_num_coeff: num_coeffs_unique_horner,
-            attr_name_numerical_err: numerical_err_horner_avg,
+            attr_name_numerical_err: numerical_err_horner_median,
         }
     )
     df_horner[attr_name_representation] = repr_name_horner
@@ -619,7 +620,7 @@ def plot_num_error_growth_comparison(results):
     #                    kind="line", data=df,)
     # plt.legend()
     # plot.add_legend(bbox_to_anchor=(1.05, 0), loc=2, borderaxespad=0.)
-    title = "avg numerical error VS nr coeff"
+    title = "median numerical error VS nr coeff"
     plt.xscale("log")
     plt.yscale("log")
     plt.grid(True)

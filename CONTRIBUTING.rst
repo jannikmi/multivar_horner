@@ -154,11 +154,15 @@ and evaluating polynomials with as few operations as possible. Check at least th
 * Documentation and changelog: are they complete and up to date?
 
 
+.. _benchmark figures:
+
 Benchmark Figures
 -----------------
 
 The figures of the numerical error and the amount of operations in ``docs/_static/`` must be reproducible.
 ``scripts/numerical_stability.py`` describes how to generate them.
+Update them before each release if the core code in ``multivar_horner/`` changed since the last release.
+Check that the results described in ``docs/2_about.rst`` still match the figures.
 
 
 Paper
@@ -176,6 +180,7 @@ The version of the package is stored in ``pyproject.toml`` and ``CITATION.cff``.
 
 * Rename the "Unreleased" section in ``CHANGELOG.rst`` to ``<version> (<YYYY-MM-DD>)`` and adjust its underline.
   The next notable change adds a new "Unreleased" section above it.
+* Update the `benchmark figures`_ if the core code changed since the last release.
 * Run ``python scripts/release.py <version> --date <YYYY-MM-DD>`` to set the version
   in ``pyproject.toml`` and the ``version`` and ``date-released`` in ``CITATION.cff``.
 * Run ``python scripts/validate_release.py`` to check that all release metadata is consistent.

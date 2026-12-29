@@ -59,6 +59,7 @@ internal:
 * Run the macOS tests in a separate, manual workflow.
 * Test the numerical stability on all platforms, by comparing with exact rational arithmetic
   instead of 128-bit floats.
+* Update the figures of the numerical benchmarks in the documentation. They are reproducible now.
 * Test properties which every factorisation must fulfil, independent of the heuristic in use.
 * Represent factorisations with immutable data classes and process them with functions.
 * Replace the A* search for optimal factorisations with a branch-and-bound method.
