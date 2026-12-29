@@ -120,7 +120,7 @@ Evaluation time compared to functions created with SymPy and to vectorised NumPy
      - 7.5 ms
      - 270 ms
 
-SymPy is faster for evaluating small polynomials at single points.
+SymPy is faster for evaluating polynomials with less than about 200 coefficients one point at a time.
 See the `documentation <https://multivar-horner.readthedocs.io/en/latest/2_about.html#speed-compared-to-sympy-and-numpy>`__
 for all results, the setup times and how to reproduce them.
 
@@ -141,10 +141,13 @@ and `multiple polynomials with the same exponents <https://multivar-horner.readt
 
 It is not a good fit for
 
-- small polynomials or only a few evaluations: the setup is not worth it. ``MultivarPolynomial`` evaluates
+- only a few evaluations: the setup is not worth it. ``MultivarPolynomial`` evaluates
   polynomials without factorising them,
+- evaluating small polynomials one point at a time: ``sympy.horner()`` with ``lambdify()`` is faster,
 - polynomials in a single variable: ``numpy.polynomial`` is usually sufficient, or
 - symbolic computations, e.g. expanding or solving polynomials: use a computer algebra system like SymPy.
+
+The documentation contains `recommendations for each use case <https://multivar-horner.readthedocs.io/en/latest/2_about.html#which-method-to-use>`__.
 
 
 Supported environments

@@ -119,6 +119,35 @@ This has also been visualised in the following figure:
     median numerical error of evaluating randomly generated polynomials in canonical form relative to the Horner factorisation.
 
 
+.. _which_method:
+
+Which method to use
+^^^^^^^^^^^^^^^^^^^
+
+These recommendations follow from the :ref:`speed comparison <speed_comparison>` below.
+The limits are approximate and depend on the machine and the polynomial. They assume that a C compiler is available.
+
+**Many points at once:**
+
+* more than about 20 coefficients: ``multivar_horner``. It is usually the fastest,
+  and the setup pays off after a few evaluations of 10,000 points
+* fewer coefficients: no clear winner between ``multivar_horner``, ``sympy.horner()`` with ``lambdify()``
+  and ``numpy.polynomial``
+
+**One point at a time:**
+
+* more than about 200 coefficients: ``multivar_horner``
+* fewer coefficients: ``sympy.horner()`` with ``lambdify()``. It is up to 10 times faster for small polynomials,
+  and similar for 100 to 200 coefficients
+
+**Special cases:**
+
+* only a few evaluations, e.g. less than 1000 single points: plain NumPy, because the setup of the other methods is not worth it
+* polynomials in a single variable: ``numpy.polynomial`` is usually sufficient
+
+If possible, pass all points at once instead of evaluating them one by one: this is usually much faster.
+
+
 .. _speed_comparison:
 
 Speed compared to SymPy and NumPy
