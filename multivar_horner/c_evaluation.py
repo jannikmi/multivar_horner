@@ -179,7 +179,9 @@ def write_c_file(
     func_def = f"static {DOUBLE} {EVAL_POINT_FCT}({DOUBLE} x[{nr_dims}], {DOUBLE} {COEFFS}[{nr_coeffs}])"
     if nr_factors > 0:
         factors_def = f"static void {EVAL_FACTORS_FCT}(const {DOUBLE} x[{nr_dims}], {DOUBLE} {FACTORS}[{nr_factors}])"
-        tree_def = f"static {DOUBLE} {EVAL_TREE_FCT}(const {DOUBLE} {FACTORS}[{nr_factors}], {DOUBLE} {COEFFS}[{nr_coeffs}])"
+        # NOTE: without `__restrict__` the compiler must assume that writing the coefficients changes the factors.
+        # The keyword `restrict` is not available in older C standards.
+        tree_def = f"static {DOUBLE} {EVAL_TREE_FCT}(const {DOUBLE} *__restrict__ {FACTORS}, {DOUBLE} *__restrict__ {COEFFS})"
         instr += f"{factors_def};\n{tree_def};\n{func_def};\n"
         instr += f"{factors_def}{{\n{factor_instr}}}\n"
         instr += f"{tree_def}{{\n{tree_instr}return {COEFFS}[{root_idx}];\n}}\n"

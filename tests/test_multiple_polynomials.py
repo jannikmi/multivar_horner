@@ -135,13 +135,17 @@ def test_change_coefficients_switches_num_polynomials(backend):
     poly = poly_class(COEFFS_2D[:, :1].copy(), EXPONENTS)
     x = random_points(3)
 
-    poly_multi = poly.change_coefficients(COEFFS_2D[:, :3].copy(), compute_representation=True)
+    poly_multi = poly.change_coefficients(
+        COEFFS_2D[:, :3].copy(), compute_representation=True
+    )
     assert poly_multi.num_polynomials == 3
     np.testing.assert_allclose(
         poly_multi.eval(x), expected_values(x, COEFFS_2D[:, :3]), rtol=1e-12
     )
 
-    poly_single = poly_multi.change_coefficients([1.0, 2.0, 3.0, 4.0], rectify_input=True)
+    poly_single = poly_multi.change_coefficients(
+        [1.0, 2.0, 3.0, 4.0], rectify_input=True
+    )
     assert poly_single.num_polynomials == 1
     assert np.ndim(poly_single.eval(x[0])) == 0
 
@@ -162,7 +166,9 @@ def test_partial_derivative_and_pickle(backend):
     const_poly = poly_class([[1.0, 2.0, 3.0]], [[0, 0]], rectify_input=True)
     zero_deriv = const_poly.get_partial_derivative(1)
     assert zero_deriv.num_polynomials == 3
-    np.testing.assert_array_equal(zero_deriv.eval([5.0, 6.0], rectify_input=True), [0.0, 0.0, 0.0])
+    np.testing.assert_array_equal(
+        zero_deriv.eval([5.0, 6.0], rectify_input=True), [0.0, 0.0, 0.0]
+    )
 
     # Pickle and deepcopy preserve multi-polynomial evaluation
     restored = pickle.loads(pickle.dumps(poly))
@@ -177,6 +183,48 @@ def test_invalid_2d_coefficient_shapes():
     with pytest.raises(ValueError):
         MultivarPolynomial(np.zeros((4, 2, 1), dtype=np.float64), EXPONENTS)
     with pytest.raises(ValueError):
-        MultivarPolynomial(np.zeros((4, 2, 1), dtype=np.float64), EXPONENTS, rectify_input=True)
+        MultivarPolynomial(
+            np.zeros((4, 2, 1), dtype=np.float64), EXPONENTS, rectify_input=True
+        )
     with pytest.raises(ValueError):
         MultivarPolynomial(np.zeros((0, 2), dtype=np.float64), EXPONENTS)
+
+
+@pytest.mark.parametrize("k", [1, 3])
+def test_num_polynomials_not_pickled(backend, k):
+    # polynomials pickled by versions without this attribute must stay usable
+    _, poly_class = backend
+    poly = poly_class(COEFFS_2D[:, :k].copy(), EXPONENTS)
+    _, slots = poly.__reduce_ex__(pickle.HIGHEST_PROTOCOL)[2]
+    assert "coefficients" in slots
+    assert "num_polynomials" not in slots
+    assert pickle.loads(pickle.dumps(poly)).num_polynomials == k
+
+
+@pytest.mark.parametrize("shape", [(4,), (1, 4), (2, 2), (4, 1), (1, 4, 1)])
+def test_rectify_single_polynomial_of_any_shape(backend, shape):
+    _, poly_class = backend
+    x = random_points(3)
+    expected = expected_values(x, COEFFS_2D[:, 0])
+    coeffs = COEFFS_2D[:, 0].reshape(shape).tolist()
+
+    poly = poly_class(coeffs, EXPONENTS, rectify_input=True)
+    assert poly.coefficients.shape == (4, 1)
+    np.testing.assert_allclose(poly.eval(x), expected, rtol=1e-12)
+
+    changed = poly_class(COEFFS_2D.copy(), EXPONENTS).change_coefficients(
+        coeffs, rectify_input=True
+    )
+    assert changed.num_polynomials == 1
+    np.testing.assert_allclose(changed.eval(x), expected, rtol=1e-12)
+
+
+@pytest.mark.parametrize("rectify_input", [False, True])
+def test_transposed_coefficients_are_rejected(rectify_input):
+    coeffs = COEFFS_2D[:, :2].T.copy()
+    match = r"expected coefficients of shape \[4, k\].*got shape \[2, 4\]"
+    with pytest.raises(ValueError, match=match):
+        MultivarPolynomial(coeffs, EXPONENTS, rectify_input=rectify_input)
+    poly = MultivarPolynomial(COEFFS_2D.copy(), EXPONENTS)
+    with pytest.raises(ValueError, match=match):
+        poly.change_coefficients(coeffs, rectify_input=rectify_input)

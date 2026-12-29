@@ -21,6 +21,7 @@ from multivar_horner.helper_fcts import (
     rectify_construction_parameters,
     validate_coefficients,
     validate_construction_parameters,
+    validate_num_coefficients,
 )
 
 
@@ -37,7 +38,6 @@ class AbstractPolynomial(ABC):
         "euclidean_degree",
         "exponents",
         "num_monomials",
-        "num_polynomials",
         "num_ops",
         "dim",
         "maximal_degree",
@@ -69,7 +69,6 @@ class AbstractPolynomial(ABC):
         self.exponents: np.ndarray = exponents
 
         self.num_monomials: int = self.exponents.shape[0]
-        self.num_polynomials: int = self.coefficients.shape[1]
         self.dim: int = self.exponents.shape[1]
         # NOTE: exponents have the shape (monomials, dimensions)
         self.unused_variables = np.where(
@@ -82,6 +81,12 @@ class AbstractPolynomial(ABC):
         self.maximal_degree: int = np.max(self.exponents)
         self.num_ops: int = 0
         self.representation: str
+
+    @property
+    def num_polynomials(self) -> int:
+        """the amount of polynomials sharing the same exponents (= columns of the coefficients)"""
+        # NOTE: not stored, because polynomials pickled by earlier versions lack this attribute
+        return self.coefficients.shape[1]
 
     def __str__(self):
         return self.representation
@@ -216,11 +221,11 @@ class AbstractPolynomial(ABC):
         **kwargs,
     ) -> "AbstractPolynomial":
         if rectify_input:
-            coefficients = rectify_coefficients(coefficients)
+            coefficients = rectify_coefficients(coefficients, self.num_monomials)
 
         validate_coefficients(coefficients)
 
-        assert len(coefficients) == self.num_monomials
+        validate_num_coefficients(coefficients, self.num_monomials)
 
         if in_place:
             updated_poly = self
@@ -230,7 +235,6 @@ class AbstractPolynomial(ABC):
         updated_poly.compute_representation = compute_representation
 
         updated_poly.coefficients = coefficients
-        updated_poly.num_polynomials = coefficients.shape[1]
         updated_poly.compute_string_representation(*args, **kwargs)
         return updated_poly
 
