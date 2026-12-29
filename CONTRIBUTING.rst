@@ -26,15 +26,15 @@ If you are reporting a bug, please include:
 Fix Bugs
 ~~~~~~~~
 
-Look through the GitHub issues for bugs. Anything tagged with "bug" is open to whoever wants to implement it.
+Look through the GitHub issues for bugs. Every issue which is not assigned to anyone is open to whoever
+wants to fix it. `Claim the issue`_ before you start.
 
 Implement Features
 ~~~~~~~~~~~~~~~~~~
 
 Look through the GitHub issues for features. Every issue which is not assigned to anyone is open to whoever
 wants to implement it. Help is especially appreciated for issues tagged with "help wanted".
-Please leave a comment to say you have started working on it, and open a pull request
-as soon as you have something working, so that the tests run in GitHub Actions.
+`Claim the issue`_ before you start.
 
 You can also contribute to an issue by saying how you'd find the feature useful, linking to known prior art, or
 other such help.
@@ -60,6 +60,21 @@ If you are proposing a feature:
 * Remember that this is a volunteer-driven project, and that contributions  are welcome :)
 
 
+Claim the Issue
+---------------
+
+Everyone is free to work on every issue which nobody else is working on, independent of its labels.
+Claiming an issue avoids duplicated work. This applies to everyone, including the maintainer and coding agents:
+
+* Check that nobody is working on the issue already: it is not assigned, and there is no comment or open pull request
+  which says so. Otherwise coordinate with them in the issue first.
+* Before changing any code, assign the issue to yourself, or leave a comment if you do not have the permission.
+  Coding agents assign it to the person they are working for.
+* Open a draft pull request which links the issue as soon as you have something working,
+  so that the tests run in GitHub Actions.
+* If you stop working on the issue, remove the assignment or say so in a comment.
+
+
 Get Started!
 ------------
 
@@ -77,6 +92,7 @@ development dependencies do not.
       $ make install
       $ poetry run pre-commit install
 
+* `Claim the issue`_ you want to work on, if there is one.
 * Create a branch for local development:
 
   .. code-block:: sh
