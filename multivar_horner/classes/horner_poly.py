@@ -27,6 +27,8 @@ from multivar_horner.classes.optimal_factorisation import find_optimal_factorisa
 from multivar_horner.global_settings import (
     BOOL_DTYPE,
     COMPLEX_DTYPE,
+    DEFAULT_COEFF_FMT_STR,
+    DEFAULT_FACTOR_FMT_STR,
     FLOAT_DTYPE,
     PATH2CACHE,
     TYPE_QUERY,
@@ -83,6 +85,8 @@ class HornerMultivarPolynomial(AbstractPolynomial):
         store_numpy_recipe: whether a pickle file with all required evaluation instructions
             in the custom ``numpy+numba`` format should be created under any circumstances.
             By default the class will use C based evaluation and only use this evaluation format as fallback.
+        coeff_fmt_str: the format of the coefficients in the string representation
+        factor_fmt_str: the format of the factors in the string representation
 
     Attributes:
         num_monomials: the amount of coefficients/monomials N of the polynomial
@@ -160,14 +164,15 @@ class HornerMultivarPolynomial(AbstractPolynomial):
         self,
         coefficients,
         exponents,
+        *,
         rectify_input: bool = False,
         compute_representation: bool = False,
         verbose: bool = False,
         keep_tree: bool = False,
         store_c_instr: bool = False,
         store_numpy_recipe: bool = False,
-        *args,
-        **kwargs,
+        coeff_fmt_str: str = DEFAULT_COEFF_FMT_STR,
+        factor_fmt_str: str = DEFAULT_FACTOR_FMT_STR,
     ):
         super().__init__(
             coefficients, exponents, rectify_input, compute_representation, verbose
@@ -186,7 +191,7 @@ class HornerMultivarPolynomial(AbstractPolynomial):
             # (e.g. root_value_idx) have to take precedence
             self._compute_factorisation()
         self._configure_evaluation(store_c_instr, store_numpy_recipe)
-        self.compute_string_representation(*args, **kwargs)
+        self.compute_string_representation(coeff_fmt_str, factor_fmt_str)
 
         if not self.keep_tree:
             try:
@@ -278,10 +283,8 @@ class HornerMultivarPolynomial(AbstractPolynomial):
 
     def compute_string_representation(
         self,
-        coeff_fmt_str: str = "{:.2}",
-        factor_fmt_str: str = "x_{dim}^{exp}",
-        *args,
-        **kwargs,
+        coeff_fmt_str: str = DEFAULT_COEFF_FMT_STR,
+        factor_fmt_str: str = DEFAULT_FACTOR_FMT_STR,
     ) -> str:
         repre = ""
         if not self.compute_representation:
