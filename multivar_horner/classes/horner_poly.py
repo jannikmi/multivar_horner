@@ -5,7 +5,18 @@ import re
 import tempfile
 from collections.abc import Sequence
 from pathlib import Path
-from typing import Any, Callable, Dict, Literal, Optional, Self, Tuple, Type, Union, cast
+from typing import (
+    Any,
+    Callable,
+    Dict,
+    Literal,
+    Optional,
+    Self,
+    Tuple,
+    Type,
+    Union,
+    cast,
+)
 
 import numpy as np
 
