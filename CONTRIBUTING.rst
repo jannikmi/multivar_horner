@@ -26,8 +26,8 @@ If you are reporting a bug, please include:
 Fix Bugs
 ~~~~~~~~
 
-Look through the GitHub issues for bugs. Anything tagged with "bug" which is not assigned to anyone
-is open to whoever wants to fix it. `Claim the issue`_ before you start.
+Look through the GitHub issues for bugs. Every issue which is not assigned to anyone is open to whoever
+wants to fix it. `Claim the issue`_ before you start.
 
 Implement Features
 ~~~~~~~~~~~~~~~~~~
@@ -63,7 +63,8 @@ If you are proposing a feature:
 Claim the Issue
 ---------------
 
-This avoids that multiple people work on the same issue. It applies to everyone, including the maintainer and coding agents:
+Everyone is free to work on every issue which nobody else is working on, independent of its labels.
+Claiming an issue avoids duplicated work. This applies to everyone, including the maintainer and coding agents:
 
 * Check that nobody is working on the issue already: it is not assigned, and there is no comment or open pull request
   which says so. Otherwise coordinate with them in the issue first.
@@ -72,8 +73,6 @@ This avoids that multiple people work on the same issue. It applies to everyone,
 * Open a draft pull request which links the issue as soon as you have something working,
   so that the tests run in GitHub Actions.
 * If you stop working on the issue, remove the assignment or say so in a comment.
-
-Only tag issues with "good first issue" or "help wanted" if you want to leave them to others.
 
 
 Get Started!
