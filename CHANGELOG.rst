@@ -26,6 +26,7 @@ breaking:
 
 API:
 
+* Support NumPy 2.6 (now requires NumPy >=2.2,<2.7). Numba can still require an older version.
 * Support `multiple polynomials which share the same exponents
   <https://multivar-horner.readthedocs.io/en/latest/1_usage.html#evaluating-multiple-polynomials-with-the-same-exponents>`__,
   and add the attribute ``num_polynomials``.
