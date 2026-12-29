@@ -5,11 +5,18 @@ import numpy as np
 from .global_settings import FLOAT_DTYPE, UINT_DTYPE
 
 
-def rectify_coefficients(coefficients):
-    rectified_coefficients = np.atleast_2d(
-        np.asarray(coefficients, dtype=FLOAT_DTYPE)
-    ).reshape(-1, 1)
-    return rectified_coefficients
+def rectify_coefficients(coefficients, num_monomials: int):
+    """
+    convert the input into a coefficient array with one row per monomial and one column per polynomial
+    :param coefficients: possibly a (nested) python list of coefficients to be converted
+    :param num_monomials: the amount of exponent vectors
+    :return: the input converted into a numpy array of the appropriate data type
+    """
+    arr = np.asarray(coefficients, dtype=FLOAT_DTYPE)
+    # exactly one coefficient per monomial: a single polynomial, independent of the shape (e.g. a row)
+    if arr.ndim < 2 or arr.size == num_monomials:
+        return arr.reshape(-1, 1)
+    return arr
 
 
 def rectify_construction_parameters(coefficients, exponents):
@@ -20,8 +27,8 @@ def rectify_construction_parameters(coefficients, exponents):
      ATTENTION: when converting to unsigned integer, negative integers become large!
     :return: the input converted into appropriate numpy data types
     """
-    rectified_coefficients = rectify_coefficients(coefficients)
     exponents = np.atleast_2d(exponents)
+    rectified_coefficients = rectify_coefficients(coefficients, len(exponents))
     if np.any(exponents < 0):
         raise ValueError(
             "negative exponents are not allowed!"
@@ -48,12 +55,24 @@ def validate_coefficients(coefficients) -> None:
         raise TypeError(
             f"coefficients must have dtype {FLOAT_DTYPE} but have dtype {coefficients.dtype.type}"
         )
-    if len(coefficients.shape) != 2 or coefficients.shape[1] != 1:
-        raise ValueError("coefficients must be given as a [M, 1] ndarray")
+    if len(coefficients.shape) != 2 or coefficients.shape[1] < 1:
+        raise ValueError(
+            "coefficients must be given as a [M, 1] or [M, k] ndarray with k >= 1"
+        )
     if coefficients.shape[0] == 0:
         raise ValueError("there must be at least one coefficient")
 
     # NOTE: "0 coefficients" are allowed because coefficients should be changeable!
+
+
+def validate_num_coefficients(coefficients: np.ndarray, num_monomials: int) -> None:
+    if coefficients.shape[0] != num_monomials:
+        raise ValueError(
+            "there must be as many exponent vectors as coefficients: "
+            f"expected {num_monomials} coefficients per polynomial "
+            f"(shape [{num_monomials}, k]: one row per monomial, one column per polynomial), "
+            f"but got shape {list(coefficients.shape)}"
+        )
 
 
 def validate_construction_parameters(
@@ -75,8 +94,7 @@ def validate_construction_parameters(
         raise ValueError("exponents must not be negative")
     if exponents.shape != np.unique(exponents, axis=0).shape:
         raise ValueError("there must not be duplicate exponent vectors")
-    if coefficients.shape[0] != exponents.shape[0]:
-        raise ValueError("there must be as many exponent vectors as coefficients")
+    validate_num_coefficients(coefficients, exponents.shape[0])
 
 
 def validate_query_point(x: np.ndarray, dim: int, dtype: Type = FLOAT_DTYPE) -> None:
@@ -94,6 +112,13 @@ def validate_query_point(x: np.ndarray, dim: int, dtype: Type = FLOAT_DTYPE) -> 
         raise ValueError(
             f"the query point x does not have the required dimensionality {dim}"
         )
+
+
+def join_representations(representations: list[str]) -> str:
+    """:return: the string representation of a single or of multiple polynomials"""
+    if len(representations) == 1:
+        return representations[0]
+    return "[" + ", ".join(representations) + "]"
 
 
 def to_numba_compatible(x: np.ndarray) -> np.ndarray:

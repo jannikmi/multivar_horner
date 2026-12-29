@@ -5,11 +5,12 @@ import numpy as np
 from multivar_horner.classes.horner_poly import AbstractPolynomial
 from multivar_horner.global_settings import (
     COMPLEX_DTYPE,
-    TYPE_1D_FLOAT,
     TYPE_2D_INT,
+    TYPE_COEFFICIENTS,
     TYPE_QUERY,
 )
 from multivar_horner.helper_fcts import (
+    join_representations,
     rectify_query_point,
     to_numba_compatible,
     validate_query_point,
@@ -18,6 +19,8 @@ from multivar_horner.helpers_fcts_numba import (
     count_num_ops_naive,
     naive_eval,
     naive_eval_many,
+    naive_eval_multi,
+    naive_eval_multi_many,
 )
 
 
@@ -27,6 +30,7 @@ class MultivarPolynomial(AbstractPolynomial):
     Args:
         coefficients: ndarray of floats with shape (N,1)
             representing the coefficients of the monomials
+            or with shape (N,k) representing k polynomials which share the same exponents (one column per polynomial)
             NOTE: coefficients with value 0 and 1 are allowed and will not affect the internal representation,
             because coefficients must be replaceable
         exponents: ndarray of unsigned integers with shape (N,m)
@@ -36,6 +40,7 @@ class MultivarPolynomial(AbstractPolynomial):
         rectify_input: bool, default=False
             whether to convert coefficients and exponents into compatible numpy arrays
             with this set to True, coefficients and exponents can be given in standard python arrays
+            and the N coefficients of a single polynomial can have any shape, e.g. (N,)
         compute_representation: bool, default=False
             whether to compute a string representation of the polynomial
         verbose: bool, default=False
@@ -43,6 +48,7 @@ class MultivarPolynomial(AbstractPolynomial):
 
     Attributes:
         num_monomials: the amount of coefficients/monomials N of the polynomial
+        num_polynomials: the amount of polynomials k sharing the same exponents (= columns of the coefficients)
         dim: the dimensionality m of the polynomial
             NOTE: the polynomial needs not to actually depend on all m dimensions
         unused_variables: the dimensions the polynomial does not depend on
@@ -59,7 +65,7 @@ class MultivarPolynomial(AbstractPolynomial):
 
     def __init__(
         self,
-        coefficients: TYPE_1D_FLOAT,
+        coefficients: TYPE_COEFFICIENTS,
         exponents: TYPE_2D_INT,
         rectify_input: bool = False,
         compute_representation: bool = False,
@@ -85,19 +91,19 @@ class MultivarPolynomial(AbstractPolynomial):
     ) -> str:
         representation = "[#ops={}] p(x)".format(self.num_ops)
         if self.compute_representation:
-            representation += " = "
-            monomials = []
-            for i, exp_vect in enumerate(self.exponents):
-                monomial = [coeff_fmt_str.format(self.coefficients[i, 0])]
-                for dim, exp in enumerate(exp_vect):
-                    # show all operations, even 1 * x_i^0
-                    monomial.append(
-                        factor_fmt_str.format(**{"dim": dim + 1, "exp": exp})
-                    )
-
-                monomials.append(" ".join(monomial))
-
-            representation += " + ".join(monomials)
+            parts = []
+            for coefficients in self._get_coefficient_matrix().T:
+                monomials = []
+                for coefficient, exp_vect in zip(coefficients, self.exponents):
+                    monomial = [coeff_fmt_str.format(coefficient)]
+                    for dim, exp in enumerate(exp_vect):
+                        # show all operations, even 1 * x_i^0
+                        monomial.append(
+                            factor_fmt_str.format(**{"dim": dim + 1, "exp": exp})
+                        )
+                    monomials.append(" ".join(monomial))
+                parts.append(" + ".join(monomials))
+            representation += " = " + join_representations(parts)
 
         self.representation = representation
         return self.representation
@@ -118,7 +124,9 @@ class MultivarPolynomial(AbstractPolynomial):
 
         Returns:
              the value of the polynomial at point x
-             or an ndarray with shape [num_points] in the case of multiple query points
+             or an ndarray with shape [num_points] in the case of multiple query points.
+             With k > 1 polynomials (= columns of the coefficients) an ndarray with shape [k]
+             or [num_points, k] respectively
 
         Raises:
             TypeError: if x is not given as ndarray of dtype float
@@ -139,7 +147,9 @@ class MultivarPolynomial(AbstractPolynomial):
 
         Returns:
              the complex value of the polynomial at point x
-             or an ndarray with shape [num_points] in the case of multiple query points
+             or an ndarray with shape [num_points] in the case of multiple query points.
+             With k > 1 polynomials (= columns of the coefficients) an ndarray with shape [k]
+             or [num_points, k] respectively
 
         Raises:
             TypeError: if x is not given as ndarray of dtype complex
@@ -150,10 +160,23 @@ class MultivarPolynomial(AbstractPolynomial):
 
     def _eval_naive(self, x: np.ndarray):
         x = to_numba_compatible(x)
-        coefficients = self.coefficients.flatten()
-        if x.ndim == 1:
-            return naive_eval(x, coefficients, self.exponents)
+        coefficients = self._get_coefficient_matrix()
+        num_polynomials = coefficients.shape[1]
+        if num_polynomials == 1:
+            coefficients = to_numba_compatible(coefficients.flatten())
+            if x.ndim == 1:
+                return naive_eval(x, coefficients, self.exponents)
 
-        values = np.empty(len(x), dtype=x.dtype)
-        naive_eval_many(x, coefficients, self.exponents, values)
+            values = np.empty(len(x), dtype=x.dtype)
+            naive_eval_many(x, coefficients, self.exponents, values)
+            return values
+
+        coefficients = to_numba_compatible(np.ascontiguousarray(coefficients))
+        if x.ndim == 1:
+            values = np.empty(num_polynomials, dtype=x.dtype)
+            naive_eval_multi(x, coefficients, self.exponents, values)
+            return values
+
+        values = np.empty((len(x), num_polynomials), dtype=x.dtype)
+        naive_eval_multi_many(x, coefficients, self.exponents, values)
         return values

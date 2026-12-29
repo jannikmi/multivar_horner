@@ -159,6 +159,58 @@ def test_complex_eval(params):
     all_close(res, res_h, coefficients, exponents, x)
 
 
+@h.settings(
+    deadline=None,  # varying execution times
+)
+@h.given(
+    params=poly_param_sampling(),
+    num_polynomials=s.integers(min_value=2, max_value=5),
+    num_points=s.integers(min_value=1, max_value=5),
+    seed=s.integers(min_value=0, max_value=2**32 - 1),
+)
+def test_multiple_polynomials(params, num_polynomials, num_points, seed):
+    """evaluating polynomials with the same exponents together or separately must be equivalent"""
+    _, exponents = params
+    num_monomials, dim = exponents.shape
+    rng = np.random.default_rng(seed)
+    coefficients = rng.uniform(-10, 10, size=(num_monomials, num_polynomials))
+    x = rng.uniform(-3, 3, size=(num_points, dim))
+    x_complex = x + 1j * rng.uniform(-3, 3, size=x.shape)
+
+    poly = MultivarPolynomial(coefficients, exponents)
+    poly_h = HornerMultivarPolynomial(coefficients, exponents)
+    columns = [coefficients[:, [j]] for j in range(num_polynomials)]
+    singles = [poly.change_coefficients(c) for c in columns]
+    singles_h = [poly_h.change_coefficients(c) for c in columns]
+
+    def eval_recipe(p, points):
+        return p._eval_recipe(points, dtype=points.dtype.type)
+
+    for evaluate, together, separate, points in (
+        (MultivarPolynomial.eval, poly, singles, x),
+        (MultivarPolynomial.eval_complex, poly, singles, x_complex),
+        (HornerMultivarPolynomial._eval_c, poly_h, singles_h, x),
+        (eval_recipe, poly_h, singles_h, x),
+        (eval_recipe, poly_h, singles_h, x_complex),
+    ):
+        err_msg = f"{evaluate=}\n{points=}\n{coefficients=}\n{exponents=}"
+        # the rounding errors scale with the size of the summands, not with their (possibly tiny) sum
+        monomials = np.prod(np.abs(points)[:, None, :] ** exponents, axis=-1)
+        tolerance = 1e-12 * (monomials @ np.abs(coefficients))
+
+        values = evaluate(together, points)
+        assert values.shape == (num_points, num_polynomials)
+        expected = np.stack([evaluate(p, points) for p in separate], axis=-1)
+        assert np.all(np.abs(values - expected) <= tolerance), err_msg
+        # both representations must agree
+        reference = poly.eval if points is x else poly.eval_complex
+        assert np.all(np.abs(values - reference(points)) <= tolerance), err_msg
+
+        value = evaluate(together, points[0])
+        assert value.shape == (num_polynomials,)
+        assert np.all(np.abs(value - expected[0]) <= tolerance[0]), err_msg
+
+
 def all_close(res1, res2, coefficients, exponents, x):
     err_msg = f"{x=}\n{coefficients=}\n{exponents=}"
     if abs(res1) < 1e-5:
