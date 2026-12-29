@@ -133,6 +133,7 @@ The following alternatives have been compared with ``HornerMultivarPolynomial`` 
 
 The polynomials have been drawn randomly as described above, but only two for each dimension and maximal degree,
 and without the ones with a single or more than 5000 coefficients.
+Polynomials with a single coefficient are not shown: there is nothing to factorise, and SymPy is usually faster.
 SymPy has been left out for more than 1000 coefficients, because the setup with ``sympy.horner()`` takes too long.
 All methods have been measured alternately, so that they are affected equally by variations of the speed of the machine.
 The figures show the fastest of several measurements for every polynomial.
