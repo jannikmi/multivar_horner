@@ -80,6 +80,32 @@ The version of the package is stored in ``pyproject.toml`` and ``CITATION.cff``.
   in ``pyproject.toml`` and the ``version`` and ``date-released`` in ``CITATION.cff``.
 * Run ``python scripts/validate_release.py`` to check that all release metadata is consistent.
   This check also runs in CI and must pass before a release is published.
+* Push the release branch and run the `macOS tests`_ on it. Do this before merging:
+  merging the new version into ``master`` publishes it, without waiting for macOS tests.
+
+
+.. _macOS tests:
+
+Testing on macOS
+----------------
+
+The tests only run on Linux automatically. GitHub often has no macOS runner available,
+so the macOS tests are a separate workflow, ``.github/workflows/macos.yml``, which has to be started manually.
+Run it before every release and for changes that could behave differently on macOS,
+e.g. to the compilation of the C code.
+
+* On GitHub, open "Actions", select the "macos" workflow, click "Run workflow" and choose the branch to test.
+  Alternatively use the GitHub CLI:
+
+   .. code-block:: sh
+
+       $ gh workflow run macos.yml --ref name-of-your-branch
+
+* Starting the workflow requires write access to the repository. Without it, run the workflow in your fork
+  (enable GitHub Actions there first), or run ``tox`` locally on a Mac.
+* If the job is cancelled after about 15 minutes with the message "The job was not acquired by Runner",
+  no runner was available and nothing has been tested. Use "Re-run failed jobs" to try again later.
+* If the tests themselves failed, fix the problem before releasing.
 
 
 Get Started!
