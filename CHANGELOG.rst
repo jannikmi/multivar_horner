@@ -24,6 +24,7 @@ bugfix:
 
 internal:
 
+* Reduce the memory required for finding the Horner factorisation of large polynomials.
 * Compute the factors of Horner polynomials only once per query point for all polynomials
   sharing the same exponents.
 * The generated C functions changed. Cached C evaluators of earlier versions are not reused,

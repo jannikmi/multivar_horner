@@ -106,10 +106,10 @@ def main():
             f"dim: {dim}, max. degree: {max_degree} done after {time.time() - start:.0f} s",
             flush=True,
         )
-
-    print(f"exporting numerical test results in {TEST_RESULTS_PICKLE}")
-    with open(TEST_RESULTS_PICKLE, "wb") as f:
-        pickle.dump(results, f)
+        # do not lose the results if a later step fails
+        with open(TEST_RESULTS_PICKLE, "wb") as f:
+            pickle.dump(results, f)
+    print(f"exported numerical test results in {TEST_RESULTS_PICKLE}")
 
 
 if __name__ == "__main__":

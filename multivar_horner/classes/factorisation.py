@@ -245,11 +245,15 @@ class BasePolynomialNode:
 
         # fully factorize automatically
         option = self.choose_option()
+        # not required any more -> save memory: large polynomials have millions of nodes
+        self.unique_exponents = None
         if option is None:
             self.has_children = False
         else:
             self.has_children = True
             self.factorize(*option)
+            # only the exponents of nodes without children are required
+            self.exponents = None
 
     def choose_option(self):
         """
