@@ -239,8 +239,8 @@ def test_budget_defaults_and_numpy_integers():
         max_iterations=np.int64(20),  # type: ignore[arg-type]
         seed=np.int64(0),  # type: ignore[arg-type]
     )
-    assert type(np_poly.max_iterations) is int and np_poly.max_iterations == 20
-    assert type(np_poly.seed) is int and np_poly.seed == 0
+    assert isinstance(np_poly.max_iterations, int) and np_poly.max_iterations == 20
+    assert isinstance(np_poly.seed, int) and np_poly.seed == 0
     assert np_poly(X) == 27.0
 
 
