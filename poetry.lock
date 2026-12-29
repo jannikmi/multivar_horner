@@ -2138,4 +2138,4 @@ numba = ["numba"]
 [metadata]
 lock-version = "2.1"
 python-versions = ">=3.12,<4"
-content-hash = "10415841501774b8ef915c9641a852f0887b73f2f4381359c16a89394f543291"
+content-hash = "d947ce8e7146a1587fc61ef4cf59d8243623b2b657591cd7c2cd1ac88538ee15"

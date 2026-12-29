@@ -29,7 +29,6 @@ include = [
     "LICENSE",
     "Makefile",
     "README.rst",
-    "tox.ini",
     "tests/*.py",
 ]
 #exclude = ["scripts/*.py"]
@@ -39,7 +38,9 @@ include = [
 # Python and NumPy baselines follow SPEC 0 (reviewed September 2026):
 # https://scientific-python.org/specs/spec-0000/
 python = ">=3.12,<4"
-numpy = ">=2.2,<2.6"
+# NOTE: Numba can support fewer NumPy versions. It declares them itself -> do not restrict them here as well
+# also adapt the `oldest` tox environments when changing the minimum
+numpy = ">=2.2,<2.7"
 numba = { version = ">=0.64,<1", optional = true }
 
 
@@ -86,7 +87,7 @@ python_files = ["test_*.py", "*_test.py", "hypothesis_tests.py"]
 legacy_tox_ini = """
     [tox]
     envlist =
-        py{312,313,314}{,-numba},docs
+        py{312,313,314}{,-numba},py312-oldest{,-numba},docs
 
     [testenv]
     package = wheel
@@ -95,6 +96,8 @@ legacy_tox_ini = """
     deps =
         pytest>=7
         hypothesis>=6.68.1
+        # the oldest supported version
+        oldest: numpy==2.2.0
     setenv =
         !numba: EXPECT_NUMBA=0
         numba: EXPECT_NUMBA=1

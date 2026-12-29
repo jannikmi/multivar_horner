@@ -45,12 +45,13 @@ Supported environments
 ----------------------
 
 The latest version requires Python >=3.12,<4 without restricting future Python 3 minor releases,
-and NumPy >=2.2,<2.6, subject to its own Python requirements.
+and NumPy >=2.2,<2.7, subject to its own Python requirements.
+Numba can require an older NumPy version: the ``numba`` extra then installs the latest one it supports.
 The Python and NumPy minimums follow the three-year and two-year support
 windows, respectively, recommended by
 `SPEC 0 <https://scientific-python.org/specs/spec-0000/>`__.
-CI covers NumPy 2.x on Python 3.12–3.14, both with and without the optional Numba
-extra (Numba >=0.64,<1). Python 3.8–3.11 users should retain the 3.1 series.
+CI covers Python 3.12–3.14 with the latest and Python 3.12 with the oldest supported
+NumPy version, both with and without the optional Numba extra (Numba >=0.64,<1). Python 3.8–3.11 users should retain the 3.1 series.
 
 Real evaluation uses a C compiler (``gcc`` or ``cc``) by default. Install
 ``multivar_horner[numba]`` for accelerated recipe evaluation when a compiler

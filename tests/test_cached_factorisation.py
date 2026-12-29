@@ -7,6 +7,7 @@ import pytest
 
 from multivar_horner import HornerMultivarPolynomial, HornerMultivarPolynomialOpt
 from multivar_horner.classes import horner_poly
+from multivar_horner.classes.factorisation_processing import create_polynomial_node
 
 ARGS = ([5.0, 1.0, 2.0, 3.0], [[0, 0, 0], [3, 1, 0], [2, 0, 1], [1, 1, 1]])
 X = np.array([-2.0, 3.0, 1.0])
@@ -111,6 +112,33 @@ def test_cached_recipe_properties_take_precedence(poly_class, monkeypatch, tmp_p
     reused = poly_class(*ARGS, keep_tree=True, **kwargs)
     assert reused.value_array_length == length + 1
     assert reused.root_value_idx == root_idx + 1
+
+
+def test_cached_recipe_of_different_factorisation(poly_class, monkeypatch, tmp_path):
+    """compiling C instructions must not affect the evaluation of an already loaded recipe"""
+    monkeypatch.setattr(horner_poly, "PATH2CACHE", tmp_path)
+    kwargs = {"rectify_input": True, "store_numpy_recipe": True}
+
+    def find_different_factorisation(exponents):
+        # do not factorise, reversed order -> the value is stored at a different address
+        idxs = np.arange(len(exponents))[::-1]
+        return create_polynomial_node(exponents[idxs], idxs)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(
+            poly_class, "find_factorisation", staticmethod(find_different_factorisation)
+        )
+        other = poly_class(*ARGS, **kwargs)
+    poly = poly_class(*ARGS, **kwargs)
+    assert poly.root_value_idx == other.root_value_idx == len(ARGS[0]) - 1
+    assert not poly.c_file.exists()
+
+    assert poly(X) == P_X  # computes the factorisation and compiles C instructions
+    assert poly.c_file.exists()
+    assert poly.root_value_idx == other.root_value_idx
+    assert poly.value_array_length == other.value_array_length
+    # NOTE: complex powers are not exact with Numba
+    assert poly.eval_complex(X.astype(np.complex128)) == pytest.approx(P_X)
 
 
 def test_representation_of_multiple_polynomials(poly_class, build):

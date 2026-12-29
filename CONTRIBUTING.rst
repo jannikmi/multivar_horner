@@ -31,14 +31,12 @@ Look through the GitHub issues for bugs. Anything tagged with "bug" is open to w
 Implement Features
 ~~~~~~~~~~~~~~~~~~
 
-Look through the GitHub issues for features. Anything tagged with "help wanted"
-and not assigned to anyone is open to whoever wants to implement it - please
-leave a comment to say you have started working on it, and open a pull request
-as soon as you have something working, so that Travis starts building it.
+Look through the GitHub issues for features. Every issue which is not assigned to anyone is open to whoever
+wants to implement it. Help is especially appreciated for issues tagged with "help wanted".
+Please leave a comment to say you have started working on it, and open a pull request
+as soon as you have something working, so that the tests run in GitHub Actions.
 
-Issues without "help wanted" generally already have some code ready in the
-background (maybe it's not yet open source), but you can still contribute to
-them by saying how you'd find the fix useful, linking to known prior art, or
+You can also contribute to an issue by saying how you'd find the feature useful, linking to known prior art, or
 other such help.
 
 Write Documentation
@@ -59,6 +57,64 @@ If you are proposing a feature:
 * Remember that this is a volunteer-driven project, and that contributions  are welcome :)
 
 
+Get Started!
+------------
+
+Ready to contribute? Here's how to set up this package for local development.
+You need `Poetry <https://python-poetry.org/docs/#installation>`__ and Python 3.12:
+the package supports newer versions as well, but the pre-commit hooks and some of the locked
+development dependencies do not.
+
+* Fork this repo on GitHub and clone your fork locally.
+* Install the package with all dependencies, and the pre-commit hooks, which check the code style on every commit:
+
+  .. code-block:: sh
+
+      $ poetry env use python3.12
+      $ make install
+      $ poetry run pre-commit install
+
+* Create a branch for local development:
+
+  .. code-block:: sh
+
+      $ git checkout -b name-of-your-bugfix-or-feature
+
+* Make your changes and run the tests and the code style checks:
+
+  .. code-block:: sh
+
+      $ poetry run pytest
+      $ poetry run pre-commit run --all-files
+
+* Optionally run the tests in isolated environments with ``tox``. The environments are defined in ``pyproject.toml``:
+  every supported Python version with and without Numba, the oldest supported NumPy version, and the documentation.
+  GitHub Actions runs all of them, so running a single one is usually enough:
+
+  .. code-block:: sh
+
+      $ poetry run tox -e py312
+      $ poetry run tox -e py312-numba
+      $ poetry run tox -e docs
+
+* Commit your changes and push your branch to GitHub:
+
+  .. code-block:: sh
+
+      $ git add .
+      $ git commit -m "Your detailed description of your changes."
+      $ git push origin name-of-your-bugfix-or-feature
+
+* Submit a pull request through the GitHub website.
+  GitHub Actions then runs the tests against all supported versions of Python.
+
+Before a pull request can be merged:
+
+* All checks in GitHub Actions must pass.
+* Notable changes must be documented in the changelog, see `Changelog, Issues and Future Work`_.
+* Larger changes need an `Independent Code Review`_.
+
+
 Changelog, Issues and Future Work
 ---------------------------------
 
@@ -77,9 +133,22 @@ need a fully independent code review done by a coding agent before they are merg
 
 * To avoid bias, the reviewing agent must not share any context with the implementation. Start it in a new session,
   also if a coding agent wrote the change. Do not continue or fork the session of the implementation.
-* Only give it the repository, the changes and the description of the pull request or issue.
+* Only give it the repository including these guidelines, the changes and the description of the pull request or issue.
   Do not pass on the reasoning or conclusions from the implementation.
+* The contributor is responsible for the review. If you do not have access to a coding agent,
+  say so in the pull request and the maintainer will run it.
 * Address the findings or explain in the pull request why they do not apply.
+* Post a short summary of the findings and how they were addressed in the pull request.
+* Substantial changes made after the review need another independent review.
+
+The reviewer should judge the changes by the goals of this project: correct results, numerical stability
+and evaluating polynomials with as few operations as possible. Check at least the following, but do not limit the review to it:
+
+* Correctness, including edge cases
+* Tests: do they cover the changes and would they fail without them?
+* Public API: is it consistent, and are breaking changes intended and documented as such?
+* Performance: the amount of operations, the setup time and the memory requirement
+* Documentation and changelog: are they complete and up to date?
 
 
 .. _benchmark figures:
@@ -139,52 +208,6 @@ e.g. to the compilation of the C code.
 * If the job is cancelled after about 15 minutes with the message "The job was not acquired by Runner",
   no runner was available and nothing has been tested. Use "Re-run failed jobs" to try again later.
 * If the tests themselves failed, fix the problem before releasing.
-
-
-Get Started!
-------------
-
-Ready to contribute? Here's how to set up this package for local development.
-
-*  Fork this repo on GitHub.
-*  Clone your fork locally
-
-* To make changes, create a branch for local development:
-
-   .. code-block:: sh
-
-       $ git checkout -b name-of-your-bugfix-or-feature
-
-
-
-* Check out the instructions and notes in ``publish.py``
-* Install ``tox`` and run the tests:
-
-   .. code-block:: sh
-
-       $ pip install tox
-       $ tox
-
-   The ``tox.ini`` file defines a large number of test environments, for
-   different Python etc., plus for checking codestyle. During
-   development of a feature/fix, you'll probably want to run just one plus the
-   relevant codestyle:
-
-   .. code-block:: sh
-
-       $ tox -e codestyle
-
-
-* Commit your changes and push your branch to GitHub:
-
-   .. code-block:: sh
-
-       $ git add .
-       $ git commit -m "Your detailed description of your changes."
-       $ git push origin name-of-your-bugfix-or-feature
-
-* Submit a pull request through the GitHub website. This will trigger the Travis CI build which runs the tests against all supported versions of Python.
-
 
 
 .. _Github Issues: https://github.com/jannikmi/multivar_horner/issues

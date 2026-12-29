@@ -30,6 +30,8 @@ breaking:
 
 API:
 
+* Support NumPy 2.6 (now requires NumPy >=2.2,<2.7). Current versions of Numba require NumPy <2.6,
+  installing ``multivar_horner[numba]`` hence still selects NumPy 2.5.
 * Support multiple polynomials which share the same exponents, given as coefficients with
   shape ``(num_monomials, num_polynomials)``. ``eval()`` and ``eval_complex()`` then return
   one value per polynomial: an array with shape ``(num_polynomials,)`` for a single query point
@@ -38,6 +40,9 @@ API:
 * Add the attribute ``num_polynomials``.
 * Constructing Horner polynomials with the default heuristic is faster. The factorisations are
   unchanged.
+* The search for optimal factorisations (``HornerMultivarPolynomialOpt``) is much faster and
+  requires less memory. It can find a different factorisation with the same amount of
+  multiplications (counting every occurrence of a factor), ``num_ops`` can hence differ.
 * ``factorisation_tree`` and ``factor_container`` consist of immutable data classes.
 
 bugfix:
@@ -62,8 +67,10 @@ internal:
   instead of 128-bit floats.
 * Update the figures of the numerical benchmarks in the documentation. They are reproducible now.
 * Test properties which every factorisation must fulfil, independent of the heuristic in use.
-* Represent factorisations with immutable data classes and process them with functions. Only
-  the search for optimal factorisations still uses the previous classes internally.
+* Represent factorisations with immutable data classes and process them with functions.
+* Replace the A* search for optimal factorisations with a branch-and-bound method, which solves
+  identical sub problems only once. Cached instructions of optimal factorisations are not
+  reused, but computed again once.
 
 
 3.3.0 (2026-12-28)
