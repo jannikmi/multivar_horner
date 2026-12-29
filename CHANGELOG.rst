@@ -54,7 +54,8 @@ internal:
 * Test properties which every factorisation must fulfil, independent of the heuristic in use.
 * Represent factorisations with immutable data classes and process them with functions.
 * Replace the A* search for optimal factorisations with a branch-and-bound method, which solves
-  identical sub problems only once.
+  identical sub problems only once. Cached instructions of optimal factorisations are not
+  reused, but computed again once.
 
 
 3.3.0 (2026-12-28)
