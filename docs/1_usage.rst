@@ -35,19 +35,44 @@ To represent polynomials this package requires the coefficients and the exponent
 
 .. code-block:: python
 
+    coefficients = [5.0, 1.0, 2.0, 3.0]  # M coefficients
+    exponents = [[0, 0, 0], [3, 1, 0], [2, 0, 1], [1, 1, 1]]  # shape (M,N)
+
+
+.. _data_types:
+
+data types
+----------
+
+The input can be given as lists or as ``numpy`` arrays of any real data type.
+It is converted to the types required by the compiled functions:
+
+* coefficients: ``float64`` with shape ``(M,1)``, or ``(M,k)`` for multiple polynomials
+* exponents: ``uint32`` with shape ``(M,N)``, e.g. ``[[0], [1], [2]]`` for a single variable
+* query points: ``float64`` (``complex128`` for ``eval_complex()``)
+
+As many coefficients as monomials always represent a single polynomial, independent of their shape.
+
+Query points which already have the required type are not copied. Use such arrays for the fastest evaluation.
+Coefficients of type ``float64`` are not copied either: do not modify the array afterwards.
+
+An error is raised for exponents which are negative, too large or not integers (``2.0`` is accepted, but not ``1.5``),
+for strings and ``None``, and for complex numbers (except in ``eval_complex()``).
+Numbers which ``float64`` can not represent exactly are rounded.
+
+Pass ``rectify_input=False`` to disable the conversion. Input of any other type or shape then raises an error:
+
+.. code-block:: python
+
     import numpy as np
+    from multivar_horner import HornerMultivarPolynomial
 
-    coefficients = np.array(
-        [[5.0], [1.0], [2.0], [3.0]], dtype=np.float64
-    )  # numpy (M,1) ndarray
-    exponents = np.array(
-        [[0, 0, 0], [3, 1, 0], [2, 0, 1], [1, 1, 1]], dtype=np.uint32
-    )  # numpy (M,N) ndarray
-
-
-.. note::
-
-    by default the compiled functions require these data types and shapes
+    polynomial = HornerMultivarPolynomial(
+        np.array([[5.0], [1.0]], dtype=np.float64),
+        np.array([[0, 0], [3, 1]], dtype=np.uint32),
+        rectify_input=False,
+    )
+    polynomial(np.array([2.0, 1.0]), rectify_input=False)  # 13.0
 
 
 
@@ -69,21 +94,6 @@ to create a representation of the multivariate polynomial :math:`p` in Horner fa
 the found factorisation is :math:`p(x) = x_1^1 (x_1^1 (x_1^1 (1.0 x_2^1) + 2.0 x_3^1) + 3.0 x_2^1 x_3^1) + 5.0`.
 
 
-pass ``rectify_input=True`` to automatically try converting the input to the required ``numpy`` data structures and types.
-Exponents given as floats are only accepted if they are integers (``2.0``, but not ``1.5``).
-
-
-.. code-block:: python
-
-
-    coefficients = [5.0, 1.0, 2.0, 3.0]
-    exponents = [[0, 0, 0], [3, 1, 0], [2, 0, 1], [1, 1, 1]]
-    horner_polynomial = HornerMultivarPolynomial(
-        coefficients, exponents, rectify_input=True
-    )
-
-
-
 pass ``keep_tree=True`` during construction of a Horner factorised polynomial,
 when its factorisation tree should be kept after the factorisation process
 (e.g. to be able to compute string representations of the polynomials later on)
@@ -97,7 +107,7 @@ when its factorisation tree should be kept after the factorisation process
 
 .. note::
 
-    for increased efficiency the default for both options is ``False``
+    for increased efficiency the default is ``False``
 
 .. note::
 
@@ -227,15 +237,9 @@ with ``in_place=False`` a new polygon object is being generated
 
 .. code-block:: python
 
-    new_coefficients = [
-        7.0,
-        2.0,
-        0.5,
-        0.75,
-    ]  # must not be a ndarray, but the length must still fit
+    new_coefficients = [7.0, 2.0, 0.5, 0.75]  # the length must fit
     new_polynomial = horner_polynomial.change_coefficients(
         new_coefficients,
-        rectify_input=True,
         compute_representation=True,
         in_place=False,
     )
@@ -266,7 +270,6 @@ See :ref:`this chapter <optimal>` for further information.
         coefficients,
         exponents,
         compute_representation=True,
-        rectify_input=True,
     )
 
 
@@ -397,7 +400,7 @@ in order to evaluate a polynomial at a point ``x``:
 .. code-block:: python
 
     # define a query point and evaluate the polynomial
-    x = np.array([-2.0, 3.0, 1.0], dtype=np.float64)  # numpy ndarray with shape [N]
+    x = [-2.0, 3.0, 1.0]  # N coordinates
     p_x = polynomial(x)  # -29.0
 
 
@@ -407,26 +410,6 @@ or
 .. code-block:: python
 
     p_x = polynomial.eval(x)  # -29.0
-
-
-or
-
-.. code-block:: python
-
-    x = [-2.0, 3.0, 1.0]
-    p_x = polynomial.eval(x, rectify_input=True)  # -29.0
-
-
-As during construction of a polynomial instance, pass ``rectify_input=True`` to automatically try converting the input to the required ``numpy`` data structure.
-
-
-.. note::
-
-    the default for both options is ``False`` for increased speed
-
-.. note::
-
-    the dtypes are fixed due to the just in time compiled ``Numba`` functions
 
 
 evaluating a polynomial at multiple query points
@@ -480,9 +463,7 @@ The hash value only depends on the exponents, so it does not change with the coe
 
 .. code-block:: python
 
-    polynomial == polynomial.change_coefficients(
-        new_coefficients, rectify_input=True
-    )  # False
+    polynomial == polynomial.change_coefficients(new_coefficients)  # False
 
 
 evaluating a polynomial at complex query points

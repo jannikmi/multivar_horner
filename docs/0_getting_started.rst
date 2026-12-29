@@ -65,23 +65,20 @@ and evaluating :math:`p` at a point :math:`x`:
 
 .. code-block:: python
 
-    import numpy as np
     from multivar_horner import HornerMultivarPolynomial
 
-    coefficients = np.array([[5.0], [1.0], [2.0], [3.0]], dtype=np.float64)  # shape: (M,1)
-    exponents = np.array(
-        [[0, 0, 0], [3, 1, 0], [2, 0, 1], [1, 1, 1]], dtype=np.uint32
-    )  # shape: (M,N)
+    coefficients = [5.0, 1.0, 2.0, 3.0]  # M coefficients
+    exponents = [[0, 0, 0], [3, 1, 0], [2, 0, 1], [1, 1, 1]]  # shape: (M,N)
     p = HornerMultivarPolynomial(coefficients, exponents)
 
-    x = np.array([-2.0, 3.0, 1.0], dtype=np.float64)  # shape: (1,N)
+    x = [-2.0, 3.0, 1.0]  # N coordinates
     p_x = p(x)  # -29.0
 
 
 
 .. note::
 
-    with the default settings the input is required to have these data types and shapes
+    lists and ``numpy`` arrays are both supported, see :ref:`data types <data_types>`
 
 
 With the class ``HornerMultivarPolynomial`` a polynomial can be represented in :ref:`Horner factorisation <horner_usage>`.
