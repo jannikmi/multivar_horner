@@ -2,6 +2,11 @@ name: build
 
 on:
   workflow_dispatch:
+    inputs:
+      checks_only:
+        description: Do not publish
+        type: boolean
+        default: false
   pull_request:
   push:
     branches:
@@ -169,7 +174,7 @@ jobs:
   deploy:
     runs-on: ubuntu-latest
     needs: all-checks-passed
-    if: github.ref == 'refs/heads/master' && github.event_name != 'pull_request'
+    if: github.ref == 'refs/heads/master' && github.event_name != 'pull_request' && !inputs.checks_only
     permissions:
       id-token: write
       contents: write

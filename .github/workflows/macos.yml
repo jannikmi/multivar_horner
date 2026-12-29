@@ -1,8 +1,9 @@
 name: macos
 
 # macOS runners are often unavailable, which cancels the job and marks the whole workflow run as failed.
-# This is hence a separate, manually started workflow, which does not affect the build badge in the README.
-# Neither PRs nor publishing depend on it: run it before releasing, see CONTRIBUTING.rst.
+# This is hence a separate workflow, which does not affect the build badge in the README.
+# It is started manually and by weekly.yml. Neither PRs nor publishing depend on it:
+# run it before releasing, see CONTRIBUTING.rst.
 on:
   workflow_dispatch:
 

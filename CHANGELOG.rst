@@ -1,6 +1,14 @@
 Changelog
 =========
 
+Unreleased
+__________
+
+internal:
+
+* Run the tests, including the ones on macOS, every week.
+
+
 4.0.0 (2026-12-29)
 __________________
 

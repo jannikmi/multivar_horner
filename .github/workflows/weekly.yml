@@ -1,0 +1,67 @@
+name: weekly
+
+# Runs the build and macOS workflows once a week and fails only for real failures.
+# GitHub marks a run as failed if no runner was available (frequent on macOS), and would send a notification.
+# Runs started with GITHUB_TOKEN do not notify anyone, so only the outcome of this workflow is reported.
+on:
+  schedule:
+    - cron: "37 4 * * 1" # Mondays, 04:37 UTC
+  workflow_dispatch:
+
+permissions:
+  actions: write # start the workflows
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - workflow: build.yml
+            inputs: '{"checks_only": true}' # never publish from a scheduled check
+          - workflow: macos.yml
+            inputs: "{}"
+    steps:
+      - name: Run ${{ matrix.workflow }} and check for real failures
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          REF: ${{ github.ref_name }}
+          WORKFLOW: ${{ matrix.workflow }}
+          INPUTS: ${{ matrix.inputs }}
+        run: |
+          run_id=$(jq -n --arg ref "$REF" --argjson inputs "$INPUTS" \
+              '{ref: $ref, inputs: $inputs, return_run_details: true}' |
+            gh api "repos/$REPO/actions/workflows/$WORKFLOW/dispatches" --input - --jq .workflow_run_id)
+          run="repos/$REPO/actions/runs/$run_id"
+          echo "Waiting for https://github.com/$REPO/actions/runs/$run_id"
+
+          # wait for at most 5.5 hours. Temporary errors of the API are retried
+          while [ "$(gh api "$run" --jq .status)" != completed ] && [ "$SECONDS" -lt 19800 ]; do
+            sleep 60
+          done
+
+          jobs=$(gh api "$run/jobs?per_page=100")
+          # "all-checks-passed" only summarises the other jobs, also the ones without a runner
+          jobs=$(jq '[.jobs[] | select(.name != "all-checks-passed")]' <<<"$jobs")
+          # jobs which never got a runner have not tested anything
+          no_runner=$(jq -r '.[] | select((.runner_name // "") == "" and
+            (.conclusion == null or .conclusion == "cancelled")) | .name' <<<"$jobs")
+          failed=$(jq -r '.[] | select(.conclusion != "success" and .conclusion != "skipped" and
+            ((.runner_name // "") != "" or (.conclusion != null and .conclusion != "cancelled"))) | .name' <<<"$jobs")
+
+          if [ -n "$no_runner" ]; then
+            echo "::warning::not tested, no runner available: ${no_runner//$'\n'/, }"
+          fi
+          if [ -n "$failed" ]; then
+            echo "::error::failed or unfinished jobs: ${failed//$'\n'/, }"
+            exit 1
+          fi
+          # e.g. an invalid workflow file
+          if [ "$(jq length <<<"$jobs")" = 0 ] && [ "$(gh api "$run" --jq .conclusion)" != success ]; then
+            echo "::error::the run has no jobs"
+            exit 1
+          fi
