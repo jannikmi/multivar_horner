@@ -16,7 +16,7 @@ def test_backend_selection_and_values(backend, monkeypatch, tmp_path):
         [[0, 0, 0], [3, 1, 0], [2, 0, 1], [1, 1, 1]],
         rectify_input=True,
     )
-    assert poly.use_c_eval == (backend == "c")
+    assert poly._use_c_eval == (backend == "c")
     for x in (np.array([-2.0, 3.0, 1.0]), np.array([1 + 2j, -3j, 2 - 1j])):
         expected = 5 + x[0] ** 3 * x[1] + 2 * x[0] ** 2 * x[2] + 3 * x[0] * x[1] * x[2]
         actual = poly.eval_complex(x) if np.iscomplexobj(x) else poly(x)

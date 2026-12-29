@@ -27,7 +27,7 @@ def main():
             [5.0, 1.0, 2.0, 3.0],
             [[0, 0, 0], [3, 1, 0], [2, 0, 1], [1, 1, 1]],
         )
-        assert poly.use_c_eval == (backend == "c")
+        assert poly._use_c_eval == (backend == "c")
         np.testing.assert_allclose(poly(np.array([-2.0, 3.0, 1.0])), -29.0)
         x = np.array([1 + 2j, -3j, 2 - 1j])
         expected = 5 + x[0] ** 3 * x[1] + 2 * x[0] ** 2 * x[2] + 3 * x[0] * x[1] * x[2]

@@ -8,8 +8,16 @@ breaking:
 
 * Polynomials are only equal (``==``) if their coefficients are equal as well.
 * Unknown arguments raise a ``TypeError`` instead of being ignored.
-* All options of the polynomial classes, ``get_partial_derivative()`` and ``get_gradient()``
-  must be given as keyword arguments, e.g. ``rectify_input=True``.
+* All options of the polynomial classes and their methods must be given as keyword arguments,
+  e.g. ``compute_representation=True``.
+* Polynomials copy the given coefficients and exponents. Modifying these arrays later on does
+  not change the polynomial any more, use ``change_coefficients()`` instead.
+* ``str()`` of Horner polynomials returns e.g. ``[#ops=7] p(x)`` instead of an empty string
+  without ``compute_representation=True``, like ``MultivarPolynomial``.
+* Coefficients assigned to the attribute ``coefficients`` must have the shape ``(N, 1)`` or ``(N, k)``.
+* Attributes of Horner polynomials which are only required for the evaluation are private, e.g.
+  ``recipe``, ``use_c_eval``, ``value_array_length`` and ``c_eval_fct``. The methods ``print()`` and
+  ``get_c_file_name()`` are private as well.
 * ``change_coefficients()`` raises a ``ValueError`` instead of an ``AssertionError`` if the
   amount of coefficients does not match the exponents.
 * Store the cached evaluation instructions in the cache directory of the user instead of
@@ -23,8 +31,7 @@ breaking:
   ``compute_string_representation()`` of the polynomial for obtaining the formula.
 * Replace the class attribute ``root_class`` of the Horner polynomials with
   ``find_factorisation``, a function which returns the factorisation tree for given exponents.
-* Horner polynomials which have been exported by an earlier version with ``keep_tree=True`` can
-  no longer be loaded: `how to convert them
+* Horner polynomials which have been exported by an earlier version can not be loaded: `how to convert them
   <https://multivar-horner.readthedocs.io/en/latest/1_usage.html#converting-exported-polynomials-of-earlier-versions>`__.
 
 API:
@@ -49,6 +56,9 @@ bugfix:
   file system mounted with ``noexec``.
 * Concurrent processes never read incomplete ``numpy+numba`` recipes from the cache.
 * Support coefficients with non-native byte order for ``MultivarPolynomial``.
+* Fix the string representation of Horner polynomials for exponents from 10 to 19 and similar
+  ones: ``x_1^12`` was shown as ``x_12``.
+* ``change_coefficients()`` also works for deeply nested factorisations with ``keep_tree=True``.
 * ``keep_tree=True`` and ``compute_representation=True`` also work for Horner polynomials
   if cached evaluation instructions are being reused.
 

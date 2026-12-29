@@ -1,7 +1,7 @@
 import abc
 import pickle
 from abc import ABC, abstractmethod
-from copy import deepcopy
+from copy import copy
 from typing import List, Union
 
 import numpy as np
@@ -24,6 +24,12 @@ from multivar_horner.helper_fcts import (
     validate_coefficients,
     validate_construction_parameters,
     validate_num_coefficients,
+)
+
+
+URL_CONVERSION_GUIDE = (
+    "https://multivar-horner.readthedocs.io/en/latest/1_usage.html"
+    "#converting-exported-polynomials-of-earlier-versions"
 )
 
 
@@ -67,8 +73,10 @@ class AbstractPolynomial(ABC):
                 coefficients, exponents
             )
         validate_construction_parameters(coefficients, exponents)
-        self.coefficients: np.ndarray = coefficients
-        self.exponents: np.ndarray = exponents
+        # NOTE: copy the input. Otherwise modifying the given arrays later on would change this polynomial,
+        # and the exponents would not match the (cached) evaluation instructions any more
+        self.coefficients: np.ndarray = np.array(coefficients)
+        self.exponents: np.ndarray = np.array(exponents)
 
         self.num_monomials: int = self.exponents.shape[0]
         self.dim: int = self.exponents.shape[1]
@@ -87,7 +95,7 @@ class AbstractPolynomial(ABC):
     @property
     def num_polynomials(self) -> int:
         """the amount of polynomials sharing the same exponents (= columns of the coefficients)"""
-        # NOTE: not stored, because polynomials pickled by earlier versions lack this attribute
+        # NOTE: not stored, because the coefficients can be replaced
         return self._get_coefficient_matrix().shape[1]
 
     def _get_coefficient_matrix(self) -> np.ndarray:
@@ -97,19 +105,16 @@ class AbstractPolynomial(ABC):
         and compiled functions would access memory out of bounds.
 
         Returns:
-            the coefficients with shape [num_monomials, num_polynomials],
-            also if the coefficients of a single polynomial have been assigned with another shape
+            the coefficients with shape [num_monomials, num_polynomials]
 
         Raises:
-            ValueError: if the amount of coefficients does not match the exponents
+            ValueError: if coefficients with another shape have been assigned
         """
         coefficients = self.coefficients
         shape = coefficients.shape
         if len(shape) == 2 and shape[0] == self.num_monomials:
             # NOTE: skip any further operation in the usual case (speed)
             return coefficients
-        if coefficients.size == self.num_monomials:
-            return coefficients.reshape(-1, 1)
         validate_coefficients(coefficients)
         validate_num_coefficients(coefficients, self.num_monomials)
         return coefficients
@@ -151,13 +156,14 @@ class AbstractPolynomial(ABC):
             self._get_coefficient_matrix(), other._get_coefficient_matrix()
         )
 
-    def print(self, *args):
+    def _print(self, *args):
         if self.verbose:
             print(*args)
 
     @abc.abstractmethod
     def compute_string_representation(
         self,
+        *,
         coeff_fmt_str: str = DEFAULT_COEFF_FMT_STR,
         factor_fmt_str: str = DEFAULT_FACTOR_FMT_STR,
     ) -> str:
@@ -173,7 +179,7 @@ class AbstractPolynomial(ABC):
         ...
 
     def export_pickle(self, path: str = DEFAULT_PICKLE_FILE_NAME):
-        self.print(f'storing polynomial in file "{path}"')
+        self._print(f'storing polynomial in file "{path}"')
         # do not create a file if pickling fails
         content = pickle.dumps(self)
         with open(path, "wb") as f:
@@ -256,6 +262,7 @@ class AbstractPolynomial(ABC):
     def change_coefficients(
         self,
         coefficients: TYPE_COEFFICIENTS,
+        *,
         rectify_input: bool = True,
         compute_representation: bool = False,
         in_place: bool = False,
@@ -291,25 +298,32 @@ class AbstractPolynomial(ABC):
         if in_place:
             updated_poly = self
         else:
-            updated_poly = deepcopy(self)
+            # NOTE: the factorisation and the instructions never change -> share them.
+            # Copying large factorisation trees would exceed the recursion limit
+            updated_poly = copy(self)
+            updated_poly.exponents = self.exponents.copy()
 
         updated_poly.compute_representation = compute_representation
 
-        updated_poly.coefficients = coefficients
-        updated_poly.compute_string_representation(coeff_fmt_str, factor_fmt_str)
+        # NOTE: modifying the given array later on must not change the polynomial
+        updated_poly.coefficients = np.array(coefficients)
+        updated_poly.compute_string_representation(
+            coeff_fmt_str=coeff_fmt_str, factor_fmt_str=factor_fmt_str
+        )
         return updated_poly
 
     @abstractmethod
     def eval(
         self,
         x: TYPE_QUERY,
+        *,
         rectify_input: bool = True,
     ) -> Union[float, np.ndarray]:
         pass
 
     @abstractmethod
     def eval_complex(
-        self, x: TYPE_COMPLEX_QUERY, rectify_input: bool = True
+        self, x: TYPE_COMPLEX_QUERY, *, rectify_input: bool = True
     ) -> Union[COMPLEX_DTYPE, np.ndarray]:
         """computes the value of the polynomial at a complex query point x
 
@@ -333,6 +347,20 @@ class AbstractPolynomial(ABC):
 
 
 def load_pickle(path: str = DEFAULT_PICKLE_FILE_NAME) -> AbstractPolynomial:
+    """loads a polynomial which has been exported with ``export_pickle()``
+
+    ATTENTION: only load files you trust. Loading a pickle file can execute arbitrary code
+
+    Raises:
+        ValueError: if the polynomial has been exported by an incompatible version
+    """
     print('importing polynomial from file "{}"'.format(path))
     with open(path, "rb") as f:
-        return pickle.load(f)
+        try:
+            return pickle.load(f)
+        except (ImportError, AttributeError) as exc:
+            # classes or attributes which do not exist in this version
+            raise ValueError(
+                f'the polynomial in "{path}" can not be loaded, probably because it has been exported '
+                f"by an incompatible version. How to convert it: {URL_CONVERSION_GUIDE}"
+            ) from exc

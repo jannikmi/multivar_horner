@@ -40,7 +40,7 @@ def build(request, monkeypatch, tmp_path):
             assert poly.recipe_file.exists() and not poly.c_file_compiled.exists()
         if backend == "c_source":
             # only the C source remains cached
-            poly.c_eval_fct  # load the library before deleting it
+            poly._eval_fct  # load the library before deleting it
             poly.c_file_compiled.unlink()
         return poly
 
@@ -73,7 +73,7 @@ def test_factorisation_independent_of_cache(
         if compute_representation:
             assert str(poly).startswith(f"[#ops={NUM_OPS}] p(x) = x_")
         else:
-            assert str(poly) == ""
+            assert str(poly) == f"[#ops={NUM_OPS}] p(x)"
     assert str(fresh) == str(reused)
 
     if keep_tree:
@@ -110,8 +110,8 @@ def test_cached_recipe_properties_take_precedence(poly_class, monkeypatch, tmp_p
     content = (recipe, num_ops, length + 1, root_idx + 1)
     poly.recipe_file.write_bytes(pickle.dumps(content))
     reused = poly_class(*ARGS, keep_tree=True, **kwargs)
-    assert reused.value_array_length == length + 1
-    assert reused.root_value_idx == root_idx + 1
+    assert reused._value_array_length == length + 1
+    assert reused._root_value_idx == root_idx + 1
 
 
 def test_cached_recipe_of_different_factorisation(poly_class, monkeypatch, tmp_path):
@@ -130,13 +130,13 @@ def test_cached_recipe_of_different_factorisation(poly_class, monkeypatch, tmp_p
         )
         other = poly_class(*ARGS, **kwargs)
     poly = poly_class(*ARGS, **kwargs)
-    assert poly.root_value_idx == other.root_value_idx == len(ARGS[0]) - 1
+    assert poly._root_value_idx == other._root_value_idx == len(ARGS[0]) - 1
     assert not poly.c_file.exists()
 
     assert poly(X) == P_X  # computes the factorisation and compiles C instructions
     assert poly.c_file.exists()
-    assert poly.root_value_idx == other.root_value_idx
-    assert poly.value_array_length == other.value_array_length
+    assert poly._root_value_idx == other._root_value_idx
+    assert poly._value_array_length == other._value_array_length
     # NOTE: complex powers are not exact with Numba
     assert poly.eval_complex(X.astype(np.complex128)) == pytest.approx(P_X)
 
@@ -152,3 +152,23 @@ def test_representation_of_multiple_polynomials(poly_class, build):
     ]
     assert representations[0] == representations[1]
     assert "5.0" in representations[0] and "9.0" in representations[0]
+
+
+def test_custom_factorisation_does_not_share_cache(poly_class, monkeypatch, tmp_path):
+    monkeypatch.setenv(CACHE_DIR_ENV, str(tmp_path))
+
+    class Unfactorised(poly_class):
+        @staticmethod
+        def find_factorisation(exponents):
+            return create_polynomial_node(exponents, np.arange(len(exponents)))
+
+    class Derived(Unfactorised):
+        pass
+
+    default = poly_class(*ARGS)
+    custom = Unfactorised(*ARGS)
+    assert custom.num_ops > default.num_ops
+    assert custom.c_file != default.c_file
+    assert custom.recipe_file != default.recipe_file
+    assert Derived(*ARGS).c_file == custom.c_file
+    assert custom(X) == default(X) == P_X
