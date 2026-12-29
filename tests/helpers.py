@@ -1,9 +1,12 @@
 import itertools
 import random
+from fractions import Fraction
+from typing import List, NamedTuple, Tuple
 
 import numpy as np
 import numpy.testing
 
+from multivar_horner.classes.abstract_poly import AbstractPolynomial
 from multivar_horner.global_settings import FLOAT_DTYPE, UINT_DTYPE
 
 
@@ -134,3 +137,109 @@ def naive_eval_reference(X, exponents, coefficients):
     return np.dot(
         np.array([[(x**ex).prod() for ex in exponents] for x in X]), coefficients
     )
+
+
+def to_common_denominator(values: List[float]) -> Tuple[List[int], int]:
+    """:return: the integer numerators and the common denominator exactly representing the given floats"""
+    ratios = [value.as_integer_ratio() for value in values]
+    # all denominators are powers of 2
+    denominator = max(d for _, d in ratios)
+    return [n * (denominator // d) for n, d in ratios], denominator
+
+
+def eval_exact(x, coefficients, exponents) -> Tuple[Fraction, Fraction]:
+    """evaluates a polynomial without any numerical error
+
+    Every (finite) float is a rational number. Hence, the exact value can be computed with integers.
+
+    :return: the exact value of the polynomial and the sum of the absolute values of all its monomials.
+        The larger this sum is relative to the value, the worse is the conditioning.
+    """
+    # NOTE: the denominator of every float is a power of 2. Computing with integers and a common denominator
+    # is much faster than with fractions, which get reduced after every operation.
+    coefficients, denominator = to_common_denominator(
+        np.asarray(coefficients).flatten().tolist()
+    )
+    exponents = np.asarray(exponents)
+    # sort the monomials lexicographically
+    order = np.lexsort(exponents.T[::-1])
+    exponents = exponents[order]
+    # NOTE: arrays of python integers (unlimited precision)
+    values = np.array(coefficients, dtype=object)[order]
+    magnitudes = np.abs(values)
+    # eliminate one dimension after another by summing up all terms only differing in the last exponent
+    # -> much fewer multiplications than evaluating every monomial separately
+    for x_d in reversed(np.asarray(x).tolist()):
+        numerator_d, denominator_d = x_d.as_integer_ratio()
+        exponents, exponents_d = exponents[:, :-1], exponents[:, -1]
+        degree = int(exponents_d.max())
+        # x^e = numerator^e * denominator^(degree - e) / denominator^degree
+        powers = np.array(
+            [numerator_d**e * denominator_d ** (degree - e) for e in range(degree + 1)],
+            dtype=object,
+        )
+        denominator *= denominator_d**degree
+        is_new_group = np.any(exponents[1:] != exponents[:-1], axis=1)
+        group_starts = np.flatnonzero(np.append(True, is_new_group))
+        values = np.add.reduceat(values * powers[exponents_d], group_starts)
+        magnitudes = np.add.reduceat(
+            magnitudes * np.abs(powers)[exponents_d], group_starts
+        )
+        exponents = exponents[group_starts]
+    return Fraction(values[0], denominator), Fraction(magnitudes[0], denominator)
+
+
+def numerical_error(value: float, expected: Fraction) -> Fraction:
+    """:return: the exact absolute error. NOTE: ``value - expected`` would round the ground truth to a float"""
+    return abs(Fraction(value) - expected)
+
+
+def max_rounding_error(poly: AbstractPolynomial, magnitude: Fraction) -> Fraction:
+    """the a priori error limit for evaluating a polynomial (in canonical form or factorised) with 64-bit floats
+
+    Every operation has a relative error of at most u = 2^-53. With n consecutive operations affecting a monomial,
+    the total error is at most n*u / (1 - n*u) * (sum of the absolute values of all monomials), cf.
+    N. Higham, "Accuracy and Stability of Numerical Algorithms", 2002, section 3.1.
+
+    A monomial is part of at most ``num_monomials`` - 1 additions.
+    Computing x^e and multiplying with it counts as at most 2e operations, since the error of ``pow()`` is
+    assumed to be at most 2u (= 1 ulp). Repeated multiplication requires at most e-1 operations instead.
+
+    NOTE: not valid if intermediary results overflow, or underflow without being negligible
+
+    :param magnitude: the sum of the absolute values of all monomials, cf. ``eval_exact()``
+    """
+    n = 2 * int(poly.total_degree) + poly.num_monomials
+    unit_roundoff = Fraction(1, 2**53)
+    return n * unit_roundoff / (1 - n * unit_roundoff) * magnitude
+
+
+def check_numerical_errors(poly: AbstractPolynomial, x, values: dict) -> Fraction:
+    """asserts that the errors of all values computed for the query point x are within the limit
+
+    :param values: the computed values by the name of the evaluation method
+    :return: the exact value of the polynomial
+    """
+    expected, magnitude = eval_exact(x, poly.coefficients, poly.exponents)
+    limit = max_rounding_error(poly, magnitude)
+    for name, value in values.items():
+        error = numerical_error(value, expected)
+        assert error <= limit, (
+            f"{name}: p({x}) = {value}, expected {float(expected)}, "
+            f"error {float(error):.2e} > {float(limit):.2e}"
+        )
+    return expected
+
+
+class NumericalResult(NamedTuple):
+    """a single entry of the numerical benchmark data"""
+
+    dim: int
+    total_degree: int
+    maximal_degree: int
+    num_monomials: int
+    num_ops_naive: int
+    num_ops_horner: int
+    # errors relative to the exact value
+    error_naive: float
+    error_horner: float

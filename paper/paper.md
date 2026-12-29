@@ -140,7 +140,7 @@ This effect intensifies as the dimensionality grows.
 
 # Benchmarks
 
-![Numerical error of evaluating randomly-generated polynomials of varying sizes.\label{fig:num_err_growth}](../docs/_static/num_err_growth.png)
+![Numerical error of evaluating randomly-generated polynomials of varying sizes.\label{fig:num_err_growth}](num_err_growth.png)
 
 
 For benchmarking our method the following procedure is used:
@@ -154,7 +154,7 @@ The polynomial evaluation algorithms use 64-bit floating point numbers, whereas 
 To obtain more representative results, the numerical error is averaged over 100 runs with uniformly-random coefficients each in the range $[-1; 1]$.
 All errors are displayed relative to the ground truth.
 
-![Numerical error of evaluating randomly generated polynomials in canonical form relative to the Horner factorisation.\label{fig:num_err_heatmap}](../docs/_static/num_err_heatmap.png)
+![Numerical error of evaluating randomly generated polynomials in canonical form relative to the Horner factorisation.\label{fig:num_err_heatmap}](num_err_heatmap.png)
 
 Note that even though the original monomials are not actually present in a Horner factorisation, the number of coefficients is nonetheless identical to the number of coefficients of its canonical form.
 With increasing size in terms of the number of included coefficients, the numerical error of both the canonical form and the Horner factorisation found by `multivar_horner` grow exponentially (cf. \autoref{fig:num_err_growth}).
@@ -164,7 +164,7 @@ The numerical stability of Horner factorisations has theoretically been shown in
 Even though the number of operations required for evaluating the polynomials grows exponentially with their size, irrespective of the considered representation, \autoref{fig:num_ops_growth} shows that the rate of growth is lower for the Horner factorisation.
 As a result, the Horner factorisations are computationally easier to evaluate.
 
-![Number of operations required to evaluate randomly generated polynomials.\label{fig:num_ops_growth}](../docs/_static/num_ops_growth.png)
+![Number of operations required to evaluate randomly generated polynomials.\label{fig:num_ops_growth}](num_ops_growth.png)
 
 # Related work
 
