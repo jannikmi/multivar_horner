@@ -1,6 +1,13 @@
 Changelog
 =========
 
+Unreleased
+__________
+
+* Test the numerical stability on all platforms, by comparing with exact rational arithmetic
+  instead of 128-bit floats.
+
+
 3.3.0 (2026-12-28)
 __________________
 

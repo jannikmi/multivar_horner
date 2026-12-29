@@ -1,4 +1,3 @@
-from math import log10
 from os.path import abspath, join, pardir
 
 from numpy import array as a
@@ -26,12 +25,6 @@ SPEED_RUN_PICKLE = "speed_results.pickle"
 # numercial tests
 NR_COEFF_CHANGES = 100  # controlling the noise for averaging the numerical error of a single polynomial run
 TEST_RESULTS_PICKLE = "test_results.pickle"
-
-# max allowed numerical error
-# n orders of magnitudes less than the coefficients
-# maximally the machine precision
-MAX_ERR_EXPONENT = max(-15, (int(log10(MAX_COEFF_MAGNITUDE)) - 10))
-MAX_NUMERICAL_ERROR = 10**MAX_ERR_EXPONENT
 
 # TEST CASES:
 

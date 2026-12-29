@@ -13,8 +13,8 @@ from matplotlib.patches import Rectangle
 from scipy.special import binom
 
 from multivar_horner import HornerMultivarPolynomial, MultivarPolynomial
-from multivar_horner.classes.multivar_horner import AbstractPolynomial
-from tests.helpers import rnd_input_list, rnd_settings_list
+from multivar_horner.classes.abstract_poly import AbstractPolynomial
+from tests.helpers import numerical_error, rnd_input_list, rnd_settings_list
 from tests.settings import (
     DEGREE_RANGE,
     DIM_RANGE,
@@ -368,16 +368,16 @@ def plot_speed_results():
 
 def extract_numerical_error_horner(result):
     poly, poly_horner, p_x_expected, p_x, p_x_horner = result
-    abs_error = abs(p_x_horner - p_x_expected)
-    rel_error = abs_error / abs(p_x_expected)
+    abs_error = numerical_error(p_x_horner, p_x_expected)
+    rel_error = float(abs_error / abs(p_x_expected))
     # return abs_error
     return rel_error
 
 
 def extract_numerical_error_naive(result):
     poly, poly_horner, p_x_expected, p_x, p_x_horner = result
-    abs_error = abs(p_x - p_x_expected)
-    rel_error = abs_error / abs(p_x_expected)
+    abs_error = numerical_error(p_x, p_x_expected)
+    rel_error = float(abs_error / abs(p_x_expected))
     # return abs_error
     return rel_error
 
@@ -516,7 +516,7 @@ def plot_num_err_heatmap(results):
         }
     )
 
-    df_avg = pd.DataFrame()
+    entries = []
 
     # average for dim and degree
     for dim in DIM_RANGE:
@@ -534,7 +534,7 @@ def plot_num_err_heatmap(results):
             else:
                 avg_num_err_naive_rel = avg_num_err_naive / avg_num_err_horner
 
-            entry = pd.Series(
+            entries.append(
                 {
                     attr_name_numerical_err_rel: avg_num_err_naive_rel,
                     attr_name_numerical_err_naive: avg_num_err_naive,
@@ -543,10 +543,10 @@ def plot_num_err_heatmap(results):
                     attr_name_dim: dim,
                 }
             )
-            df_avg = df_avg.append(entry, ignore_index=True)
 
-    df_avg[attr_name_deg] = df_avg[attr_name_deg].astype(int, copy=False)
-    df_avg[attr_name_dim] = df_avg[attr_name_dim].astype(int, copy=False)
+    df_avg = pd.DataFrame(entries)
+    df_avg[attr_name_deg] = df_avg[attr_name_deg].astype(int)
+    df_avg[attr_name_dim] = df_avg[attr_name_dim].astype(int)
 
     # sns.relplot(x=attr_name_dim, y=attr_name_deg, data=df_avg,
     #             hue=attr_name_numerical_err_rel,
@@ -554,7 +554,9 @@ def plot_num_err_heatmap(results):
     #             sizes=(100,300),
     #             )
     heatmap_data = df_avg.pivot(
-        attr_name_deg, attr_name_dim, attr_name_numerical_err_rel
+        index=attr_name_deg,
+        columns=attr_name_dim,
+        values=attr_name_numerical_err_rel,
     )
     heatmap_data = heatmap_data.iloc[::-1]  # reverse
 
@@ -603,8 +605,6 @@ def plot_num_error_growth_comparison(results):
     repr_name_horner = "Horner factorisation"
     repr_name_naive = "canonical form"
 
-    df = pd.DataFrame()
-
     df_naive = pd.DataFrame(
         {
             attr_name_num_coeff: num_coeffs_unique_naive,
@@ -622,8 +622,7 @@ def plot_num_error_growth_comparison(results):
     )
     df_horner[attr_name_representation] = repr_name_horner
 
-    df = df.append(df_naive, ignore_index=True)
-    df = df.append(df_horner, ignore_index=True)
+    df = pd.concat([df_naive, df_horner], ignore_index=True)
 
     sns.scatterplot(
         x=attr_name_num_coeff,
@@ -671,8 +670,6 @@ def plot_num_coeffs2num_ops(results):
     num_ops_horner = list(map(extract_num_ops_horner, results))
     num_coeffs = list(map(extract_nr_coeffs, results))
 
-    df = pd.DataFrame()
-
     df_naive = pd.DataFrame(
         {
             attr_name_num_coeff: num_coeffs,
@@ -691,8 +688,7 @@ def plot_num_coeffs2num_ops(results):
     )
     df_horner[attr_name_representation] = repr_name_horner
 
-    df = df.append(df_naive, ignore_index=True)
-    df = df.append(df_horner, ignore_index=True)
+    df = pd.concat([df_naive, df_horner], ignore_index=True)
 
     # compare the number of operations to the number of coefficients
     # num_ops_horner, num_coeffs1, dim1 = rmv_zeros(num_ops_horner, num_coeffs, dim)

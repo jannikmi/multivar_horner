@@ -1,9 +1,12 @@
 import itertools
 import random
+from fractions import Fraction
+from typing import Tuple
 
 import numpy as np
 import numpy.testing
 
+from multivar_horner.classes.abstract_poly import AbstractPolynomial
 from multivar_horner.global_settings import FLOAT_DTYPE, UINT_DTYPE
 
 
@@ -134,3 +137,55 @@ def naive_eval_reference(X, exponents, coefficients):
     return np.dot(
         np.array([[(x**ex).prod() for ex in exponents] for x in X]), coefficients
     )
+
+
+def eval_exact(x, coefficients, exponents) -> Tuple[Fraction, Fraction]:
+    """evaluates a polynomial without any numerical error
+
+    Every (finite) float is a rational number. Hence, the exact value can be computed with fractions.
+
+    :return: the exact value of the polynomial and the sum of the absolute values of all its monomials.
+        The larger this sum is relative to the value, the worse is the conditioning.
+    """
+    exponents = np.asarray(exponents).tolist()
+    # NOTE: computing every power only once is much faster
+    powers = [
+        [Fraction(x_d) ** e for e in range(max(exponents_d) + 1)]
+        for x_d, exponents_d in zip(np.asarray(x).tolist(), zip(*exponents))
+    ]
+    value = magnitude = Fraction(0)
+    for coefficient, exponent_vector in zip(
+        np.asarray(coefficients).flatten().tolist(), exponents
+    ):
+        monomial = Fraction(coefficient)
+        for powers_d, exponent in zip(powers, exponent_vector):
+            if exponent > 0:
+                monomial *= powers_d[exponent]
+        value += monomial
+        magnitude += abs(monomial)
+    return value, magnitude
+
+
+def numerical_error(value: float, expected: Fraction) -> Fraction:
+    """:return: the exact absolute error. NOTE: ``value - expected`` would round the ground truth to a float"""
+    return abs(Fraction(value) - expected)
+
+
+def max_rounding_error(poly: AbstractPolynomial, magnitude: Fraction) -> Fraction:
+    """the a priori error limit for evaluating a polynomial (in canonical form or factorised) with 64-bit floats
+
+    Every operation has a relative error of at most u = 2^-53. With n consecutive operations affecting a monomial,
+    the total error is at most n*u / (1 - n*u) * (sum of the absolute values of all monomials), cf.
+    N. Higham, "Accuracy and Stability of Numerical Algorithms", 2002, section 3.1.
+
+    A monomial is part of at most ``num_monomials`` - 1 additions.
+    Computing x^e and multiplying with it counts as at most 2e operations, since the error of ``pow()`` is
+    assumed to be at most 2u (= 1 ulp).
+
+    NOTE: not valid if intermediary results overflow, or underflow without being negligible
+
+    :param magnitude: the sum of the absolute values of all monomials, cf. ``eval_exact()``
+    """
+    n = 2 * int(poly.total_degree) + poly.num_monomials
+    unit_roundoff = Fraction(1, 2**53)
+    return n * unit_roundoff / (1 - n * unit_roundoff) * magnitude

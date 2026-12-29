@@ -17,7 +17,7 @@ REQUIRED_REL_PRECISION = 1e-4
 REQUIRED_ABS_PRECISION = 5
 
 # Keep these correctness checks finite and reasonably conditioned.
-# Extreme-range numerical stability is tracked separately in issue #36.
+# Extreme values are covered by test_numerical_stability.py
 FLOAT_MAX_VAL = 10.0
 FLOAT_MIN_VAL = 1e-3
 MAX_DIM = 3
