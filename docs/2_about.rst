@@ -94,6 +94,7 @@ In order to compute the numerical error, each polynomial has been evaluated at a
 The polynomial evaluation algorithms use 64-bit floating point numbers, whereas the ground truth has been computed with 128-bit accuracy in order to avoid numerical errors in the ground truth value.
 To receive more representative results, the obtained numerical error is being averaged over 100 tries with uniformly random coefficients each in the range $[-1; 1]$,
 All errors are displayed as (averaged) absolute values.
+The script ``scripts/numerical_stability.py`` for generating this data now computes the ground truth with exact rational arithmetic instead, which is supported on all platforms.
 
 
 With increasing size in terms of the amount of included coefficients the numerical error of both the canonical form and the Horner factorisation found by ``multivar_horner`` grow exponentially.
@@ -111,15 +112,6 @@ This has also been visualised in the following figure:
 .. figure:: _static/num_err_heatmap.png
 
     numerical error of evaluating randomly generated polynomials in canonical form relative to the Horner factorisation.
-
-
-.. note::
-
-    if you require an even higher numerical stability you can set ``FLOAT_DTYPE = numpy.float128``
-    or ``FLOAT_DTYPE = numpy.longfloat`` in ``global_settings.py``.
-    Then however the jit compilation has to be removed in ``helper_fcts_numba.py`` (``Numba`` does not support float128).
-
-
 
 
 Speed tests

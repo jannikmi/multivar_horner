@@ -1,7 +1,7 @@
 import itertools
 import random
 from fractions import Fraction
-from typing import Tuple
+from typing import List, Tuple
 
 import numpy as np
 import numpy.testing
@@ -139,31 +139,45 @@ def naive_eval_reference(X, exponents, coefficients):
     )
 
 
+def to_common_denominator(values: List[float]) -> Tuple[List[int], int]:
+    """:return: the integer numerators and the common denominator exactly representing the given floats"""
+    ratios = [value.as_integer_ratio() for value in values]
+    # all denominators are powers of 2
+    denominator = max(d for _, d in ratios)
+    return [n * (denominator // d) for n, d in ratios], denominator
+
+
 def eval_exact(x, coefficients, exponents) -> Tuple[Fraction, Fraction]:
     """evaluates a polynomial without any numerical error
 
-    Every (finite) float is a rational number. Hence, the exact value can be computed with fractions.
+    Every (finite) float is a rational number. Hence, the exact value can be computed with integers.
 
     :return: the exact value of the polynomial and the sum of the absolute values of all its monomials.
         The larger this sum is relative to the value, the worse is the conditioning.
     """
     exponents = np.asarray(exponents).tolist()
-    # NOTE: computing every power only once is much faster
-    powers = [
-        [Fraction(x_d) ** e for e in range(max(exponents_d) + 1)]
-        for x_d, exponents_d in zip(np.asarray(x).tolist(), zip(*exponents))
-    ]
-    value = magnitude = Fraction(0)
-    for coefficient, exponent_vector in zip(
-        np.asarray(coefficients).flatten().tolist(), exponents
-    ):
-        monomial = Fraction(coefficient)
+    # NOTE: the denominator of every float is a power of 2. Computing with integers and a common denominator
+    # is much faster than with fractions, which get reduced after every operation.
+    coefficients, denominator = to_common_denominator(
+        np.asarray(coefficients).flatten().tolist()
+    )
+    powers = []
+    for x_d, exponents_d in zip(np.asarray(x).tolist(), zip(*exponents)):
+        numerator_d, denominator_d = x_d.as_integer_ratio()
+        degree = max(exponents_d)
+        # x^e = numerator^e * denominator^(degree - e) / denominator^degree
+        powers.append(
+            [numerator_d**e * denominator_d ** (degree - e) for e in range(degree + 1)]
+        )
+        denominator *= denominator_d**degree
+
+    value = magnitude = 0
+    for monomial, exponent_vector in zip(coefficients, exponents):
         for powers_d, exponent in zip(powers, exponent_vector):
-            if exponent > 0:
-                monomial *= powers_d[exponent]
+            monomial *= powers_d[exponent]
         value += monomial
         magnitude += abs(monomial)
-    return value, magnitude
+    return Fraction(value, denominator), Fraction(magnitude, denominator)
 
 
 def numerical_error(value: float, expected: Fraction) -> Fraction:
@@ -180,7 +194,7 @@ def max_rounding_error(poly: AbstractPolynomial, magnitude: Fraction) -> Fractio
 
     A monomial is part of at most ``num_monomials`` - 1 additions.
     Computing x^e and multiplying with it counts as at most 2e operations, since the error of ``pow()`` is
-    assumed to be at most 2u (= 1 ulp).
+    assumed to be at most 2u (= 1 ulp). Repeated multiplication requires at most e-1 operations instead.
 
     NOTE: not valid if intermediary results overflow, or underflow without being negligible
 
