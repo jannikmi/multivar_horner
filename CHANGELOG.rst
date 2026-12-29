@@ -15,12 +15,9 @@ breaking:
   must be given as keyword arguments, e.g. ``rectify_input=True``.
 * ``change_coefficients()`` raises a ``ValueError`` instead of an ``AssertionError`` if the
   amount of coefficients does not match the exponents.
-* Store the cached evaluation instructions in the cache directory of the user, e.g.
-  ``~/.cache/multivar_horner``, instead of ``site-packages/__pycache__``. Set the environment
-  variable ``MULTIVAR_HORNER_CACHE_DIR`` to use another directory. A temporary directory is
-  being used if the default is not writable. ``global_settings.PATH2CACHE`` has been removed.
-  Files cached by earlier versions (``eval_poly_*`` and ``numpy_recipe_*``) are not used any
-  more and can be deleted.
+* Store the cached evaluation instructions in the cache directory of the user instead of
+  ``site-packages/__pycache__``. The environment variable ``MULTIVAR_HORNER_CACHE_DIR``
+  replaces ``global_settings.PATH2CACHE``.
 * ``get_partial_derivative()`` raises a ``ValueError`` instead of an ``AssertionError`` for
   invalid dimensions.
 * ``rectify_input=True`` raises a ``ValueError`` for exponents which are not integers or too

@@ -300,6 +300,8 @@ Set the environment variable ``MULTIVAR_HORNER_CACHE_DIR`` to use another direct
 Only use directories which no other user can modify, because the cached files are being executed.
 
 It is always safe to delete the cached files, they will be created again when required.
+Versions before 4.0 stored them in ``site-packages/__pycache__``. These files (``eval_poly_*`` and ``numpy_recipe_*``)
+are not used any more and can be deleted as well.
 Paths of the files belonging to a polynomial:
 
 .. code-block:: python
