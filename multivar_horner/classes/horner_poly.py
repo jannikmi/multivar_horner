@@ -6,7 +6,18 @@ import re
 import shutil
 import tempfile
 from pathlib import Path
-from typing import Any, Callable, Dict, Literal, Optional, Self, Tuple, Type, Union, cast
+from typing import (
+    Any,
+    Callable,
+    Dict,
+    Literal,
+    Optional,
+    Self,
+    Tuple,
+    Type,
+    Union,
+    cast,
+)
 
 import numpy as np
 
@@ -864,9 +875,7 @@ class HornerMultivarPolynomialStochastic(HornerMultivarPolynomial):
         if resolved_iters == 0 or resolved_time == 0.0:
             config_key = b"deterministic_zero_budget"
         else:
-            config_key = (
-                f"{self.max_iterations}|{self.max_time!r}|{self._effective_seed}".encode()
-            )
+            config_key = f"{self.max_iterations}|{self.max_time!r}|{self._effective_seed}".encode()
         self._config_cache_tag = hashlib.sha256(config_key).hexdigest()[:16]
 
         super().__init__(
