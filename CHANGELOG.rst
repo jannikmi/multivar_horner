@@ -10,6 +10,9 @@ breaking:
   amount of coefficients does not match the exponents.
 * ``get_partial_derivative()`` raises a ``ValueError`` instead of an ``AssertionError`` for
   invalid dimensions.
+* ``rectify_input=True`` raises a ``ValueError`` for exponents which are not integers or too
+  large, instead of silently changing their values (e.g. ``1.5`` to ``1``). Integers given as
+  floats (e.g. ``2.0``) are still being converted.
 
 API:
 

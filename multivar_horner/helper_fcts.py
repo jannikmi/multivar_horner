@@ -34,7 +34,14 @@ def rectify_construction_parameters(coefficients, exponents):
             "negative exponents are not allowed!"
             f"the conversion to {UINT_DTYPE} would turn negative values into very large values"
         )
-    rectified_exponents = exponents.astype(UINT_DTYPE)
+    # NOTE: converting NaN or infinity causes a warning, but these values are rejected below
+    with np.errstate(invalid="ignore"):
+        rectified_exponents = exponents.astype(UINT_DTYPE)
+    if np.any(rectified_exponents != exponents):
+        raise ValueError(
+            f"all exponents must be integers which can be represented by {UINT_DTYPE}. "
+            "the conversion would change their values"
+        )
     return rectified_coefficients, rectified_exponents
 
 

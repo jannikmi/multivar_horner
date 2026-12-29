@@ -59,7 +59,7 @@ class MultivarPolynomial(AbstractPolynomial):
         TypeError: if coefficients or exponents are not given as ndarrays
             of the required dtype
         ValueError: if coefficients or exponents do not have the required shape or
-            do not fulfill the other requirements or ``rectify_input=True`` and there are negative exponents
+            do not fulfill the other requirements or ``rectify_input=True`` and there are negative or fractional exponents
     """
 
     def __init__(
