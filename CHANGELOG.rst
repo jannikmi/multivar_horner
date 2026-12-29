@@ -13,17 +13,8 @@ breaking:
 * Replace the class attribute ``root_class`` of the Horner polynomials with
   ``find_factorisation``, a function which returns the factorisation tree for given exponents.
 * Horner polynomials which have been exported by an earlier version with ``keep_tree=True`` can
-  no longer be loaded. For converting them, store the coefficients and exponents with the
-  earlier version::
-
-      poly = load_pickle("poly.pickle")
-      np.savez("poly.npz", coefficients=poly.coefficients, exponents=poly.exponents)
-
-  and construct the polynomial again with the new version::
-
-      data = np.load("poly.npz")
-      poly = HornerMultivarPolynomial(data["coefficients"], data["exponents"], keep_tree=True)
-      poly.export_pickle("poly.pickle")
+  no longer be loaded. The documentation describes `how to convert them
+  <https://multivar-horner.readthedocs.io/en/latest/1_usage.html#converting-exported-polynomials-of-earlier-versions>`__.
 
 API:
 
