@@ -28,6 +28,7 @@ from multivar_horner.global_settings import (
     UINT_DTYPE,
 )
 from multivar_horner.helper_fcts import (
+    join_representations,
     rectify_query_point,
     to_numba_compatible,
     validate_query_point,
@@ -279,18 +280,14 @@ class HornerMultivarPolynomial(AbstractPolynomial):
         repre = f"[#ops={self.num_ops}] p(x)"
         try:
             tree = self.factorisation_tree
-            if self.num_polynomials == 1:
-                repre += " = " + tree.get_string_representation(
-                    self.coefficients, coeff_fmt_str, factor_fmt_str
+            coefficients = self._get_coefficient_matrix()
+            parts = [
+                tree.get_string_representation(
+                    coefficients[:, j : j + 1], coeff_fmt_str, factor_fmt_str
                 )
-            else:
-                parts = [
-                    tree.get_string_representation(
-                        self.coefficients[:, j : j + 1], coeff_fmt_str, factor_fmt_str
-                    )
-                    for j in range(self.num_polynomials)
-                ]
-                repre += " = [" + ", ".join(parts) + "]"
+                for j in range(coefficients.shape[1])
+            ]
+            repre += " = " + join_representations(parts)
             # exponentiation with 1 won't cause an operation in this representation
             # but are present in the string representation due to string formatting restrictions
             # -> they should not be displayed (misleading)
@@ -487,8 +484,10 @@ class HornerMultivarPolynomial(AbstractPolynomial):
         x = to_numba_compatible(x)
         value_array = np.empty(self.value_array_length, dtype=dtype)
         # the coefficients are being stored at the beginning of the value array
-        if self.num_polynomials == 1:
-            coefficients = self.coefficients.flatten()
+        coefficients = self._get_coefficient_matrix()
+        num_polynomials = coefficients.shape[1]
+        if num_polynomials == 1:
+            coefficients = coefficients.flatten()
             if x.ndim == 2:
                 values = np.empty(len(x), dtype=dtype)
                 eval_recipe_many(
@@ -510,10 +509,10 @@ class HornerMultivarPolynomial(AbstractPolynomial):
             )
 
         coefficients_t = to_numba_compatible(
-            np.ascontiguousarray(self.coefficients.T, dtype=dtype)
+            np.ascontiguousarray(coefficients.T, dtype=dtype)
         )
         if x.ndim == 2:
-            values = np.empty((len(x), self.num_polynomials), dtype=dtype)
+            values = np.empty((len(x), num_polynomials), dtype=dtype)
             eval_recipe_multi_many(
                 x,
                 coefficients_t,
@@ -524,7 +523,7 @@ class HornerMultivarPolynomial(AbstractPolynomial):
             )
             return values
 
-        values = np.empty(self.num_polynomials, dtype=dtype)
+        values = np.empty(num_polynomials, dtype=dtype)
         eval_recipe_multi(
             x,
             coefficients_t,
@@ -598,13 +597,14 @@ class HornerMultivarPolynomial(AbstractPolynomial):
         return self._c_eval_multi_many_fct
 
     def _eval_c(self, x: np.ndarray) -> Union[float, np.ndarray]:
-        if self.num_polynomials > 1:
+        coefficients = self._get_coefficient_matrix()
+        if coefficients.shape[1] > 1:
             if x.ndim == 2:
-                return self._eval_c_multi_many(x)
-            return self._eval_c_multi(x)
+                return self._eval_c_multi_many(x, coefficients)
+            return self._eval_c_multi(x, coefficients)
 
         if x.ndim == 2:
-            return self._eval_c_many(x)
+            return self._eval_c_many(x, coefficients)
 
         self._ensure_compiled()
         # NOTE: copying the buffers is much faster than converting every element.
@@ -613,73 +613,62 @@ class HornerMultivarPolynomial(AbstractPolynomial):
             np.ascontiguousarray(x, dtype=FLOAT_DTYPE)
         )
         coeffs_typed = self.ctype_coeff.from_buffer_copy(
-            np.ascontiguousarray(self.coefficients, dtype=FLOAT_DTYPE)
+            np.ascontiguousarray(coefficients, dtype=FLOAT_DTYPE)
         )
 
         p_x = self.c_eval_fct(x_typed, coeffs_typed)
         return p_x
 
-    def _prepare_c_multi_coefficients(self) -> np.ndarray:
-        requirements = ("C_CONTIGUOUS", "ALIGNED")
-        coefficients_t = np.require(
-            self.coefficients.T, dtype=FLOAT_DTYPE, requirements=requirements
-        )
-        if coefficients_t.shape != (self.num_polynomials, self.num_monomials):
-            raise ValueError(
-                f"expected ({self.num_monomials}, {self.num_polynomials}) coefficients, "
-                f"but got {self.coefficients.shape}"
-            )
-        return coefficients_t
-
-    def _eval_c_multi(self, x: np.ndarray) -> np.ndarray:
+    def _eval_c_multi(self, x: np.ndarray, coefficients: np.ndarray) -> np.ndarray:
         """computes the values of all polynomials sharing the exponents at one point x"""
         self._ensure_compiled()
         requirements = ("C_CONTIGUOUS", "ALIGNED")
         x = np.require(x, dtype=FLOAT_DTYPE, requirements=requirements)
-        coefficients_t = self._prepare_c_multi_coefficients()
+        coefficients_t = np.require(
+            coefficients.T, dtype=FLOAT_DTYPE, requirements=requirements
+        )
+        num_polynomials = len(coefficients_t)
         buffer = np.empty(self.num_monomials, dtype=FLOAT_DTYPE)
-        values = np.empty(self.num_polynomials, dtype=FLOAT_DTYPE)
+        values = np.empty(num_polynomials, dtype=FLOAT_DTYPE)
         self.c_eval_multi_fct(
             x.ctypes.data,
             coefficients_t.ctypes.data,
             buffer.ctypes.data,
             values.ctypes.data,
-            self.num_polynomials,
+            num_polynomials,
         )
         return values
 
-    def _eval_c_multi_many(self, x: np.ndarray) -> np.ndarray:
+    def _eval_c_multi_many(self, x: np.ndarray, coefficients: np.ndarray) -> np.ndarray:
         """computes the values of all polynomials at all query points (rows of x)"""
         self._ensure_compiled()
         requirements = ("C_CONTIGUOUS", "ALIGNED")
         x = np.require(x, dtype=FLOAT_DTYPE, requirements=requirements)
-        coefficients_t = self._prepare_c_multi_coefficients()
+        coefficients_t = np.require(
+            coefficients.T, dtype=FLOAT_DTYPE, requirements=requirements
+        )
+        num_polynomials = len(coefficients_t)
         buffer = np.empty(self.num_monomials, dtype=FLOAT_DTYPE)
-        values = np.empty((len(x), self.num_polynomials), dtype=FLOAT_DTYPE)
+        values = np.empty((len(x), num_polynomials), dtype=FLOAT_DTYPE)
         self.c_eval_multi_many_fct(
             x.ctypes.data,
             coefficients_t.ctypes.data,
             buffer.ctypes.data,
             values.ctypes.data,
             len(x),
-            self.num_polynomials,
+            num_polynomials,
         )
         return values
 
-    def _eval_c_many(self, x: np.ndarray) -> np.ndarray:
+    def _eval_c_many(self, x: np.ndarray, coefficients: np.ndarray) -> np.ndarray:
         """computes the values of the polynomial at all query points (rows of x) with a single C call"""
         self._ensure_compiled()
         # the C function requires plain, gapless arrays (e.g. no transposed or sliced views)
         requirements = ("C_CONTIGUOUS", "ALIGNED")
         x = np.require(x, dtype=FLOAT_DTYPE, requirements=requirements)
         coefficients = np.require(
-            self.coefficients, dtype=FLOAT_DTYPE, requirements=requirements
+            coefficients, dtype=FLOAT_DTYPE, requirements=requirements
         )
-        # NOTE: the C function would read beyond the end of a shorter array
-        if coefficients.size != self.num_monomials:
-            raise ValueError(
-                f"expected {self.num_monomials} coefficients, but got {coefficients.size}"
-            )
         buffer = np.empty(self.num_monomials, dtype=FLOAT_DTYPE)
         values = np.empty(len(x), dtype=FLOAT_DTYPE)
         self.c_eval_many_fct(

@@ -17,7 +17,6 @@ COMPLEX_DTYPE = (
 BOOL_DTYPE = bool
 
 # python typing
-TYPE_1D_FLOAT = Union[numpy.ndarray, List[float]]
 TYPE_COEFFICIENTS = Union[numpy.ndarray, List[float], List[List[float]]]
 # a single query point or multiple query points
 TYPE_QUERY = Union[numpy.ndarray, List[float], List[List[float]]]
