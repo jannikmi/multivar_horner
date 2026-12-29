@@ -88,7 +88,7 @@ development dependencies do not.
       $ poetry run pre-commit run --all-files
 
 * Optionally run the tests in isolated environments with ``tox``. The environments are defined in ``pyproject.toml``:
-  every supported Python version with and without Numba, and the documentation.
+  every supported Python version with and without Numba, the oldest supported NumPy version, and the documentation.
   GitHub Actions runs all of them, so running a single one is usually enough:
 
   .. code-block:: sh
