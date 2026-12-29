@@ -2,6 +2,7 @@ import abc
 import pickle
 from abc import ABC, abstractmethod
 from copy import copy
+from os import PathLike
 from typing import Any, List, Self, Union
 
 import numpy as np
@@ -192,7 +193,9 @@ class AbstractPolynomial(ABC):
         """
         ...
 
-    def export_pickle(self, path: str = DEFAULT_PICKLE_FILE_NAME) -> None:
+    def export_pickle(
+        self, path: Union[str, PathLike[str]] = DEFAULT_PICKLE_FILE_NAME
+    ) -> None:
         self._print(f'storing polynomial in file "{path}"')
         # do not create a file if pickling fails
         content = pickle.dumps(self)
@@ -360,7 +363,9 @@ class AbstractPolynomial(ABC):
         pass
 
 
-def load_pickle(path: str = DEFAULT_PICKLE_FILE_NAME) -> AbstractPolynomial:
+def load_pickle(
+    path: Union[str, PathLike[str]] = DEFAULT_PICKLE_FILE_NAME,
+) -> AbstractPolynomial:
     """loads a polynomial which has been exported with ``export_pickle()``
 
     ATTENTION: only load files you trust. Loading a pickle file can execute arbitrary code

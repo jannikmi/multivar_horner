@@ -7,13 +7,13 @@ from .global_settings import (
     FLOAT_DTYPE,
     TYPE_2D_INT,
     TYPE_COEFFICIENTS,
-    TYPE_QUERY,
+    TYPE_COMPLEX_QUERY,
     UINT_DTYPE,
 )
 
 
 def to_numeric_array(
-    values: TYPE_QUERY, name: str, dtype: Type[np.generic] = FLOAT_DTYPE
+    values: TYPE_COMPLEX_QUERY, name: str, dtype: Type[np.generic] = FLOAT_DTYPE
 ) -> np.ndarray:
     """
     convert the input into a numeric array, but reject input which numpy would silently change (e.g. complex -> real)
@@ -96,7 +96,7 @@ def rectify_construction_parameters(
 
 
 def rectify_query_point(
-    x: TYPE_QUERY, dtype: Type[np.generic] = FLOAT_DTYPE
+    x: TYPE_COMPLEX_QUERY, dtype: Type[np.generic] = FLOAT_DTYPE
 ) -> np.ndarray:
     """
     convert the input into numpy ndarray valid as input to AbstractPolynomial.eval() or eval_complex()

@@ -28,3 +28,6 @@ def test_degrees_and_unused_variables(
     assert poly.total_degree == total
     assert poly.euclidean_degree == pytest.approx(euclidean)
     assert poly.maximal_degree == maximal
+    # the type hints promise Python integers instead of NumPy integers
+    for value in (poly.total_degree, poly.maximal_degree, poly.num_ops):
+        assert isinstance(value, int)
