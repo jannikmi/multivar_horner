@@ -165,7 +165,7 @@ Update them before each release if the core code in ``multivar_horner/`` changed
 Check that the results described in ``docs/2_about.rst`` still match the figures.
 
 The same applies to the figures and tables of the comparison with SymPy and NumPy.
-``scripts/speed_comparison.py`` describes how to generate them. The ``README.rst`` contains a copy of the first table.
+``scripts/speed_comparison.py`` describes how to generate them. Check that the example in the ``README.rst`` still matches.
 
 
 Paper

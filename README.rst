@@ -84,45 +84,10 @@ If none is installed, install Numba as well:
 Speed
 -----
 
-Evaluation time compared to functions created with SymPy and to vectorised NumPy operations:
-
-.. list-table::
-   :header-rows: 1
-
-   * - polynomial
-     - query points
-     - multivar_horner
-     - SymPy ``lambdify``
-     - SymPy ``horner`` + ``lambdify``
-     - NumPy
-   * - 3 variables, 56 monomials
-     - 1
-     - 1.5 µs
-     - 1.1 µs
-     - **0.53 µs**
-     - 14 µs
-   * - 3 variables, 56 monomials
-     - 10,000
-     - **0.33 ms**
-     - 5.8 ms
-     - 0.46 ms
-     - 13 ms
-   * - 6 variables, 924 monomials
-     - 1
-     - **1.8 µs**
-     - 16 µs
-     - 11 µs
-     - 230 µs
-   * - 6 variables, 924 monomials
-     - 10,000
-     - **2.3 ms**
-     - 30 ms
-     - 7.5 ms
-     - 270 ms
-
-SymPy is faster for evaluating polynomials with less than about 200 coefficients one point at a time.
-See the `documentation <https://multivar-horner.readthedocs.io/en/latest/2_about.html#speed-compared-to-sympy-and-numpy>`__
-for all results, the setup times and how to reproduce them.
+When evaluating many points at once, ``multivar_horner`` is usually faster than SymPy and NumPy for polynomials with more than
+about 20 coefficients. Example: with 6 variables and 924 coefficients it is about 3 times faster than SymPy and 100 times faster than NumPy.
+See the `speed comparison <https://multivar-horner.readthedocs.io/en/latest/2_about.html#speed-compared-to-sympy-and-numpy>`__
+in the documentation for all results.
 
 
 When to use it
