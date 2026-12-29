@@ -32,7 +32,12 @@ from multivar_horner.helper_fcts import (
     to_numba_compatible,
     validate_query_point,
 )
-from multivar_horner.helpers_fcts_numba import eval_recipe, eval_recipe_many
+from multivar_horner.helpers_fcts_numba import (
+    eval_recipe,
+    eval_recipe_many,
+    eval_recipe_multi,
+    eval_recipe_multi_many,
+)
 
 
 class HornerMultivarPolynomial(AbstractPolynomial):
@@ -129,6 +134,8 @@ class HornerMultivarPolynomial(AbstractPolynomial):
         "recipe",
         "_c_eval_fct",
         "_c_eval_many_fct",
+        "_c_eval_multi_fct",
+        "_c_eval_multi_many_fct",
         "ctype_x",
         "ctype_coeff",
     ]
@@ -161,6 +168,8 @@ class HornerMultivarPolynomial(AbstractPolynomial):
 
         self._c_eval_fct: Callable
         self._c_eval_many_fct: Callable
+        self._c_eval_multi_fct: Callable
+        self._c_eval_multi_many_fct: Callable
         self._set_ctypes()
 
         self._configure_evaluation(store_c_instr, store_numpy_recipe)
@@ -180,7 +189,14 @@ class HornerMultivarPolynomial(AbstractPolynomial):
     def __getstate__(self):
         """exclude the ctypes objects, since they can neither be pickled nor copied"""
         instance_dict, slots = super().__getstate__()
-        for name in ("ctype_x", "ctype_coeff", "_c_eval_fct", "_c_eval_many_fct"):
+        for name in (
+            "ctype_x",
+            "ctype_coeff",
+            "_c_eval_fct",
+            "_c_eval_many_fct",
+            "_c_eval_multi_fct",
+            "_c_eval_multi_many_fct",
+        ):
             slots.pop(name, None)
         return instance_dict, slots
 
@@ -260,9 +276,18 @@ class HornerMultivarPolynomial(AbstractPolynomial):
         repre = f"[#ops={self.num_ops}] p(x)"
         try:
             tree = self.factorisation_tree
-            repre += " = " + tree.get_string_representation(
-                self.coefficients, coeff_fmt_str, factor_fmt_str
-            )
+            if self.num_polynomials == 1:
+                repre += " = " + tree.get_string_representation(
+                    self.coefficients, coeff_fmt_str, factor_fmt_str
+                )
+            else:
+                parts = [
+                    tree.get_string_representation(
+                        self.coefficients[:, j : j + 1], coeff_fmt_str, factor_fmt_str
+                    )
+                    for j in range(self.num_polynomials)
+                ]
+                repre += " = [" + ", ".join(parts) + "]"
             # exponentiation with 1 won't cause an operation in this representation
             # but are present in the string representation due to string formatting restrictions
             # -> they should not be displayed (misleading)
@@ -455,14 +480,36 @@ class HornerMultivarPolynomial(AbstractPolynomial):
         x = to_numba_compatible(x)
         value_array = np.empty(self.value_array_length, dtype=dtype)
         # the coefficients are being stored at the beginning of the value array
-        # TODO remove flatten, always store coefficients as a 1D array (also for horner fact.)?!
-        #   also in MultivarPolynomial.eval()
-        coefficients = self.coefficients.flatten()
-        if x.ndim == 2:
-            values = np.empty(len(x), dtype=dtype)
-            eval_recipe_many(
+        if self.num_polynomials == 1:
+            coefficients = self.coefficients.flatten()
+            if x.ndim == 2:
+                values = np.empty(len(x), dtype=dtype)
+                eval_recipe_many(
+                    x,
+                    coefficients.astype(dtype),
+                    value_array,
+                    *recipe,
+                    self.root_value_idx,
+                    values,
+                )
+                return values
+
+            value_array[: self.num_monomials] = coefficients
+            return eval_recipe(
                 x,
-                coefficients.astype(dtype),
+                value_array,
+                *recipe,
+                self.root_value_idx,
+            )
+
+        coefficients_t = to_numba_compatible(
+            np.ascontiguousarray(self.coefficients.T, dtype=dtype)
+        )
+        if x.ndim == 2:
+            values = np.empty((len(x), self.num_polynomials), dtype=dtype)
+            eval_recipe_multi_many(
+                x,
+                coefficients_t,
                 value_array,
                 *recipe,
                 self.root_value_idx,
@@ -470,13 +517,16 @@ class HornerMultivarPolynomial(AbstractPolynomial):
             )
             return values
 
-        value_array[: self.num_monomials] = coefficients
-        return eval_recipe(
+        values = np.empty(self.num_polynomials, dtype=dtype)
+        eval_recipe_multi(
             x,
+            coefficients_t,
             value_array,
             *recipe,
             self.root_value_idx,
+            values,
         )
+        return values
 
     def _ensure_compiled(self):
         """compile the C instructions if they are missing, e.g. after loading a polynomial on another machine
@@ -498,8 +548,20 @@ class HornerMultivarPolynomial(AbstractPolynomial):
         fct_many.argtypes = (ctypes.c_void_p,) * 4 + (ctypes.c_size_t,)
         fct_many.restype = None
 
+        fct_multi = getattr(cdll, c_evaluation.EVAL_MULTI_FCT)
+        # pointers to: x, coefficients_T, buffer, output
+        fct_multi.argtypes = (ctypes.c_void_p,) * 4 + (ctypes.c_size_t,)
+        fct_multi.restype = None
+
+        fct_multi_many = getattr(cdll, c_evaluation.EVAL_MULTI_MANY_FCT)
+        # pointers to: x, coefficients_T, buffer, output
+        fct_multi_many.argtypes = (ctypes.c_void_p,) * 4 + (ctypes.c_size_t,) * 2
+        fct_multi_many.restype = None
+
         self._c_eval_fct = fct
         self._c_eval_many_fct = fct_many
+        self._c_eval_multi_fct = fct_multi
+        self._c_eval_multi_many_fct = fct_multi_many
 
     @property
     def c_eval_fct(self):
@@ -516,7 +578,24 @@ class HornerMultivarPolynomial(AbstractPolynomial):
             self._load_c_functions()
         return self._c_eval_many_fct
 
+    @property
+    def c_eval_multi_fct(self):
+        if not hasattr(self, "_c_eval_multi_fct"):
+            self._load_c_functions()
+        return self._c_eval_multi_fct
+
+    @property
+    def c_eval_multi_many_fct(self):
+        if not hasattr(self, "_c_eval_multi_many_fct"):
+            self._load_c_functions()
+        return self._c_eval_multi_many_fct
+
     def _eval_c(self, x: np.ndarray) -> Union[float, np.ndarray]:
+        if self.num_polynomials > 1:
+            if x.ndim == 2:
+                return self._eval_c_multi_many(x)
+            return self._eval_c_multi(x)
+
         if x.ndim == 2:
             return self._eval_c_many(x)
 
@@ -532,6 +611,53 @@ class HornerMultivarPolynomial(AbstractPolynomial):
 
         p_x = self.c_eval_fct(x_typed, coeffs_typed)
         return p_x
+
+    def _prepare_c_multi_coefficients(self) -> np.ndarray:
+        requirements = ("C_CONTIGUOUS", "ALIGNED")
+        coefficients_t = np.require(
+            self.coefficients.T, dtype=FLOAT_DTYPE, requirements=requirements
+        )
+        if coefficients_t.shape != (self.num_polynomials, self.num_monomials):
+            raise ValueError(
+                f"expected ({self.num_monomials}, {self.num_polynomials}) coefficients, "
+                f"but got {self.coefficients.shape}"
+            )
+        return coefficients_t
+
+    def _eval_c_multi(self, x: np.ndarray) -> np.ndarray:
+        """computes the values of all polynomials sharing the exponents at one point x"""
+        self._ensure_compiled()
+        requirements = ("C_CONTIGUOUS", "ALIGNED")
+        x = np.require(x, dtype=FLOAT_DTYPE, requirements=requirements)
+        coefficients_t = self._prepare_c_multi_coefficients()
+        buffer = np.empty(self.num_monomials, dtype=FLOAT_DTYPE)
+        values = np.empty(self.num_polynomials, dtype=FLOAT_DTYPE)
+        self.c_eval_multi_fct(
+            x.ctypes.data,
+            coefficients_t.ctypes.data,
+            buffer.ctypes.data,
+            values.ctypes.data,
+            self.num_polynomials,
+        )
+        return values
+
+    def _eval_c_multi_many(self, x: np.ndarray) -> np.ndarray:
+        """computes the values of all polynomials at all query points (rows of x)"""
+        self._ensure_compiled()
+        requirements = ("C_CONTIGUOUS", "ALIGNED")
+        x = np.require(x, dtype=FLOAT_DTYPE, requirements=requirements)
+        coefficients_t = self._prepare_c_multi_coefficients()
+        buffer = np.empty(self.num_monomials, dtype=FLOAT_DTYPE)
+        values = np.empty((len(x), self.num_polynomials), dtype=FLOAT_DTYPE)
+        self.c_eval_multi_many_fct(
+            x.ctypes.data,
+            coefficients_t.ctypes.data,
+            buffer.ctypes.data,
+            values.ctypes.data,
+            len(x),
+            self.num_polynomials,
+        )
+        return values
 
     def _eval_c_many(self, x: np.ndarray) -> np.ndarray:
         """computes the values of the polynomial at all query points (rows of x) with a single C call"""
@@ -561,7 +687,7 @@ class HornerMultivarPolynomial(AbstractPolynomial):
     def get_c_file_name(self, ending: str = ".c") -> str:
         # NOTE: increase the version whenever the generated C functions change,
         # in order to not reuse incompatible cached files
-        return f"eval_poly_v2{self._cache_file_tag}_{hash(self)}{ending}"
+        return f"eval_poly_v3{self._cache_file_tag}_{hash(self)}{ending}"
 
     @property
     def c_file(self) -> Path:
