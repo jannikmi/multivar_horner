@@ -38,6 +38,9 @@ API:
 * Add the attribute ``num_polynomials``.
 * Constructing Horner polynomials with the default heuristic is faster. The factorisations are
   unchanged.
+* The search for optimal factorisations (``HornerMultivarPolynomialOpt``) is much faster and
+  requires less memory. It can find a different factorisation with the same amount of
+  multiplications (counting every occurrence of a factor), ``num_ops`` can hence differ.
 * ``factorisation_tree`` and ``factor_container`` consist of immutable data classes.
 
 bugfix:
@@ -61,8 +64,10 @@ internal:
 * Test the numerical stability on all platforms, by comparing with exact rational arithmetic
   instead of 128-bit floats.
 * Test properties which every factorisation must fulfil, independent of the heuristic in use.
-* Represent factorisations with immutable data classes and process them with functions. Only
-  the search for optimal factorisations still uses the previous classes internally.
+* Represent factorisations with immutable data classes and process them with functions.
+* Replace the A* search for optimal factorisations with a branch-and-bound method, which solves
+  identical sub problems only once. Cached instructions of optimal factorisations are not
+  reused, but computed again once.
 
 
 3.3.0 (2026-12-28)

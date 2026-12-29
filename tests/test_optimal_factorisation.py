@@ -10,12 +10,9 @@ from multivar_horner import (
     MultivarPolynomial,
 )
 from multivar_horner.classes import horner_poly
-from multivar_horner.classes.factorisation import (
-    OptimalFactorisationRoot,
-    find_optimal_factorisation,
-)
 from multivar_horner.classes.factorisation_data import MonomialFactor, PolynomialNode
 from multivar_horner.classes.heuristic_factorisation import find_heuristic_factorisation
+from multivar_horner.classes.optimal_factorisation import find_optimal_factorisation
 
 # x_1 + x_1 x_2 + x_1 x_2^2 = x_1 (1 + x_2 (1 + x_2))
 COEFFICIENTS = [1.0, 2.0, 3.0]
@@ -72,7 +69,6 @@ def test_search_finds_minimal_factorisation(dim, max_exp, num_monomials):
         heuristic = find_heuristic_factorisation(exponents)
         cost = count_multiplications(optimal)
         assert cost == min_multiplications(monomials), monomials
-        assert cost == OptimalFactorisationRoot(exponents).cost_estimate
         assert cost <= count_multiplications(heuristic)
 
 

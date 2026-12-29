@@ -10,19 +10,17 @@ import numpy as np
 
 using_numba = True
 try:
-    from numba import b1, c16, f8, i8, njit, u4, void
+    from numba import b1, c16, f8, njit, u4, void
 except ImportError:
     using_numba = False
     # replace numba functionality with "transparent" implementations
-    from multivar_horner._numba_replacements import b1, c16, f8, i8, njit, u4, void
+    from multivar_horner._numba_replacements import b1, c16, f8, njit, u4, void
 
 # DTYPES:
-INT = i8
 UINT = u4
 F = f8
 C = c16
 F_1D = F[:]
-UINT_1D = UINT[:]
 BOOL_1D = b1[:]
 C_1D = C[:]
 UINT_2D = UINT[:, :]
@@ -204,55 +202,3 @@ def count_num_ops_naive(exponent_matrix):
     = the total sum of exponents
     """
     return np.sum(exponent_matrix)
-
-
-@njit(UINT(UINT, UINT), cache=True)
-def factor_num_ops(dim, exp):
-    """
-    NOTE: all factors are scalars: x^i
-    count every exponentiation as exponent-1 multiplications
-
-    :return: the amount of operations required to evaluate the scalar factor
-    """
-    return exp - 1
-
-
-@njit(void(INT, UINT_1D, UINT_1D, UINT_2D), cache=True)
-def compile_usage(dim, usage_vector, unique_exponents, exponent_matrix):
-    """
-    computes the vector with the usage count of every unique exponent
-    """
-
-    for i in range(exponent_matrix.shape[0]):
-        exp = exponent_matrix[i, dim]
-        for j in range(len(unique_exponents)):
-            if exp < unique_exponents[j]:
-                break
-            usage_vector[j] += 1
-
-
-@njit(void(INT, BOOL_1D, UINT_1D, UINT_1D, UINT_2D), cache=True)
-def compile_valid_options(
-    dim, valid_option_vector, usage_vector, unique_exponents, exponent_matrix
-):
-    """compute the vector of valid options
-
-    :param dim:
-    :param valid_option_vector:
-    :param usage_vector:
-    :param unique_exponents:
-    :param exponent_matrix:
-    """
-    if len(valid_option_vector) == 0:
-        # there are no unique exponents
-        return
-
-    compile_usage(dim, usage_vector, unique_exponents, exponent_matrix)
-
-    for exp_idx in range(usage_vector.size):
-        # stop at the highest exponent having a usage >=2
-        if usage_vector[exp_idx] >= 2:
-            valid_option_vector[exp_idx] = True
-        else:
-            # all higher exponents have a lower usage!
-            break
