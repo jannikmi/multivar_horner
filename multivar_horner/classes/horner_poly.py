@@ -34,7 +34,7 @@ from multivar_horner.global_settings import (
     DEFAULT_COEFF_FMT_STR,
     DEFAULT_FACTOR_FMT_STR,
     FLOAT_DTYPE,
-    TYPE_2D_INT,
+    TYPE_EXPONENTS,
     TYPE_COEFFICIENTS,
     TYPE_COMPLEX_QUERY,
     TYPE_QUERY,
@@ -193,7 +193,7 @@ class HornerMultivarPolynomial(AbstractPolynomial):
     def __init__(
         self,
         coefficients: TYPE_COEFFICIENTS,
-        exponents: TYPE_2D_INT,
+        exponents: TYPE_EXPONENTS,
         *,
         rectify_input: bool = True,
         compute_representation: bool = False,
@@ -545,7 +545,7 @@ class HornerMultivarPolynomial(AbstractPolynomial):
             # or the library has been compiled for another C standard library
             raise ValueError(f"loading the compiled C file failed: {exc}") from exc
 
-    def _load_c_functions(self):
+    def _load_c_functions(self) -> None:
         cdll = ctypes.CDLL(str(self.c_file_compiled))
         fct = getattr(cdll, c_evaluation.EVAL_FCT)
         fct.argtypes = (self._ctype_x, self._ctype_coeff)
@@ -560,7 +560,7 @@ class HornerMultivarPolynomial(AbstractPolynomial):
         self._c_eval_many_fct = fct_many
 
     @property
-    def _eval_fct(self):
+    def _eval_fct(self) -> Callable:
         # NOTE: faster than checking for the attribute first
         try:
             return self._c_eval_fct
@@ -569,7 +569,7 @@ class HornerMultivarPolynomial(AbstractPolynomial):
         return self._c_eval_fct
 
     @property
-    def _eval_many_fct(self):
+    def _eval_many_fct(self) -> Callable:
         if not hasattr(self, "_c_eval_many_fct"):
             self._load_c_functions()
         return self._c_eval_many_fct

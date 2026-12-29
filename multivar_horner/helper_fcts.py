@@ -5,9 +5,9 @@ import numpy as np
 from .global_settings import (
     COMPLEX_DTYPE,
     FLOAT_DTYPE,
-    TYPE_2D_INT,
+    TYPE_EXPONENTS,
     TYPE_COEFFICIENTS,
-    TYPE_QUERY,
+    TYPE_COMPLEX_QUERY,
     UINT_DTYPE,
 )
 
@@ -62,7 +62,7 @@ def rectify_coefficients(
 
 
 def rectify_construction_parameters(
-    coefficients: TYPE_COEFFICIENTS, exponents: TYPE_2D_INT
+    coefficients: TYPE_COEFFICIENTS, exponents: TYPE_EXPONENTS
 ) -> tuple[np.ndarray, np.ndarray]:
     """
     convert the input into numpy arrays valid as input of AbstractPolynomial
@@ -96,7 +96,7 @@ def rectify_construction_parameters(
 
 
 def rectify_query_point(
-    x: TYPE_QUERY, dtype: Type[np.generic] = FLOAT_DTYPE
+    x: TYPE_COMPLEX_QUERY, dtype: Type[np.generic] = FLOAT_DTYPE
 ) -> np.ndarray:
     """
     convert the input into numpy ndarray valid as input to AbstractPolynomial.eval() or eval_complex()

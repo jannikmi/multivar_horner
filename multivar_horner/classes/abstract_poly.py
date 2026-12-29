@@ -12,7 +12,7 @@ from multivar_horner.global_settings import (
     DEFAULT_COEFF_FMT_STR,
     DEFAULT_FACTOR_FMT_STR,
     DEFAULT_PICKLE_FILE_NAME,
-    TYPE_2D_INT,
+    TYPE_EXPONENTS,
     TYPE_COEFFICIENTS,
     TYPE_COMPLEX_QUERY,
     TYPE_QUERY,
@@ -72,7 +72,7 @@ class AbstractPolynomial(ABC):
     def __init__(
         self,
         coefficients: TYPE_COEFFICIENTS,
-        exponents: TYPE_2D_INT,
+        exponents: TYPE_EXPONENTS,
         rectify_input: bool = True,
         compute_representation: bool = False,
         verbose: bool = False,
