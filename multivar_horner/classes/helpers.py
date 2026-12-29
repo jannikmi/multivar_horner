@@ -82,17 +82,3 @@ class PriorityQueue2D:
             for _cost, item in lvl2_heap.elements:
                 all_items.append(item)
         return all_items
-
-
-# NOTE: the following classes have been replaced by the data classes in ``factorisation_data.py``.
-# They are only required for loading polynomials exported by version 3.3.0 or earlier.
-class ScalarFactor:
-    pass
-
-
-class MonomialFactor:
-    pass
-
-
-class FactorContainer:
-    pass

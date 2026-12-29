@@ -41,9 +41,6 @@ class FactorisationNode:
         "node2",
         "factorized_rows",
         "non_factorized_rows",
-        # only required for loading polynomials exported by version 3.3.0 or earlier:
-        "value_idx",
-        "num_ops",
     ]
 
     def __init__(self, factor, node1_fact, node2, factorized_rows, non_factorized_rows):
@@ -118,10 +115,6 @@ class BasePolynomialNode:
         "has_children",
         "children_class",
         "factorisation_class",
-        # only required for loading polynomials exported by version 3.3.0 or earlier:
-        "num_ops",
-        "value_idxs",
-        "factors",
     ]
 
     def __init__(self, exponents, *args, **kwargs):
@@ -197,12 +190,6 @@ class BasePolynomialNode:
 
     def get_child(self):
         return self.children
-
-
-class HeuristicFactorisationRoot(BasePolynomialNode):
-    """only required for loading polynomials exported by version 3.3.0 or earlier"""
-
-    __slots__ = []
 
 
 class OptimalPolynomialNode(BasePolynomialNode):
@@ -432,11 +419,7 @@ def _convert_node(node: BasePolynomialNode, coefficient_idxs: np.ndarray) -> Nod
     if not node.has_children:
         return create_polynomial_node(node.exponents, coefficient_idxs)
     child = node.get_child()
-    factor = child.factor
-    if isinstance(factor, tuple):
-        dim, exponent = factor
-    else:  # exported by version 3.3.0 or earlier
-        dim, exponent = factor.dimension, factor.exponent
+    dim, exponent = child.factor
     return FactorisedNode(
         factor=ScalarFactor(int(dim), int(exponent)),
         factorised=_convert_node(

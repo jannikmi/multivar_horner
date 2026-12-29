@@ -13,11 +13,7 @@ from multivar_horner.c_evaluation import (
     write_c_file,
 )
 from multivar_horner.classes.abstract_poly import AbstractPolynomial
-from multivar_horner.classes.factorisation import (
-    BasePolynomialNode,
-    convert_tree,
-    find_optimal_factorisation,
-)
+from multivar_horner.classes.factorisation import find_optimal_factorisation
 from multivar_horner.classes.factorisation_data import Factors, Node
 from multivar_horner.classes.factorisation_processing import (
     assign_addresses,
@@ -219,11 +215,6 @@ class HornerMultivarPolynomial(AbstractPolynomial):
         instance_dict, slots = state
         for name, value in {**(instance_dict or {}), **slots}.items():
             setattr(self, name, value)
-        # NOTE: the factorisation might not have been kept
-        tree, _ = getattr(self, "factorisation", (None, None))
-        if isinstance(tree, BasePolynomialNode):
-            # exported by version 3.3.0 or earlier
-            self._set_factorisation(convert_tree(tree))
         # NOTE: the C function is being loaded on demand
         self._set_ctypes()
 
@@ -262,19 +253,16 @@ class HornerMultivarPolynomial(AbstractPolynomial):
 
         self.print("computing factorisation...")
         tree = self.find_factorisation(self.exponents)
-        self._set_factorisation(tree)
+        factors = collect_factors(tree)
+        self.factorisation: Tuple[Node, Factors] = (tree, factors)
         self.root_value_idx = get_root_address(tree)
         # NOTE: only the factors appearing in the factorisation require an address
         # (e.g. the polynomial must not actually depend on all variables)
-        factors = self.factor_container
         self.value_array_length = (
             self.num_monomials
             + len(factors.scalar_factors)
             + len(factors.monomial_factors)
         )
-
-    def _set_factorisation(self, tree: Node):
-        self.factorisation: Tuple[Node, Factors] = (tree, collect_factors(tree))
 
     @property
     def factorisation_tree(self) -> Node:
