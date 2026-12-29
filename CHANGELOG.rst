@@ -4,15 +4,27 @@ Changelog
 Unreleased
 __________
 
+breaking:
+
+* ``change_coefficients()`` raises a ``ValueError`` instead of an ``AssertionError`` if the
+  amount of coefficients does not match the exponents.
+
+API:
+
 * Support multiple polynomials which share the same exponents, given as coefficients with
   shape ``(num_monomials, num_polynomials)``. ``eval()`` and ``eval_complex()`` then return
   one value per polynomial: an array with shape ``(num_polynomials,)`` for a single query point
-  and ``(num_points, num_polynomials)`` for multiple query points. The factors of Horner
-  polynomials are computed only once per query point. The results for a single polynomial
-  are unchanged.
+  and ``(num_points, num_polynomials)`` for multiple query points. The results for a single
+  polynomial are unchanged.
 * Add the attribute ``num_polynomials``.
-* ``change_coefficients()`` raises a ``ValueError`` instead of an ``AssertionError`` if the
-  amount of coefficients does not match the exponents.
+
+internal:
+
+* Compute the factors of Horner polynomials only once per query point for all polynomials
+  sharing the same exponents.
+* The generated C functions changed. Cached C evaluators of earlier versions are not reused,
+  but compiled again once.
+* Run the macOS tests in a separate, manual workflow.
 
 
 3.3.0 (2026-12-28)
