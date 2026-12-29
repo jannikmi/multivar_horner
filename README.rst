@@ -45,7 +45,8 @@ Supported environments
 ----------------------
 
 The latest version requires Python >=3.12,<4 without restricting future Python 3 minor releases,
-and NumPy >=2.2,<2.6, subject to its own Python requirements.
+and NumPy >=2.2,<2.7, subject to its own Python requirements.
+Numba can require an older NumPy version: the ``numba`` extra then installs the latest one it supports.
 The Python and NumPy minimums follow the three-year and two-year support
 windows, respectively, recommended by
 `SPEC 0 <https://scientific-python.org/specs/spec-0000/>`__.

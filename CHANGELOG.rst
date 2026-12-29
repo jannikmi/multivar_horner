@@ -30,6 +30,8 @@ breaking:
 
 API:
 
+* Support NumPy 2.6 (now requires NumPy >=2.2,<2.7). Current versions of Numba require NumPy <2.6,
+  installing ``multivar_horner[numba]`` hence still selects NumPy 2.5.
 * Support multiple polynomials which share the same exponents, given as coefficients with
   shape ``(num_monomials, num_polynomials)``. ``eval()`` and ``eval_complex()`` then return
   one value per polynomial: an array with shape ``(num_polynomials,)`` for a single query point
