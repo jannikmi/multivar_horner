@@ -69,6 +69,38 @@ def naive_eval_many(x, coefficients, exponents, out):
         out[i] = naive_eval(x[i], coefficients, exponents)
 
 
+@njit(
+    [
+        void(F_1D, F_2D, UINT_2D, F_1D),
+        void(C_1D, F_2D, UINT_2D, C_1D),
+    ],
+    cache=True,
+)
+def naive_eval_multi(x, coefficients, exponents, out):
+    """evaluates multiple polynomials sharing the same exponents at one point x"""
+    nr_monomials = coefficients.shape[0]
+    nr_polys = coefficients.shape[1]
+    for j in range(nr_polys):
+        out[j] = 0.0
+    for i in range(nr_monomials):
+        monomial = np.prod(np.power(x, exponents[i]))
+        for j in range(nr_polys):
+            out[j] += coefficients[i, j] * monomial
+
+
+@njit(
+    [
+        void(F_2D, F_2D, UINT_2D, F_2D),
+        void(C_2D, F_2D, UINT_2D, C_2D),
+    ],
+    cache=True,
+)
+def naive_eval_multi_many(x, coefficients, exponents, out):
+    """evaluates multiple polynomials sharing the same exponents at multiple points"""
+    for i in range(len(x)):
+        naive_eval_multi(x[i], coefficients, exponents, out[i])
+
+
 # @cc.export('eval_compiled', 'f8(f8[:], f8[:], UINT_2, UINT_2, UINT_2, UINT_2, b1[:], u4)')
 @njit(
     [
@@ -184,6 +216,121 @@ def eval_recipe_many(
             tree_recipe,
             tree_ops,
             root_value_address,
+        )
+
+
+@njit(
+    [
+        void(F_1D, F_1D, UINT_2D, UINT_2D, UINT_2D),
+        void(C_1D, C_1D, UINT_2D, UINT_2D, UINT_2D),
+    ],
+    cache=True,
+)
+def eval_recipe_factors(x, value_array, copy_recipe, scalar_recipe, monomial_recipe):
+    """computes all shared scalar and monomial factors once for query point x"""
+    for target, source in copy_recipe:
+        value_array[target] = x[source]
+    for target, source, exponent in scalar_recipe:
+        value_array[target] = x[source] ** exponent
+    for target, source1, source2 in monomial_recipe:
+        value_array[target] = value_array[source1] * value_array[source2]
+
+
+@njit(
+    [
+        F(F_1D, UINT_2D, BOOL_1D, UINT),
+        C(C_1D, UINT_2D, BOOL_1D, UINT),
+    ],
+    cache=True,
+)
+def eval_recipe_tree(value_array, tree_recipe, tree_ops, root_value_address):
+    """evaluates the Horner factorisation tree using precomputed factors"""
+    for i, (target, source) in enumerate(tree_recipe):
+        if tree_ops[i]:
+            value_array[target] += value_array[source]
+        else:
+            value_array[target] *= value_array[source]
+    return value_array[root_value_address]
+
+
+@njit(
+    [
+        void(
+            *(F_1D, F_2D, F_1D),
+            *(UINT_2D, UINT_2D, UINT_2D, UINT_2D, BOOL_1D, UINT),
+            F_1D,
+        ),
+        void(
+            *(C_1D, C_2D, C_1D),
+            *(UINT_2D, UINT_2D, UINT_2D, UINT_2D, BOOL_1D, UINT),
+            C_1D,
+        ),
+    ],
+    cache=True,
+)
+def eval_recipe_multi(
+    x,
+    coefficients_t,
+    value_array,
+    copy_recipe,
+    scalar_recipe,
+    monomial_recipe,
+    tree_recipe,
+    tree_ops,
+    root_value_address,
+    out,
+):
+    """evaluates multiple polynomials (rows of coefficients_t) at one point x"""
+    eval_recipe_factors(x, value_array, copy_recipe, scalar_recipe, monomial_recipe)
+    num_polys = coefficients_t.shape[0]
+    num_coeffs = coefficients_t.shape[1]
+    for j in range(num_polys):
+        value_array[:num_coeffs] = coefficients_t[j]
+        out[j] = eval_recipe_tree(
+            value_array, tree_recipe, tree_ops, root_value_address
+        )
+
+
+@njit(
+    [
+        void(
+            *(F_2D, F_2D, F_1D),
+            *(UINT_2D, UINT_2D, UINT_2D, UINT_2D, BOOL_1D, UINT),
+            F_2D,
+        ),
+        void(
+            *(C_2D, C_2D, C_1D),
+            *(UINT_2D, UINT_2D, UINT_2D, UINT_2D, BOOL_1D, UINT),
+            C_2D,
+        ),
+    ],
+    cache=True,
+)
+def eval_recipe_multi_many(
+    x,
+    coefficients_t,
+    value_array,
+    copy_recipe,
+    scalar_recipe,
+    monomial_recipe,
+    tree_recipe,
+    tree_ops,
+    root_value_address,
+    out,
+):
+    """evaluates multiple polynomials (rows of coefficients_t) at all points in x"""
+    for i in range(len(x)):
+        eval_recipe_multi(
+            x[i],
+            coefficients_t,
+            value_array,
+            copy_recipe,
+            scalar_recipe,
+            monomial_recipe,
+            tree_recipe,
+            tree_ops,
+            root_value_address,
+            out[i],
         )
 
 
