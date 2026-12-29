@@ -1,0 +1,24 @@
+name: macos
+
+# macOS runners are often unavailable, which cancels the job and marks the whole workflow run as failed.
+# This is hence a separate, manually started workflow, which does not affect the build badge in the README.
+# Neither PRs nor publishing depend on it: run it before releasing, see CONTRIBUTING.rst.
+on:
+  workflow_dispatch:
+
+jobs:
+  test-macos:
+    runs-on: macos-15
+    env:
+      PYTHON_VERSION: "3.14"
+    # Keep the steps in sync with the `test` job in build.yml.
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+      - run: python -m pip install tox
+      - name: Test both accelerator configurations
+        run: |
+          PYTHON_FACTOR="py${PYTHON_VERSION//./}"
+          tox -e "${PYTHON_FACTOR},${PYTHON_FACTOR}-numba"
