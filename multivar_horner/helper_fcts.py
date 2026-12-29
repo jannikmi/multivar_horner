@@ -6,10 +6,12 @@ from .global_settings import FLOAT_DTYPE, UINT_DTYPE
 
 
 def rectify_coefficients(coefficients):
-    rectified_coefficients = np.atleast_2d(
-        np.asarray(coefficients, dtype=FLOAT_DTYPE)
-    ).reshape(-1, 1)
-    return rectified_coefficients
+    arr = np.asarray(coefficients, dtype=FLOAT_DTYPE)
+    if arr.ndim == 0:
+        return arr.reshape(1, 1)
+    if arr.ndim == 1:
+        return arr.reshape(-1, 1)
+    return arr
 
 
 def rectify_construction_parameters(coefficients, exponents):
@@ -48,8 +50,10 @@ def validate_coefficients(coefficients) -> None:
         raise TypeError(
             f"coefficients must have dtype {FLOAT_DTYPE} but have dtype {coefficients.dtype.type}"
         )
-    if len(coefficients.shape) != 2 or coefficients.shape[1] != 1:
-        raise ValueError("coefficients must be given as a [M, 1] ndarray")
+    if len(coefficients.shape) != 2 or coefficients.shape[1] < 1:
+        raise ValueError(
+            "coefficients must be given as a [M, 1] or [M, k] ndarray with k >= 1"
+        )
     if coefficients.shape[0] == 0:
         raise ValueError("there must be at least one coefficient")
 
