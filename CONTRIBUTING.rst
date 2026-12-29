@@ -44,6 +44,9 @@ Write Documentation
 
 Probably for some features the documentation is missing or unclear. You can help with that!
 
+Keep the ``README.rst`` brief. Do not repeat details from the documentation (``docs/``) in it,
+e.g. benchmark tables, numbers or examples. Summarise them in one or two sentences and link to the documentation instead.
+
 
 Submit Feedback
 ~~~~~~~~~~~~~~~
