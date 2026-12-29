@@ -44,6 +44,9 @@ Write Documentation
 
 Probably for some features the documentation is missing or unclear. You can help with that!
 
+Keep the ``README.rst`` brief. Do not repeat details from the documentation (``docs/``) in it,
+e.g. benchmark tables, numbers or examples. Summarise them in one or two sentences and link to the documentation instead.
+
 
 Submit Feedback
 ~~~~~~~~~~~~~~~
@@ -163,6 +166,9 @@ The figures of the numerical error and the amount of operations in ``docs/_stati
 ``scripts/numerical_stability.py`` describes how to generate them.
 Update them before each release if the core code in ``multivar_horner/`` changed since the last release.
 Check that the results described in ``docs/2_about.rst`` still match the figures.
+
+The same applies to the figures and tables of the comparison with SymPy and NumPy.
+``scripts/speed_comparison.py`` describes how to generate them. Check that the summary in the ``README.rst`` still matches.
 
 
 Paper

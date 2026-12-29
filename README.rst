@@ -81,6 +81,15 @@ If none is installed, install Numba as well:
     pip install "multivar_horner[numba]"
 
 
+Speed
+-----
+
+When evaluating many points at once, ``multivar_horner`` is usually faster than SymPy and NumPy
+for polynomials with more than about 20 coefficients.
+See the `speed comparison <https://multivar-horner.readthedocs.io/en/latest/2_about.html#speed-compared-to-sympy-and-numpy>`__
+in the documentation for all results.
+
+
 When to use it
 --------------
 
@@ -97,10 +106,13 @@ and `multiple polynomials with the same exponents <https://multivar-horner.readt
 
 It is not a good fit for
 
-- small polynomials or only a few evaluations: the setup is not worth it. ``MultivarPolynomial`` evaluates
+- only a few evaluations: the setup is not worth it. ``MultivarPolynomial`` evaluates
   polynomials without factorising them,
+- evaluating small polynomials one point at a time: ``sympy.horner()`` with ``lambdify()`` is faster,
 - polynomials in a single variable: ``numpy.polynomial`` is usually sufficient, or
 - symbolic computations, e.g. expanding or solving polynomials: use a computer algebra system like SymPy.
+
+The documentation contains `recommendations for each use case <https://multivar-horner.readthedocs.io/en/latest/2_about.html#which-method-to-use>`__.
 
 
 Supported environments
