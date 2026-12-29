@@ -2,7 +2,7 @@
 name = "multivar_horner"
 version = "4.0.0"
 license = "MIT"
-readme = "README.rst"
+readme = "README.md"
 repository = "https://github.com/jannikmi/multivar_horner"
 homepage = "https://multivar-horner.readthedocs.io/en/latest/"
 documentation = "https://multivar-horner.readthedocs.io/en/latest/"
@@ -46,7 +46,7 @@ include = [
     "CONTRIBUTING.rst",
     "LICENSE",
     "Makefile",
-    "README.rst",
+    "README.md",
     "tests/*.py",
 ]
 #exclude = ["scripts/*.py"]
