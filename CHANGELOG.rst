@@ -1,6 +1,11 @@
 Changelog
 =========
 
+Unreleased
+__________
+
+* Python 3.15 is tested and listed in the package classifiers.
+
 4.0.0 (2026-12-29)
 __________________
 
