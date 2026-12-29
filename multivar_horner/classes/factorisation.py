@@ -1,15 +1,23 @@
+"""search for optimal factorisations
+
+NOTE: the search still uses mutable nodes. ``convert_tree()`` converts its result into the immutable data classes.
+"""
+
+from typing import Tuple
+
 import numpy as np
 
-from multivar_horner.classes.helpers import (
-    AbstractFactor,
-    FactorContainer,
-    PriorityQueue2D,
+from multivar_horner.classes.factorisation_data import (
+    FactorisedNode,
+    Node,
+    ScalarFactor,
 )
-from multivar_horner.global_settings import BOOL_DTYPE, ID_ADD, ID_MULT, UINT_DTYPE
+from multivar_horner.classes.factorisation_processing import create_polynomial_node
+from multivar_horner.classes.helpers import PriorityQueue2D
+from multivar_horner.global_settings import BOOL_DTYPE, UINT_DTYPE
 from multivar_horner.helpers_fcts_numba import (
     compile_valid_options,
     count_num_ops_naive,
-    count_usage,
     factor_num_ops,
 )
 
@@ -33,111 +41,19 @@ class FactorisationNode:
         "node2",
         "factorized_rows",
         "non_factorized_rows",
-        "value_idx",
-        "num_ops",
     ]
 
-    value_idx: int
-
     def __init__(self, factor, node1_fact, node2, factorized_rows, non_factorized_rows):
-        self.factor: AbstractFactor = factor
+        self.factor: Tuple[int, int] = factor  # dimension, exponent
         self.node1_fact: BasePolynomialNode = node1_fact
         self.node2: BasePolynomialNode = (
             node2  # can be None if all monomials shared the factor
         )
         self.factorized_rows = factorized_rows
         self.non_factorized_rows = non_factorized_rows
-        self.value_idx: int
-        self.num_ops: int
-
-    def get_string_representation(self, *args, **kwargs):
-        s = self.factor.__str__(*args, **kwargs)
-        s += " ({})".format(self.node1_fact.get_string_representation(*args, **kwargs))
-        if self.node2 is not None:
-            s += " + {}".format(self.node2.get_string_representation(*args, **kwargs))
-        return s
-
-    def __str__(self, *args, **kwargs):
-        return self.get_string_representation(*args, **kwargs)
 
     def __gt__(self, other):  # arbitrary, required for sorting in heap
         return True
-
-    def compile_factors(self, factor_container, coefficient_idxs):
-        # create and store the unique ScalarFactor instance
-        # own factor is a scalar factor: only one property
-        self.factor = factor_container.get_factor([self.factor])
-
-        coeff_idxs1 = coefficient_idxs[self.factorized_rows]
-        self.node1_fact.compile_factors(factor_container, coeff_idxs1)
-
-        if self.node2 is not None:
-            coeff_idxs2 = coefficient_idxs[self.non_factorized_rows]
-            self.node2.compile_factors(factor_container, coeff_idxs2)
-
-        # this node does not need its own index in the value array, but can reuse the index of its first node
-        # child nodes are being evaluated earlier
-        # NOTE: all nodes have at least one value index, since a node always contains a coefficient
-        self.value_idx = self.node1_fact.value_idxs[0]
-
-    def get_recipe(self):
-        # p = f_1 * p_1 + p_2
-        # values[target] = values[target] *op* values[source]
-
-        # IMPORTANT: sub trees have to be evaluated BEFORE their values can be used!
-        # -> add their recipes first
-        tree_recipe, op_recipe = self.node1_fact.get_recipe()
-
-        # the value at values[node.idx] is the evaluated value of this node
-        target = self.node1_fact.value_idx
-        tree_recipe += [
-            # instruction encoding: target, source
-            # multiply the value of the node1 with the value of the factor
-            (target, self.factor.value_idx),
-        ]
-        # separate: op (binary: 0/1)
-        op_recipe += [ID_MULT]
-
-        if self.node2 is not None:
-            tree_recipe_sub, op_recipe_sub = self.node2.get_recipe()
-            tree_recipe += tree_recipe_sub
-            op_recipe += op_recipe_sub
-
-            tree_recipe += [
-                # add the value of node2 to this value
-                (target, self.node2.value_idx),
-            ]
-            op_recipe += [ID_ADD]
-
-        return tree_recipe, op_recipe
-
-    def get_instructions(self, coeff_array: str, factor_array: str) -> str:
-        """
-        :return: the instructions for computing the value
-        of the polynomial represented by this factorisation in C syntax
-        """
-        # eval node 1 -> the value will be stored at its first position
-        node1 = self.node1_fact
-        instr = node1.get_instructions(coeff_array, factor_array)
-        self.num_ops = node1.num_ops
-        # MULTIPLY the value of the node1 with the value of the factor
-        target = node1.value_idxs[0]
-        source = self.factor.value_idx
-        target_instr = f"{coeff_array}[{target}]"
-        instr += f"{target_instr} *= {factor_array}[{source}];\n"
-        self.num_ops += 1
-
-        node2 = self.node2
-        if node2 is not None:
-            # evaluate the node 2
-            instr += node2.get_instructions(coeff_array, factor_array)
-            self.num_ops += node2.num_ops
-
-            # ADD this value to the value of node 1
-            source = node2.value_idxs[0]
-            instr += f"{target_instr} += {coeff_array}[{source}];\n"
-
-        return instr
 
 
 class OptimalFactorisationNode(FactorisationNode):
@@ -194,11 +110,8 @@ class BasePolynomialNode:
         "exponents",
         "unique_exponents",
         "num_monomials",
-        "num_ops",
         "dim",
         "children",
-        "value_idxs",
-        "factors",
         "has_children",
         "children_class",
         "factorisation_class",
@@ -207,7 +120,6 @@ class BasePolynomialNode:
     def __init__(self, exponents, *args, **kwargs):
         self.exponents = exponents
         self.num_monomials = self.exponents.shape[0]
-        self.num_ops: int
         self.dim = self.exponents.shape[1]
 
         self.unique_exponents = []
@@ -228,89 +140,13 @@ class BasePolynomialNode:
                 self.unique_exponents.append(dim_exponents_unique)
 
         self.children = None
-        self.value_idxs = None
-        self.factors = None
         self.has_children = False
         self.children_class = None
         self.factorisation_class = None
         self.post_init()
 
-    @property
-    def value_idx(self) -> int:
-        return self.value_idxs[0]
-
     def post_init(self):
-        self.children_class = BasePolynomialNode
-        self.factorisation_class = FactorisationNode
-
-        # fully factorize automatically
-        option = self.choose_option()
-        # not required any more -> save memory: large polynomials have millions of nodes
-        self.unique_exponents = None
-        if option is None:
-            self.has_children = False
-        else:
-            self.has_children = True
-            self.factorize(*option)
-            # only the exponents of nodes without children are required
-            self.exponents = None
-
-    def choose_option(self):
-        """
-        :return: the option with the maximum usage in all monomials (<- 'heuristic')
-        """
-
-        if self.num_monomials <= 1:
-            # there are no options when only one monomial is left in a node!
-            return None
-
-        max_usage = 0
-        max_usage_option = None
-
-        for dim, dim_unique_exponents in enumerate(self.unique_exponents):
-            # of all existing exponents, the smallest ones for sure have the highest usage
-            for exp in dim_unique_exponents:
-                usage = count_usage(dim, exp, self.exponents)
-                if usage > max_usage:
-                    max_usage = usage
-                    max_usage_option = (dim, exp)
-                # no other exponent in this dimension can have a higher usage
-                break
-
-        return max_usage_option
-
-    def get_string_representation(
-        self, coefficients=None, coeff_fmt_str="{:.2}", factor_fmt_str="x_{dim}^{exp}"
-    ):
-        if self.has_children:
-            return self.get_child().get_string_representation(
-                coefficients=coefficients,
-                coeff_fmt_str=coeff_fmt_str,
-                factor_fmt_str=factor_fmt_str,
-            )
-        else:
-            monomial_representations = []
-            for i, exp_vect in enumerate(self.exponents):
-                if coefficients is None:
-                    coeff_repr = "c"
-                else:
-                    coeff_idx = self.value_idxs[
-                        i
-                    ]  # look up the correct index of the coefficient
-                    coeff_repr = coeff_fmt_str.format(coefficients[coeff_idx, 0])
-
-                monomial_repr = [coeff_repr]
-                for dim, exp in enumerate(exp_vect):
-                    if exp > 0:
-                        monomial_repr.append(
-                            factor_fmt_str.format(**{"dim": dim + 1, "exp": exp})
-                        )
-
-                monomial_representations.append(" ".join(monomial_repr))
-            return " + ".join(monomial_representations)
-
-    def __str__(self):
-        return self.get_string_representation()
+        raise NotImplementedError
 
     def factorize(self, dim, exp):
         """
@@ -354,119 +190,6 @@ class BasePolynomialNode:
 
     def get_child(self):
         return self.children
-
-    def compile_factors(self, factor_container: FactorContainer, coefficient_idxs):
-        """
-        factorisation has been done (fixed)
-        now "collect" all existing factors and link value addresses correctly
-        'bottom up' approach
-        :param factor_container: class storing and managing all existing factors
-        :param coefficient_idxs: the indices of the given coefficients in the global coefficient array
-            of the root polynomial
-        :return:
-        """
-        if self.has_children:
-            child = self.get_child()
-            child.compile_factors(factor_container, coefficient_idxs)
-            # this node does not need its own index (storage space) in the value array,
-            # it can reuse the value index of its sub problem
-            self.value_idxs = [child.value_idx]
-        else:
-            # this node cannot be factorized (no options)
-            # for evaluation the sum of all evaluated monomials multiplied with their coefficients has to be computed
-            # p = c1 * mon1 + c2 * mon2 ...
-            # create factors representing the remaining monomials
-            self.factors = factor_container.get_factors(
-                self.exponents
-            )  # retains the ordering!
-            # remember where in the coefficient array the coefficients of this polynomial are being stored
-            self.value_idxs = coefficient_idxs
-
-    def get_recipe(self):
-        """
-        :return: the list of instructions ("recipe") required for evaluating the represented factorisation
-        """
-        if self.has_children:
-            # the own recipe is the recipe of its factorisation
-            tree_recipe, op_recipe = self.get_child().get_recipe()
-        else:
-            # this node has not been factorized (represents a regular polynomial)
-            # for evaluation, the sum of all evaluated monomials (='factors')
-            # multiplied with their coefficients has to be computed
-            # p = c1 * mon1 + c2 * mon2 ...
-            # the value of the coefficients in the value array are only being used once
-            # -> their address can be reused for storing intermediary results
-            # the final evaluated value of this node must be stored at the first of its value indices
-            initial_coeff_value_idx = self.value_idxs[0]
-            factor = self.factors[0]
-            tree_recipe = []
-            op_recipe = []
-
-            if factor is not None:
-                # multiply the first coefficient with the value of the first factor
-                tree_recipe += [(initial_coeff_value_idx, factor.value_idx)]
-                op_recipe += [ID_MULT]
-
-            for i in range(1, len(self.value_idxs)):
-                coeff_value_idx = self.value_idxs[i]
-                factor = self.factors[i]
-                if factor is not None:
-                    # multiply each coefficients with the value of the factor
-                    tree_recipe += [
-                        (coeff_value_idx, factor.value_idx),
-                    ]
-                    op_recipe += [ID_MULT]
-
-                # add this value to the previously computed value
-                tree_recipe += [
-                    (initial_coeff_value_idx, coeff_value_idx),
-                ]
-                op_recipe += [ID_ADD]
-
-        return tree_recipe, op_recipe
-
-    def get_instructions(self, coeff_array: str, factor_array: str) -> str:
-        """
-        :return: the instructions for computing the value
-        of the polynomial represented by this factorisation in C syntax
-        """
-        if self.has_children:
-            # the own recipe is the recipe of its factorisation
-            child = self.get_child()
-            instr = child.get_instructions(coeff_array, factor_array)
-            # only after the isntructions have been compiled the num_ops is available
-            self.num_ops = child.num_ops
-            return instr
-
-        # this node has not been factorized (represents a regular polynomial)
-        # for evaluation, the sum of all evaluated monomials (='factors')
-        # multiplied with their coefficients has to be computed
-        # p = c1 * mon1 + c2 * mon2 ...
-        # the value of the coefficients in the value array are only being used once
-        # -> their address can be reused for storing intermediary results
-        # the final evaluated value of this node must be stored at the first of its value indices
-        instr = ""
-        self.num_ops = 0
-        first_target = self.value_idx
-        first_target_instr = f"{coeff_array}[{first_target}]"
-        factor = self.factors[0]
-        if factor is not None:
-            # multiply the first coefficient with the value of the first factor
-            source = factor.value_idx
-            instr += f"{first_target_instr} *= {factor_array}[{source}];\n"
-            self.num_ops += 1
-
-        for target, factor in zip(self.value_idxs[1:], self.factors[1:]):
-            if factor is not None:
-                # multiply each coefficient with the value of the factor
-                source = factor.value_idx
-                instr += f"{coeff_array}[{target}] *= {factor_array}[{source}];\n"
-                self.num_ops += 1
-
-            # add this value to the previously computed value (stored at the first coeff idx)
-            instr += f"{first_target_instr}  += {coeff_array}[{target}];\n"
-
-        return instr
 
 
 class OptimalPolynomialNode(BasePolynomialNode):
@@ -661,13 +384,10 @@ class OptimalFactorisationRoot(OptimalPolynomialNode):
     ATTENTION: a completely new heuristic for estimating the lower bound would be required!
     """
 
-    def __init__(self, exponents, factor_container, *args, **kwargs):
+    def __init__(self, exponents, *args, **kwargs):
         """
-        :param coefficients: a numpy array column vector of doubles representing the coefficients of the monomials
         :param exponents: a numpy array matrix of unsigned integers representing the exponents of the monomials
             the ordering does not matter, but every exponent row has to be unique!
-        :param rectify_input: whether to convert the input parameters into compatible numpy arrays
-        :param validate_input: whether to check if the input parameters fulfill the requirements
         """
         super().__init__(exponents, *args, **kwargs)
 
@@ -675,12 +395,7 @@ class OptimalFactorisationRoot(OptimalPolynomialNode):
             # TODO report current search status, verbosity option, not every loop
             # (#total factorisations done, #max depth, #open possibilities, upper bound, lower bound)
             self.refine()
-
         # the most promising factorisation (lowest cost estimate) is fully factorized now
-        # collect all appearing factors in the best solution and assign ids (=idx in the value array) to the nodes
-        # need to store which coefficient is being used where in the factorisation tree (coeff_id -> value_idx)
-        coefficient_idxs = np.arange(self.num_monomials, dtype=int)
-        self.compile_factors(factor_container, coefficient_idxs)
 
     def find_all_optimal(self):
         """
@@ -695,19 +410,36 @@ class OptimalFactorisationRoot(OptimalPolynomialNode):
         raise NotImplementedError
 
 
-class HeuristicFactorisationRoot(BasePolynomialNode):
-    """
-    Class for finding a good factorisation of a given multivariate polynomial by iteratively factoring out the most
-    commonly used factor (heuristic).
-    """
+def convert_tree(root: BasePolynomialNode) -> Node:
+    """converts the (most promising) factorisation of a mutable node into the immutable data classes"""
+    return _convert_node(root, np.arange(root.num_monomials))
 
-    def __init__(self, exponents, factor_container, *args, **kwargs):
-        super().__init__(exponents, *args, **kwargs)
-        # polynomial is fully factorized now
-        # collect all appearing factors in the factorisation tree and assign ids (=idx in the value array) to the nodes
-        # need to store which coefficient is being used where in the factorisation tree (coeff_id -> value_idx)
-        coefficient_idxs = np.arange(self.num_monomials, dtype=int)
-        self.compile_factors(factor_container, coefficient_idxs)
+
+def _convert_node(node: BasePolynomialNode, coefficient_idxs: np.ndarray) -> Node:
+    if not node.has_children:
+        return create_polynomial_node(node.exponents, coefficient_idxs)
+    child = node.get_child()
+    dim, exponent = child.factor
+    return FactorisedNode(
+        factor=ScalarFactor(int(dim), int(exponent)),
+        factorised=_convert_node(
+            child.node1_fact, coefficient_idxs[child.factorized_rows]
+        ),
+        remainder=(
+            None
+            if child.node2 is None
+            else _convert_node(child.node2, coefficient_idxs[child.non_factorized_rows])
+        ),
+    )
+
+
+def find_optimal_factorisation(exponents: np.ndarray) -> Node:
+    """finds a factorisation with the minimal amount of multiplications, cf. ``OptimalFactorisationRoot``
+
+    Args:
+        exponents: the exponents of all monomials with shape (num_monomials, dim)
+    """
+    return convert_tree(OptimalFactorisationRoot(exponents))
 
 
 # TODO define factorisation taking the numerical stability (coefficients) into account

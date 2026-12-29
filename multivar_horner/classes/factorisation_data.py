@@ -26,8 +26,6 @@ A factorisation is a binary tree ("Horner factorisation tree"). Example: ``c_0 +
 NOTE: equal objects have equal hashes. Factors can hence be used as dictionary keys, e.g. for collecting the unique
 factors of a factorisation and for assigning addresses to them. The addresses are not a property of the factors,
 because they differ between the evaluation methods (C or recipe).
-
-NOTE: not in use yet. The classes in ``factorisation.py`` and ``helpers.py`` are going to be replaced step by step.
 """
 
 from dataclasses import dataclass
@@ -60,6 +58,19 @@ class MonomialFactor:
 
 
 Factor = Union[ScalarFactor, MonomialFactor]
+
+
+@dataclass(frozen=True, slots=True)
+class Factors:
+    """all unique factors of a factorisation
+
+    Attributes:
+        scalar_factors: includes the scalar factors of all monomial factors
+        monomial_factors: the products of multiple scalar factors
+    """
+
+    scalar_factors: Tuple[ScalarFactor, ...]
+    monomial_factors: Tuple[MonomialFactor, ...]
 
 
 @dataclass(frozen=True, slots=True)
