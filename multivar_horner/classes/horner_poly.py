@@ -4,7 +4,7 @@ import pickle
 import re
 import tempfile
 from pathlib import Path
-from typing import Callable, Tuple, Type, Union
+from typing import Callable, Literal, Tuple, Type, Union
 
 import numpy as np
 
@@ -34,6 +34,8 @@ from multivar_horner.global_settings import (
     DEFAULT_COEFF_FMT_STR,
     DEFAULT_FACTOR_FMT_STR,
     FLOAT_DTYPE,
+    TYPE_2D_INT,
+    TYPE_COEFFICIENTS,
     TYPE_COMPLEX_QUERY,
     TYPE_QUERY,
     UINT_DTYPE,
@@ -60,6 +62,18 @@ class HornerMultivarPolynomial(AbstractPolynomial):
     When there is no C compiler installed, the fallback option is encoding the required instructions
     in numpy arrays (here referred to as "recipes"),
     which can be processed by (``numba``) just in time compiled functions.
+
+    Example:
+        Evaluate ``p(x) = 5 + x_1^3 x_2 + 2 x_1^2 x_3 + 3 x_1 x_2 x_3``:
+
+        >>> from multivar_horner import HornerMultivarPolynomial
+        >>> coefficients = [5.0, 1.0, 2.0, 3.0]
+        >>> exponents = [[0, 0, 0], [3, 1, 0], [2, 0, 1], [1, 1, 1]]
+        >>> p = HornerMultivarPolynomial(coefficients, exponents)
+        >>> print(p([-2.0, 3.0, 1.0]))
+        -29.0
+        >>> p([[-2.0, 3.0, 1.0], [1.0, 1.0, 1.0]])
+        array([-29.,  11.])
 
     Args:
         coefficients: list or ndarray of numbers with shape (N,) or (N,1)
@@ -160,8 +174,8 @@ class HornerMultivarPolynomial(AbstractPolynomial):
     # FIXME: creates duplicate entries in Sphinx autodoc
     def __init__(
         self,
-        coefficients,
-        exponents,
+        coefficients: TYPE_COEFFICIENTS,
+        exponents: TYPE_2D_INT,
         *,
         rectify_input: bool = True,
         compute_representation: bool = False,
@@ -247,7 +261,7 @@ class HornerMultivarPolynomial(AbstractPolynomial):
                 self._use_c_eval = False
                 self._compile_recipes()
 
-    def _compute_factorisation(self):
+    def _compute_factorisation(self) -> None:
         # do not compute the factorisation when it is already present
         try:
             self.factorisation
@@ -438,7 +452,7 @@ class HornerMultivarPolynomial(AbstractPolynomial):
         # use numpy+Numba recipe evaluation as fallback
         # input type and shape should always be validated.
         #   otherwise the numba jit compiled functions may fail with cryptic error messages
-        validate_query_point(x, self.dim)
+        x_arr = validate_query_point(x, self.dim)
 
         if self._use_c_eval:
             try:
@@ -447,9 +461,9 @@ class HornerMultivarPolynomial(AbstractPolynomial):
                 self._print(exc)
                 self._use_c_eval = False
             else:
-                return self._eval_c(x)
+                return self._eval_c(x_arr)
 
-        return self._eval_recipe(x, dtype=FLOAT_DTYPE)
+        return self._eval_recipe(x_arr, dtype=FLOAT_DTYPE)
 
     def eval_complex(
         self, x: TYPE_COMPLEX_QUERY, *, rectify_input: bool = True
@@ -474,8 +488,8 @@ class HornerMultivarPolynomial(AbstractPolynomial):
         """
         if rectify_input:
             x = rectify_query_point(x, dtype=COMPLEX_DTYPE)
-        validate_query_point(x, self.dim, dtype=COMPLEX_DTYPE)
-        return self._eval_recipe(x, dtype=COMPLEX_DTYPE)
+        x_arr = validate_query_point(x, self.dim, dtype=COMPLEX_DTYPE)
+        return self._eval_recipe(x_arr, dtype=COMPLEX_DTYPE)
 
     def _eval_recipe(self, x: np.ndarray, dtype: Type):
         """computes the value of the polynomial at one or multiple query points x
@@ -576,7 +590,10 @@ class HornerMultivarPolynomial(AbstractPolynomial):
         """computes the values of all polynomials at all query points (rows of x) with a single C call"""
         self._ensure_compiled()
         # the C function requires plain, gapless arrays (e.g. no transposed or sliced views)
-        requirements = ("C_CONTIGUOUS", "ALIGNED")
+        requirements: Tuple[Literal["C_CONTIGUOUS"], Literal["ALIGNED"]] = (
+            "C_CONTIGUOUS",
+            "ALIGNED",
+        )
         x = np.require(x, dtype=FLOAT_DTYPE, requirements=requirements)
         coefficients_t = np.require(
             coefficients.T, dtype=FLOAT_DTYPE, requirements=requirements
@@ -677,6 +694,18 @@ class HornerMultivarPolynomialOpt(HornerMultivarPolynomial):
 
     * the search does not consider that factors which occur more than once are only being computed once.
         ``num_ops`` can hence be higher than with the default approach in some cases.
+
+    Example:
+        Find an optimal Horner factorisation for ``p(x) = 5 + x_1^3 x_2 + 2 x_1^2 x_3 + 3 x_1 x_2 x_3``:
+
+        >>> from multivar_horner import HornerMultivarPolynomialOpt
+        >>> coefficients = [5.0, 1.0, 2.0, 3.0]
+        >>> exponents = [[0, 0, 0], [3, 1, 0], [2, 0, 1], [1, 1, 1]]
+        >>> p = HornerMultivarPolynomialOpt(coefficients, exponents)
+        >>> print(p([-2.0, 3.0, 1.0]))
+        -29.0
+        >>> print(p.num_ops)
+        7
     """
 
     # NOTE: without this, unknown attributes could be set, e.g. when loading exports of incompatible versions

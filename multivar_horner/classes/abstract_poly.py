@@ -72,11 +72,13 @@ class AbstractPolynomial(ABC):
             coefficients, exponents = rectify_construction_parameters(
                 coefficients, exponents
             )
-        validate_construction_parameters(coefficients, exponents)
+        validated_coefficients, validated_exponents = validate_construction_parameters(
+            coefficients, exponents
+        )
         # NOTE: copy the input. Otherwise modifying the given arrays later on would change this polynomial,
         # and the exponents would not match the (cached) evaluation instructions any more
-        self.coefficients: np.ndarray = np.array(coefficients)
-        self.exponents: np.ndarray = np.array(exponents)
+        self.coefficients: np.ndarray = np.array(validated_coefficients)
+        self.exponents: np.ndarray = np.array(validated_exponents)
 
         self.num_monomials: int = self.exponents.shape[0]
         self.dim: int = self.exponents.shape[1]
@@ -125,8 +127,14 @@ class AbstractPolynomial(ABC):
     def __repr__(self):
         return self.representation
 
-    def __call__(self, *args, **kwargs) -> Union[float, np.ndarray]:
-        return self.eval(*args, **kwargs)
+    def __call__(
+        self,
+        x: TYPE_QUERY,
+        *,
+        rectify_input: bool = True,
+    ) -> Union[float, np.ndarray]:
+        """evaluates the polynomial at query point(s) x (alias for :meth:`eval`)"""
+        return self.eval(x, rectify_input=rectify_input)
 
     def __hash__(self):
         """
@@ -291,9 +299,9 @@ class AbstractPolynomial(ABC):
         if rectify_input:
             coefficients = rectify_coefficients(coefficients, self.num_monomials)
 
-        validate_coefficients(coefficients)
+        validated_coefficients = validate_coefficients(coefficients)
 
-        validate_num_coefficients(coefficients, self.num_monomials)
+        validate_num_coefficients(validated_coefficients, self.num_monomials)
 
         if in_place:
             updated_poly = self
@@ -306,7 +314,7 @@ class AbstractPolynomial(ABC):
         updated_poly.compute_representation = compute_representation
 
         # NOTE: modifying the given array later on must not change the polynomial
-        updated_poly.coefficients = np.array(coefficients)
+        updated_poly.coefficients = np.array(validated_coefficients)
         updated_poly.compute_string_representation(
             coeff_fmt_str=coeff_fmt_str, factor_fmt_str=factor_fmt_str
         )
