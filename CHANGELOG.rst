@@ -30,6 +30,7 @@ internal:
 * The generated C functions changed. Cached C evaluators of earlier versions are not reused,
   but compiled again once.
 * Run the macOS tests in a separate, manual workflow.
+* Test properties which every factorisation must fulfil, independent of the heuristic in use.
 
 
 3.3.0 (2026-12-28)
