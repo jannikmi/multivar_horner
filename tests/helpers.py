@@ -203,3 +203,20 @@ def max_rounding_error(poly: AbstractPolynomial, magnitude: Fraction) -> Fractio
     n = 2 * int(poly.total_degree) + poly.num_monomials
     unit_roundoff = Fraction(1, 2**53)
     return n * unit_roundoff / (1 - n * unit_roundoff) * magnitude
+
+
+def check_numerical_errors(poly: AbstractPolynomial, x, values: dict) -> Fraction:
+    """asserts that the errors of all values computed for the query point x are within the limit
+
+    :param values: the computed values by the name of the evaluation method
+    :return: the exact value of the polynomial
+    """
+    expected, magnitude = eval_exact(x, poly.coefficients, poly.exponents)
+    limit = max_rounding_error(poly, magnitude)
+    for name, value in values.items():
+        error = numerical_error(value, expected)
+        assert error <= limit, (
+            f"{name}: p({x}) = {value}, expected {float(expected)}, "
+            f"error {float(error):.2e} > {float(limit):.2e}"
+        )
+    return expected

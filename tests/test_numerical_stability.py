@@ -12,9 +12,8 @@ from multivar_horner import HornerMultivarPolynomial, MultivarPolynomial
 from multivar_horner.global_settings import FLOAT_DTYPE
 from tests.helpers import (
     all_possible_exponents,
+    check_numerical_errors,
     eval_exact,
-    max_rounding_error,
-    numerical_error,
 )
 
 NUM_POINTS = 5
@@ -43,17 +42,12 @@ def check_all_evaluations(coefficients, exponents, points):
         "horner C": poly_horner._eval_c,
         "horner recipe": lambda x: poly_horner._eval_recipe(x, dtype=FLOAT_DTYPE),
     }
-    ground_truth = [eval_exact(x, poly.coefficients, exponents) for x in points]
+    values = {}
     for name, evaluate in methods.items():
-        single = [evaluate(x) for x in points]
-        for mode, values in (("single", single), ("many", evaluate(points))):
-            for x, value, (expected, magnitude) in zip(points, values, ground_truth):
-                error = numerical_error(value, expected)
-                limit = max_rounding_error(poly, magnitude)
-                assert error <= limit, (
-                    f"{name} ({mode}): p({x}) = {value}, expected {float(expected)}, "
-                    f"error {float(error):.2e} > {float(limit):.2e}"
-                )
+        values[f"{name} (single)"] = [evaluate(x) for x in points]
+        values[f"{name} (many)"] = evaluate(points)
+    for i, x in enumerate(points):
+        check_numerical_errors(poly, x, {name: v[i] for name, v in values.items()})
 
 
 def test_exact_evaluation():
@@ -74,11 +68,10 @@ def test_limit_detects_small_deviations():
     coefficients = rng.uniform(-1, 1, 30)
     x = rng.uniform(-1, 1, 3)
     poly = MultivarPolynomial(coefficients, exponents, rectify_input=True)
-    expected, magnitude = eval_exact(x, coefficients, exponents)
+    _, magnitude = eval_exact(x, coefficients, exponents)
     deviating_value = poly.eval(x) + 1e-13 * float(magnitude)
-    assert numerical_error(deviating_value, expected) > max_rounding_error(
-        poly, magnitude
-    )
+    with pytest.raises(AssertionError):
+        check_numerical_errors(poly, x, {"deviating": deviating_value})
 
 
 @pytest.mark.parametrize(
