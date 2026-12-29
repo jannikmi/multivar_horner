@@ -5,6 +5,8 @@ import numpy as np
 from multivar_horner.classes.horner_poly import AbstractPolynomial
 from multivar_horner.global_settings import (
     COMPLEX_DTYPE,
+    DEFAULT_COEFF_FMT_STR,
+    DEFAULT_FACTOR_FMT_STR,
     TYPE_2D_INT,
     TYPE_COEFFICIENTS,
     TYPE_QUERY,
@@ -44,6 +46,8 @@ class MultivarPolynomial(AbstractPolynomial):
             whether to compute a string representation of the polynomial
         verbose: bool, default=False
             whether to print status statements
+        coeff_fmt_str: the format of the coefficients in the string representation
+        factor_fmt_str: the format of the factors in the string representation
 
     Attributes:
         num_monomials: the amount of coefficients/monomials N of the polynomial
@@ -59,18 +63,19 @@ class MultivarPolynomial(AbstractPolynomial):
         TypeError: if coefficients or exponents are not given as ndarrays
             of the required dtype
         ValueError: if coefficients or exponents do not have the required shape or
-            do not fulfill the other requirements or ``rectify_input=True`` and there are negative exponents
+            do not fulfill the other requirements or ``rectify_input=True`` and there are negative or fractional exponents
     """
 
     def __init__(
         self,
         coefficients: TYPE_COEFFICIENTS,
         exponents: TYPE_2D_INT,
+        *,
         rectify_input: bool = False,
         compute_representation: bool = False,
         verbose: bool = False,
-        *args,
-        **kwargs,
+        coeff_fmt_str: str = DEFAULT_COEFF_FMT_STR,
+        factor_fmt_str: str = DEFAULT_FACTOR_FMT_STR,
     ):
         super().__init__(
             coefficients, exponents, rectify_input, compute_representation, verbose
@@ -79,14 +84,12 @@ class MultivarPolynomial(AbstractPolynomial):
         # NOTE: count the number of multiplications of the representation
         # not the actual amount of operations required by the naive evaluation with numpy arrays
         self.num_ops = count_num_ops_naive(self.exponents)
-        self.compute_string_representation(*args, **kwargs)
+        self.compute_string_representation(coeff_fmt_str, factor_fmt_str)
 
     def compute_string_representation(
         self,
-        coeff_fmt_str: str = "{:.2}",
-        factor_fmt_str: str = "x_{dim}^{exp}",
-        *args,
-        **kwargs,
+        coeff_fmt_str: str = DEFAULT_COEFF_FMT_STR,
+        factor_fmt_str: str = DEFAULT_FACTOR_FMT_STR,
     ) -> str:
         representation = "[#ops={}] p(x)".format(self.num_ops)
         if self.compute_representation:

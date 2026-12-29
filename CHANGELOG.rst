@@ -6,6 +6,13 @@ __________
 
 breaking:
 
+* Polynomials are only equal (``==``) if their coefficients are equal as well. Previously only
+  the exponents were compared, so that e.g. sets and dictionaries treated polynomials with
+  different coefficients as the same. The hash value still only depends on the exponents.
+* Unknown arguments raise a ``TypeError`` instead of being ignored, e.g. misspelled options, the
+  ``validate_input`` option removed earlier, or ``keep_tree`` for ``MultivarPolynomial``.
+* All options of the polynomial classes, ``get_partial_derivative()`` and ``get_gradient()``
+  must be given as keyword arguments, e.g. ``rectify_input=True``.
 * ``change_coefficients()`` raises a ``ValueError`` instead of an ``AssertionError`` if the
   amount of coefficients does not match the exponents.
 * Store the cached evaluation instructions in the cache directory of the user, e.g.
@@ -14,6 +21,11 @@ breaking:
   being used if the default is not writable. ``global_settings.PATH2CACHE`` has been removed.
   Files cached by earlier versions (``eval_poly_*`` and ``numpy_recipe_*``) are not used any
   more and can be deleted.
+* ``get_partial_derivative()`` raises a ``ValueError`` instead of an ``AssertionError`` for
+  invalid dimensions.
+* ``rectify_input=True`` raises a ``ValueError`` for exponents which are not integers or too
+  large, instead of silently changing their values (e.g. ``1.5`` to ``1``). Integers given as
+  floats (e.g. ``2.0``) are still being converted.
 * ``str(factorisation_tree)`` returns the structure of the tree instead of a formula. Use
   ``compute_string_representation()`` of the polynomial for obtaining the formula.
 * Replace the class attribute ``root_class`` of the Horner polynomials with

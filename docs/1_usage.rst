@@ -100,6 +100,10 @@ when its factorisation tree should be kept after the factorisation process
 
 .. note::
 
+    all options must be given as keyword arguments. Unknown options raise a ``TypeError``
+
+.. note::
+
     the instructions for evaluating a Horner factorised polynomial are being cached and reused.
     ``keep_tree=True`` and ``compute_representation=True`` however always require computing the factorisation,
     which can be expensive (especially for ``HornerMultivarPolynomialOpt``).
@@ -449,6 +453,19 @@ The factors of a Horner factorisation are computed only once per query point and
 This also works with ``MultivarPolynomial`` and for complex query points.
 
 
+comparing polynomials
+---------------------
+
+polynomials are equal if they are instances of the same class and have the same exponents and coefficients.
+The order of the monomials matters:
+
+.. code-block:: python
+
+    polynomial == polynomial.change_coefficients(
+        new_coefficients, rectify_input=True
+    )  # False
+
+
 evaluating a polynomial at complex query points
 -----------------------------------------------
 
@@ -473,7 +490,7 @@ computing the partial derivative of a polynomial
 
 .. note::
 
-    all given additional arguments will be passed to the constructor of the derivative polynomial
+    all given additional keyword arguments will be passed to the constructor of the derivative polynomial
 
 
 .. note::
@@ -499,7 +516,7 @@ computing the gradient of a polynomial
 
 .. note::
 
-    all given additional arguments will be passed to the constructor of the derivative polynomials
+    all given additional keyword arguments will be passed to the constructor of the derivative polynomials
 
 
 

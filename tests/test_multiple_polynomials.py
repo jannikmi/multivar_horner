@@ -76,7 +76,9 @@ def test_single_column_stays_scalar_and_1d(backend):
 def test_multiple_polynomials_single_and_many_points(backend, k, dtype):
     mode, poly_class = backend
     coeffs = COEFFS_2D[:, :k].copy()
-    poly = poly_class(coeffs, EXPONENTS, compute_representation=True, keep_tree=True)
+    # the canonical form has no factorisation tree
+    kwargs = {} if mode == "canonical" else {"keep_tree": True}
+    poly = poly_class(coeffs, EXPONENTS, compute_representation=True, **kwargs)
     if mode in ("c", "recipe"):
         assert poly.use_c_eval == (mode == "c")
     assert poly.num_polynomials == k
@@ -383,6 +385,5 @@ def test_string_representation(poly_class, k, expected, monkeypatch, tmp_path):
         exponents,
         rectify_input=True,
         compute_representation=True,
-        keep_tree=True,
     )
     assert str(poly) == expected

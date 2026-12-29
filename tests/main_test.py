@@ -28,6 +28,9 @@ DEFAULT_CONSTR_KWARGS = {
     "rectify_input": True,
     "compute_representation": True,
     "verbose": True,
+}
+HORNER_CONSTR_KWARGS = {
+    **DEFAULT_CONSTR_KWARGS,
     "store_c_instr": True,
     "store_numpy_recipe": True,
 }
@@ -38,6 +41,7 @@ class PerClassTestRegular(unittest.TestCase):
     # test cases testing a single polynomial class
     # inheritance used to change test class
     class2test = MultivarPolynomial
+    constr_kwargs = DEFAULT_CONSTR_KWARGS
 
     def test_construction_basic(self):
         """
@@ -72,7 +76,6 @@ class PerClassTestRegular(unittest.TestCase):
             exponents,
             rectify_input=True,
             compute_representation=True,
-            keep_tree=True,
         )
         # the data structures should be stored as the desired numpy array
         np.array_equal(p3.coefficients, coeffs_np)
@@ -92,8 +95,6 @@ class PerClassTestRegular(unittest.TestCase):
 
     def test_eval_api(self):
         print("\nTESTING EVALUATION API...")
-        keys = ["rectify_input", "validate_input"]
-        vals = [True, False]
         max_dim = 3
         degree_range = range(1, 4)
         exponents = np.array(
@@ -102,10 +103,10 @@ class PerClassTestRegular(unittest.TestCase):
         coeffs = np.random.rand(exponents.shape[0])
         X = np.random.rand(NR_TEST_POLYNOMIALS, max_dim)
         p_ref = naive_eval_reference(X, exponents, coeffs)
-        for kwargs in [
-            dict(zip(keys, tf)) for tf in itertools.product(*[vals] * len(keys))
-        ]:
-            p_mv = vectorize(self.class2test(coeffs[:, None], exponents, **kwargs))
+        for rectify_input in [True, False]:
+            p_mv = vectorize(
+                self.class2test(coeffs[:, None], exponents, rectify_input=rectify_input)
+            )
             assert np.allclose(p_ref, p_mv(X))
 
         print("OK.\n")
@@ -148,7 +149,7 @@ class PerClassTestRegular(unittest.TestCase):
         def cmp_value_fct(inp):
             coeff, exp, x = inp
             x = np.array(x).T
-            poly = cls(coeff, exp, **DEFAULT_CONSTR_KWARGS)
+            poly = cls(coeff, exp, **self.constr_kwargs)
             print(cls, poly)
             res = poly(x, rectify_input=True)
             return res
@@ -214,7 +215,7 @@ class PerClassTestRegular(unittest.TestCase):
             print("\n")
             coeffs1, exp, x, coeffs2 = inp
             print(x)
-            poly = cls(coeffs1, exp, **DEFAULT_CONSTR_KWARGS)
+            poly = cls(coeffs1, exp, **self.constr_kwargs)
             print(poly)
             poly = poly.change_coefficients(
                 coeffs2,
@@ -238,7 +239,7 @@ class PerClassTestRegular(unittest.TestCase):
         def cmp_value_fct(inp):
             coeff, exp, x = inp
             x = np.array(x, dtype=COMPLEX_DTYPE).T
-            poly = cls(coeff, exp, **DEFAULT_CONSTR_KWARGS)
+            poly = cls(coeff, exp, **self.constr_kwargs)
             print(cls, poly)
             res = poly.eval_complex(x)
             return res
@@ -249,6 +250,7 @@ class PerClassTestRegular(unittest.TestCase):
 
 class PerClassTestHorner(PerClassTestRegular):
     class2test = HornerMultivarPolynomial
+    constr_kwargs = HORNER_CONSTR_KWARGS
 
     def test_c_eval(self):
         print("\nTESTING C INSTRUCTION EVALUATION CASES (HORNER)...")
@@ -257,7 +259,7 @@ class PerClassTestHorner(PerClassTestRegular):
         def cmp_value_fct(inp):
             coeff, exp, x = inp
             x = np.array(x).T
-            poly = cls(coeff, exp, **DEFAULT_CONSTR_KWARGS)
+            poly = cls(coeff, exp, **self.constr_kwargs)
             print(cls, poly)
             res = poly._eval_c(x)
             return res
@@ -273,7 +275,7 @@ class PerClassTestHorner(PerClassTestRegular):
         def cmp_value_fct(inp):
             coeff, exp, x = inp
             x = np.array(x).T
-            poly = cls(coeff, exp, **DEFAULT_CONSTR_KWARGS)
+            poly = cls(coeff, exp, **self.constr_kwargs)
             print(cls, poly)
             res = poly._eval_recipe(x, dtype=FLOAT_DTYPE)
             return res
@@ -284,3 +286,4 @@ class PerClassTestHorner(PerClassTestRegular):
 
 class PerClassTestOptimal(PerClassTestRegular):
     class2test = HornerMultivarPolynomialOpt
+    constr_kwargs = HORNER_CONSTR_KWARGS
