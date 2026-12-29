@@ -47,7 +47,7 @@ To represent polynomials this package requires the coefficients and the exponent
 
 .. note::
 
-    by default the Numba jit compiled functions require these data types and shapes
+    by default the compiled functions require these data types and shapes
 
 
 

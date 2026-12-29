@@ -11,9 +11,9 @@ For an explanation of multivariate Horner factorisations and the terminology use
 
 A given input polynomial in canonical form (or normal form) is being factorised according to the greedy heuristic described in :cite:`ceberio2004greedy` with some additional computational tweaks.
 The resulting Horner factorisation requires less operations for evaluation and is being computed by growing a "Horner Factorisation Tree".
-When the polynomial is fully factorized (= all leaves cannot be factorised any more), a computational "recipe" for evaluating the polynomial is being compiled.
-This "recipe" (stored internally as ``numpy`` arrays) enables computationally efficient evaluation.
-``Numba`` just in time compiled functions operating on the ``numpy`` arrays make this fast.
+When the polynomial is fully factorized (= all leaves cannot be factorised any more), the instructions for evaluating the polynomial are being compiled to C.
+Without a C compiler, and for complex query points, a computational "recipe" (stored internally as ``numpy`` arrays) is being used instead.
+``Numba`` just in time compiled functions operating on these arrays make this fast.
 All factors appearing in the factorisation are being evaluated only once (reusing computed values).
 
 **Pros:**
@@ -43,9 +43,10 @@ Also see:
 Dependencies
 ------------
 
-``python>=3.6``,
-``numpy>=1.16``,
-``numba>=0.48``
+``python>=3.12``,
+``numpy>=2.2``
+and optionally ``numba>=0.64`` (extra ``numba``).
+The evaluation uses a C compiler (``gcc`` or ``cc``) by default, see :ref:`installation <installation>`.
 
 
 

@@ -8,7 +8,7 @@ multivar_horner
 
 
 
-a python package implementing a multivariate `Horner scheme ("Horner's method", "Horner's rule") <https://en.wikipedia.org/wiki/Horner%27s_method>`__:cite:`horner1819xxi` for efficiently evaluating multivariate polynomials.
+Fast and numerically stable evaluation of multivariate polynomials in Python, using a multivariate `Horner scheme ("Horner's method", "Horner's rule") <https://en.wikipedia.org/wiki/Horner%27s_method>`__:cite:`horner1819xxi`.
 
 .. toctree::
    :maxdepth: 2
