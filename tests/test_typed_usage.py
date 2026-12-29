@@ -31,6 +31,8 @@ def test_accepted_construction_input() -> None:
         HornerMultivarPolynomial([Fraction(5), Fraction(1)], EXPONENTS),
         HornerMultivarPolynomial([[Fraction(5)], [Fraction(1)]], EXPONENTS),
         HornerMultivarPolynomial(MIXED_NUMBERS, EXPONENTS),
+        HornerMultivarPolynomial([Fraction(5), 1], EXPONENTS),
+        HornerMultivarPolynomial([[5.0], [1]], [[0.0, 0], [3, 1]]),
         HornerMultivarPolynomial(
             COEFFICIENTS, [[Fraction(0), Fraction(0)], [Fraction(3), Fraction(1)]]
         ),
@@ -49,6 +51,10 @@ def test_accepted_query_points() -> None:
     assert polynomial([Fraction(2), Fraction(1)]) == 13.0
     assert polynomial.eval(np.array(point)) == 13.0
     assert np.all(polynomial([np.array(point), np.array(point)]) == 13.0)
+    # literals with mixed types
+    assert np.all(polynomial([[2.0, 1], [2, 1]]) == 13.0)
+    assert np.all(polynomial([np.array(point), [2.0, 1]]) == 13.0)
+    assert np.all(polynomial.eval_complex([[2.0 + 0.0j, 1], [2, 1.0]]) == 13.0)
     assert polynomial.eval_complex(point) == 13.0
     assert polynomial.eval_complex((2.0 + 0.0j, 1.0 + 0.0j)) == 13.0
 
@@ -65,18 +71,18 @@ def test_rejected_input() -> None:
     with pytest.raises(TypeError):
         HornerMultivarPolynomial("51", EXPONENTS)  # type: ignore[arg-type]
     with pytest.raises(TypeError):
-        HornerMultivarPolynomial(["5", "1"], EXPONENTS)  # type: ignore[arg-type]
+        HornerMultivarPolynomial(["5", "1"], EXPONENTS)  # type: ignore[list-item]
     with pytest.raises(TypeError):
-        HornerMultivarPolynomial([5.0j, 1.0], EXPONENTS)  # type: ignore[arg-type]
+        HornerMultivarPolynomial([5.0j, 1.0], EXPONENTS)  # type: ignore[list-item]
     with pytest.raises(TypeError):
-        HornerMultivarPolynomial(COEFFICIENTS, [["0", "0"], ["3", "1"]])  # type: ignore[arg-type]
+        HornerMultivarPolynomial(COEFFICIENTS, [["0", "0"], ["3", "1"]])  # type: ignore[list-item]
     polynomial = HornerMultivarPolynomial(COEFFICIENTS, EXPONENTS)
     with pytest.raises(ValueError):
         polynomial.change_coefficients(5.0)  # type: ignore[arg-type]
     with pytest.raises(TypeError):
         polynomial("21")  # type: ignore[arg-type]
     with pytest.raises(TypeError):
-        polynomial([2.0j, 1.0])  # type: ignore[arg-type]
+        polynomial([2.0j, 1.0])  # type: ignore[list-item]
     with pytest.raises(TypeError):
         polynomial.eval_complex("21")  # type: ignore[arg-type]
 

@@ -27,10 +27,10 @@ class SupportsArray(Protocol):
 # NOTE: `numpy.typing.ArrayLike` also includes strings and complex numbers, but no fractions
 TYPE_REAL = Union[float, Fraction, numpy.integer, numpy.floating]
 TYPE_COMPLEX = Union[TYPE_REAL, complex, numpy.complexfloating]
+# NOTE: a union of multiple sequence types would not work for literals with mixed types, e.g. [[0.5, 1], [2, 3]].
+# mypy then infers `list[object]`
 TYPE_COEFFICIENTS = Union[
-    SupportsArray,
-    Sequence[Union[TYPE_REAL, SupportsArray]],
-    Sequence[Sequence[TYPE_REAL]],
+    SupportsArray, Sequence[Union[TYPE_REAL, SupportsArray, Sequence[TYPE_REAL]]]
 ]
 # exponents given as floats are accepted if they are integers, e.g. 2.0
 TYPE_EXPONENTS = TYPE_COEFFICIENTS
@@ -39,8 +39,7 @@ TYPE_QUERY = Union[TYPE_REAL, TYPE_COEFFICIENTS]
 TYPE_COMPLEX_QUERY = Union[
     TYPE_COMPLEX,
     SupportsArray,
-    Sequence[Union[TYPE_COMPLEX, SupportsArray]],
-    Sequence[Sequence[TYPE_COMPLEX]],
+    Sequence[Union[TYPE_COMPLEX, SupportsArray, Sequence[TYPE_COMPLEX]]],
 ]
 
 DEFAULT_PICKLE_FILE_NAME = "multivar_polynomial.pickle"
