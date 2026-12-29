@@ -36,9 +36,79 @@ multivar_horner
     :target: https://github.com/psf/black
 
 
-``multivar_horner`` is a python package implementing a multivariate
-`Horner scheme ("Horner's method", "Horner's rule") <https://en.wikipedia.org/wiki/Horner%27s_method>`__
-for efficiently evaluating multivariate polynomials.
+Fast and numerically stable evaluation of multivariate polynomials in Python.
+
+``multivar_horner`` takes the coefficients and exponents of a polynomial in any number of variables and
+rewrites it with a multivariate `Horner scheme ("Horner's method", "Horner's rule") <https://en.wikipedia.org/wiki/Horner%27s_method>`__.
+The result requires fewer operations, which makes the evaluation faster and reduces rounding errors.
+The evaluation is compiled to C, or just in time with Numba.
+
+
+Quick start
+-----------
+
+.. code-block:: console
+
+    pip install multivar_horner
+
+
+.. code-block:: python
+
+    import numpy as np
+    from multivar_horner import HornerMultivarPolynomial
+
+    # p(x) = 5.0 + 1.0 x_1^3 x_2 + 2.0 x_1^2 x_3 + 3.0 x_1 x_2 x_3
+    # one row per monomial, one exponent column per variable
+    coefficients = np.array([[5.0], [1.0], [2.0], [3.0]], dtype=np.float64)
+    exponents = np.array([[0, 0, 0], [3, 1, 0], [2, 0, 1], [1, 1, 1]], dtype=np.uint32)
+
+    # finds p(x) = x_1 (x_1 (x_1 (1.0 x_2) + 2.0 x_3) + 3.0 x_2 x_3) + 5.0
+    # 7 instead of 10 multiplications
+    p = HornerMultivarPolynomial(coefficients, exponents)
+
+    p(np.array([-2.0, 3.0, 1.0]))  # -29.0
+
+    # evaluate many points at once: one row per point
+    p(np.array([[-2.0, 3.0, 1.0], [1.0, 1.0, 1.0]]))  # array([-29.,  11.])
+
+
+The input must have these data types and shapes.
+Pass ``rectify_input=True`` to convert other input, e.g. lists:
+
+.. code-block:: python
+
+    p = HornerMultivarPolynomial([5.0, 1.0], [[0, 0], [3, 1]], rectify_input=True)
+    p.eval([2.0, 1.0], rectify_input=True)  # 13.0
+
+
+By default the evaluation is compiled with a C compiler (``gcc`` or ``cc``).
+If none is installed, install Numba as well:
+
+.. code-block:: console
+
+    pip install "multivar_horner[numba]"
+
+
+When to use it
+--------------
+
+Finding the factorisation takes time once, every evaluation is faster afterwards.
+This package is a good fit if
+
+- the same polynomial is evaluated many times, e.g. for interpolation, surrogate models or simulations,
+- the polynomial has many monomials, variables or high degrees, or
+- the numerical error of the evaluation matters.
+
+It also supports `partial derivatives and gradients <https://multivar-horner.readthedocs.io/en/latest/1_usage.html#computing-the-partial-derivative-of-a-polynomial>`__,
+`complex query points <https://multivar-horner.readthedocs.io/en/latest/1_usage.html#evaluating-a-polynomial-at-complex-query-points>`__
+and `multiple polynomials with the same exponents <https://multivar-horner.readthedocs.io/en/latest/1_usage.html#evaluating-multiple-polynomials-with-the-same-exponents>`__.
+
+It is not a good fit for
+
+- small polynomials or only a few evaluations: the setup is not worth it. ``MultivarPolynomial`` evaluates
+  polynomials without factorising them,
+- polynomials in a single variable: ``numpy.polynomial`` is usually sufficient, or
+- symbolic computations, e.g. expanding or solving polynomials: use a computer algebra system like SymPy.
 
 
 Supported environments
@@ -58,40 +128,6 @@ Real evaluation uses a C compiler (``gcc`` or ``cc``) by default. Install
 is unavailable. Complex evaluation always uses the recipe backend.
 Compiled evaluator caches are platform-specific, so the same installation can
 be used safely on ARM64 and x86_64 systems without reusing incompatible binaries.
-
-
-Quick Guide:
-
-.. code-block:: console
-
-    pip install multivar_horner
-
-
-For efficiency this package is compiling the instructions required for polynomial evaluation to C by default.
-If you don't have a C compiler (``gcc`` or ``cc``) installed you also need to install numba for using an alternative method:
-
-.. code-block:: console
-
-    pip install multivar_horner[numba]
-
-
-Simple example:
-
-.. code-block:: python
-
-    import numpy as np
-    from multivar_horner import HornerMultivarPolynomial
-
-    # input parameters defining the polynomial
-    #   p(x) = 5.0 + 1.0 x_1^3 x_2^1 + 2.0 x_1^2 x_3^1 + 3.0 x_1^1 x_2^1 x_3^1
-    coefficients = np.array([[5.0], [1.0], [2.0], [3.0]], dtype=np.float64)
-    exponents = np.array([[0, 0, 0], [3, 1, 0], [2, 0, 1], [1, 1, 1]], dtype=np.uint32)
-
-    # [#ops=7] p(x) = x_1 (x_1 (x_1 (1.0 x_2) + 2.0 x_3) + 3.0 x_2 x_3) + 5.0
-    horner_polynomial = HornerMultivarPolynomial(coefficients, exponents)
-    x = np.array([-2.0, 3.0, 1.0], dtype=np.float64)
-    p_x = horner_polynomial(x)
-
 
 
 Also see:
