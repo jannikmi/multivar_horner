@@ -320,6 +320,43 @@ Without a C compiler ``numpy+numba`` evaluation will be used.
 
 
 
+converting exported polynomials of earlier versions
+---------------------------------------------------
+
+Horner polynomials which have been exported with ``keep_tree=True`` by version 3.3.0 or earlier can no longer be loaded.
+In order to convert them, store the coefficients and exponents with the earlier version:
+
+.. code-block:: python
+
+    import numpy as np
+    from multivar_horner import load_pickle
+
+    polynomial = load_pickle("polynomial.pickle")
+    np.savez(
+        "polynomial.npz",
+        coefficients=polynomial.coefficients,
+        exponents=polynomial.exponents,
+    )
+
+
+and construct the polynomial again with the current version:
+
+.. code-block:: python
+
+    import numpy as np
+    from multivar_horner import HornerMultivarPolynomial
+
+    data = np.load("polynomial.npz")
+    polynomial = HornerMultivarPolynomial(
+        data["coefficients"], data["exponents"], keep_tree=True
+    )
+    polynomial.export_pickle("polynomial.pickle")
+
+
+use the class ``HornerMultivarPolynomialOpt`` instead, if the exported polynomial has been an instance of this class.
+
+
+
 evaluating a polynomial
 -----------------------
 

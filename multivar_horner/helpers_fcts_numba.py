@@ -256,17 +256,3 @@ def compile_valid_options(
         else:
             # all higher exponents have a lower usage!
             break
-
-
-@njit(UINT(UINT, UINT, UINT_2D), cache=True)
-def count_usage(dim, exp, exponent_matrix):
-    """
-    :return: the amount of times a scalar factor appears in the monomials
-    """
-
-    usage_cnt = 0
-    for i in range(exponent_matrix.shape[0]):
-        if exponent_matrix[i, dim] >= exp:
-            usage_cnt += 1
-
-    return usage_cnt

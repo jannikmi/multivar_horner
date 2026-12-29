@@ -13,12 +13,17 @@ from multivar_horner.c_evaluation import (
     write_c_file,
 )
 from multivar_horner.classes.abstract_poly import AbstractPolynomial
-from multivar_horner.classes.factorisation import (
-    BasePolynomialNode,
-    HeuristicFactorisationRoot,
-    OptimalFactorisationRoot,
+from multivar_horner.classes.factorisation import find_optimal_factorisation
+from multivar_horner.classes.factorisation_data import Factors, Node
+from multivar_horner.classes.factorisation_processing import (
+    assign_addresses,
+    collect_factors,
+    compile_factors,
+    compile_tree,
+    get_representation,
+    get_root_address,
 )
-from multivar_horner.classes.helpers import FactorContainer
+from multivar_horner.classes.heuristic_factorisation import find_heuristic_factorisation
 from multivar_horner.global_settings import (
     BOOL_DTYPE,
     COMPLEX_DTYPE,
@@ -105,7 +110,7 @@ class HornerMultivarPolynomial(AbstractPolynomial):
             = the maximum l_infinity-norm of the exponent vectors of all monomials
 
         factorisation: a tuple of factorisation_tree and factor_container. s. below
-        factorisation_tree: the object oriented, recursive data structure representing the factorisation
+        factorisation_tree: the recursive data structure representing the factorisation
             (only if keep_tree=True)
         factor_container: the object containing all (unique) factors of the factorisation (only if keep_tree=True)
         root_value_idx: the index in the value array where the value of this polynomial
@@ -147,8 +152,10 @@ class HornerMultivarPolynomial(AbstractPolynomial):
         "ctype_coeff",
     ]
 
-    # the class used for finding a factorisation
-    root_class: Type[BasePolynomialNode] = HeuristicFactorisationRoot
+    # finds a factorisation for the given exponents
+    find_factorisation: Callable[[np.ndarray], Node] = staticmethod(
+        find_heuristic_factorisation
+    )
     # distinguishes the cache files of classes which find different factorisations
     _cache_file_tag: str = ""
 
@@ -250,25 +257,24 @@ class HornerMultivarPolynomial(AbstractPolynomial):
             pass
 
         self.print("computing factorisation...")
-        # NOTE: do NOT automatically create all scalar factors with exponent 1
-        # (they might be unused, since the polynomial must not actually depend on all variables)
-        factor_container = FactorContainer()
-        factorisation_tree: BasePolynomialNode = self.root_class(
-            self.exponents, factor_container
-        )
-        self.root_value_idx = factorisation_tree.value_idx
-        self.value_array_length = self.num_monomials + len(factor_container)
-        self.factorisation: Tuple[BasePolynomialNode, FactorContainer] = (
-            factorisation_tree,
-            factor_container,
+        tree = self.find_factorisation(self.exponents)
+        factors = collect_factors(tree)
+        self.factorisation: Tuple[Node, Factors] = (tree, factors)
+        self.root_value_idx = get_root_address(tree)
+        # NOTE: only the factors appearing in the factorisation require an address
+        # (e.g. the polynomial must not actually depend on all variables)
+        self.value_array_length = (
+            self.num_monomials
+            + len(factors.scalar_factors)
+            + len(factors.monomial_factors)
         )
 
     @property
-    def factorisation_tree(self) -> BasePolynomialNode:
+    def factorisation_tree(self) -> Node:
         return self.factorisation[0]
 
     @property
-    def factor_container(self) -> FactorContainer:
+    def factor_container(self) -> Factors:
         return self.factorisation[1]
 
     def compute_string_representation(
@@ -288,10 +294,10 @@ class HornerMultivarPolynomial(AbstractPolynomial):
         else:
             coefficients = self._get_coefficient_matrix()
             parts = [
-                tree.get_string_representation(
-                    coefficients[:, j : j + 1], coeff_fmt_str, factor_fmt_str
+                get_representation(
+                    tree, [coeff_fmt_str.format(c) for c in column], factor_fmt_str
                 )
-                for j in range(coefficients.shape[1])
+                for column in coefficients.T
             ]
             repre += " = " + join_representations(parts)
             # exponentiation with 1 won't cause an operation in this representation
@@ -334,34 +340,16 @@ class HornerMultivarPolynomial(AbstractPolynomial):
 
         # for compiling the recipes the factorisation must be computed first
         self._compute_factorisation()
+        tree, factors = self.factorisation
         # the values of the factors are being stored after the coefficients
-        # start the address assignment with the correct offset
-        value_idx = self.num_monomials
-
-        # compile the recipes for computing the value of all factors
-        copy_recipe = []  # skip computing factors with exp 1, just copy x value
-        scalar_recipe = []
-        monomial_recipe = []
-
-        # -> IMPORTANT: value idx assignment must happen first for the scalar factors
-        for scalar_factor in self.factor_container.scalar_factors:
-            scalar_factor.value_idx = value_idx
-            value_idx += 1
-            copy_instr, scalar_instr = scalar_factor.get_recipe()
-            copy_recipe += copy_instr
-            scalar_recipe += scalar_instr
-
-        for monomial_factor in self.factor_container.monomial_factors:
-            monomial_factor.value_idx = value_idx
-            value_idx += 1
-            monomial_factor.factorisation_idxs = [
-                f.value_idx for f in monomial_factor.scalar_factors
-            ]
-            monomial_instr = monomial_factor.get_recipe()
-            monomial_recipe += monomial_instr
-
+        addresses = assign_addresses(factors, first_address=self.num_monomials)
+        copy_recipe, scalar_recipe, monomial_recipe = compile_factors(
+            factors, addresses
+        )
         # compile the recipe for evaluating the Horner factorisation tree
-        tree_recipe, tree_ops = self.factorisation_tree.get_recipe()
+        tree_instructions = compile_tree(tree, addresses)
+        tree_recipe = [(target, source) for target, source, _ in tree_instructions]
+        tree_ops = [operation for _, _, operation in tree_instructions]
         # convert the recipes into the data types expected by the jit compiled functions
         # and store them
         tree_ops = np.array(tree_ops, dtype=BOOL_DTYPE)
@@ -664,5 +652,5 @@ class HornerMultivarPolynomialOpt(HornerMultivarPolynomial):
         ``num_ops`` can hence be higher than with the default approach in some cases.
     """
 
-    root_class = OptimalFactorisationRoot
+    find_factorisation = staticmethod(find_optimal_factorisation)
     _cache_file_tag = "_opt"
