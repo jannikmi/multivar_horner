@@ -10,6 +10,8 @@ breaking:
   amount of coefficients does not match the exponents.
 * ``str(factorisation_tree)`` returns the structure of the tree instead of a formula. Use
   ``compute_string_representation()`` of the polynomial for obtaining the formula.
+* Replace the class attribute ``root_class`` of the Horner polynomials with
+  ``find_factorisation``, a function which returns the factorisation tree for given exponents.
 
 API:
 
