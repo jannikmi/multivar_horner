@@ -69,6 +69,16 @@ Changelog, Issues and Future Work
   Once an issue is created for an item, remove the item from the documentation.
 
 
+Benchmark Figures
+-----------------
+
+* The figures of the numerical error and the amount of operations in ``docs/_static/`` must be reproducible.
+  ``scripts/numerical_stability.py`` describes how to generate them.
+* The paper in ``paper/`` is a published record. Do not change its figures or its text when the benchmarks change.
+  It uses its own copies of the figures in ``paper/``. Do not refer to files in ``docs/_static/``,
+  since these get replaced.
+
+
 Releases
 --------
 
