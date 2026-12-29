@@ -11,10 +11,11 @@ from multivar_horner import (
 )
 from multivar_horner.cache import CACHE_DIR_ENV
 from multivar_horner.classes.factorisation import (
-    HeuristicFactorisationRoot,
     OptimalFactorisationRoot,
+    find_optimal_factorisation,
 )
-from multivar_horner.classes.helpers import FactorContainer
+from multivar_horner.classes.factorisation_data import MonomialFactor, PolynomialNode
+from multivar_horner.classes.heuristic_factorisation import find_heuristic_factorisation
 
 # x_1 + x_1 x_2 + x_1 x_2^2 = x_1 (1 + x_2 (1 + x_2))
 COEFFICIENTS = [1.0, 2.0, 3.0]
@@ -23,12 +24,16 @@ EXPONENTS = [[1, 0], [1, 1], [1, 2]]
 
 def count_multiplications(node) -> int:
     """the cost minimised by the search: factors occurring more than once are counted every time"""
-    if not node.has_children:
-        return int(np.sum(node.exponents))
-    child = node.get_child()
-    cost = int(child.factor.exponent) + count_multiplications(child.node1_fact)
-    if child.node2 is not None:
-        cost += count_multiplications(child.node2)
+    if isinstance(node, PolynomialNode):
+        factors = [m.factor for m in node.monomials if m.factor is not None]
+        return sum(
+            scalar.exponent
+            for f in factors
+            for scalar in (f.scalar_factors if isinstance(f, MonomialFactor) else [f])
+        )
+    cost = node.factor.exponent + count_multiplications(node.factorised)
+    if node.remainder is not None:
+        cost += count_multiplications(node.remainder)
     return cost
 
 
@@ -63,22 +68,22 @@ def test_search_finds_minimal_factorisation(dim, max_exp, num_monomials):
         idxs = rng.choice(len(all_monomials), num_monomials, replace=False)
         monomials = tuple(all_monomials[i] for i in idxs)
         exponents = np.array(monomials, dtype=np.uint32)
-        optimal = OptimalFactorisationRoot(exponents, FactorContainer())
-        heuristic = HeuristicFactorisationRoot(exponents, FactorContainer())
+        optimal = find_optimal_factorisation(exponents)
+        heuristic = find_heuristic_factorisation(exponents)
         cost = count_multiplications(optimal)
         assert cost == min_multiplications(monomials), monomials
-        assert cost == optimal.cost_estimate
+        assert cost == OptimalFactorisationRoot(exponents).cost_estimate
         assert cost <= count_multiplications(heuristic)
 
 
 @pytest.mark.parametrize(
-    "poly_class, root_class",
+    "poly_class, find_factorisation",
     [
-        (HornerMultivarPolynomial, HeuristicFactorisationRoot),
-        (HornerMultivarPolynomialOpt, OptimalFactorisationRoot),
+        (HornerMultivarPolynomial, find_heuristic_factorisation),
+        (HornerMultivarPolynomialOpt, find_optimal_factorisation),
     ],
 )
-def test_factorisation_algorithm(poly_class, root_class, monkeypatch, tmp_path):
+def test_factorisation_algorithm(poly_class, find_factorisation, monkeypatch, tmp_path):
     monkeypatch.setenv(CACHE_DIR_ENV, str(tmp_path))
     poly = poly_class(
         COEFFICIENTS,
@@ -87,7 +92,7 @@ def test_factorisation_algorithm(poly_class, root_class, monkeypatch, tmp_path):
         keep_tree=True,
         store_numpy_recipe=True,
     )
-    assert type(poly.factorisation_tree) is root_class
+    assert poly.factorisation_tree == find_factorisation(poly.exponents)
     assert poly.num_ops == 3
 
 

@@ -8,8 +8,14 @@ import tempfile
 from pathlib import Path
 from typing import Tuple
 
-from multivar_horner.classes.factorisation import BasePolynomialNode
-from multivar_horner.classes.helpers import FactorContainer
+from multivar_horner.classes.factorisation_data import Factors, Node
+from multivar_horner.classes.factorisation_processing import (
+    Addresses,
+    assign_addresses,
+    compile_tree,
+    get_root_address,
+)
+from multivar_horner.global_settings import ID_ADD
 
 if os.name == "nt":
     COMPILED_C_ENDING = ".dll"
@@ -87,48 +93,69 @@ def get_exported_functions(nr_coeffs: int, nr_dims: int, nr_factors: int) -> str
     )
 
 
+def get_factor_instructions(factors: Factors, addresses: Addresses) -> Tuple[str, int]:
+    """
+    Returns:
+        the C instructions for computing the values of all factors and the amount of multiplications
+    """
+    instr = ""
+    num_ops = 0
+    # NOTE: the scalar factors must be computed first, because the monomial factors depend on them
+    for scalar in factors.scalar_factors:
+        value = f"x[{scalar.dimension}]"
+        if scalar.exponent > 1:
+            value = f"pow({value},{scalar.exponent})"
+        instr += f"{FACTORS}[{addresses[scalar]}] = {value};\n"
+        # count exponentiations as exponent-1 multiplications
+        num_ops += scalar.exponent - 1
+    for monomial in factors.monomial_factors:
+        target = f"{FACTORS}[{addresses[monomial]}]"
+        first, *others = (addresses[scalar] for scalar in monomial.scalar_factors)
+        instr += f"{target} = {FACTORS}[{first}];\n"
+        for source in others:
+            instr += f"{target} *= {FACTORS}[{source}];\n"
+        num_ops += len(others)
+    return instr, num_ops
+
+
+def get_tree_instructions(tree: Node, addresses: Addresses) -> Tuple[str, int]:
+    """
+    Returns:
+        the C instructions for evaluating the factorisation tree and the amount of multiplications
+    """
+    lines = []
+    num_ops = 0
+    for target, source, operation in compile_tree(tree, addresses):
+        if operation == ID_ADD:
+            lines.append(f"{COEFFS}[{target}] += {COEFFS}[{source}];\n")
+        else:
+            lines.append(f"{COEFFS}[{target}] *= {FACTORS}[{source}];\n")
+            num_ops += 1
+    return "".join(lines), num_ops
+
+
 def write_c_file(
     nr_coeffs: int,
     nr_dims: int,
     path_out: Path,
-    factorisation: Tuple[BasePolynomialNode, FactorContainer],
+    factorisation: Tuple[Node, Factors],
     verbose: bool = False,
     *,
     source_required: bool = True,
 ) -> int:
-    tree, factor_container = factorisation
-
+    tree, factors = factorisation
+    # ATTENTION: different from the addresses used in the recipes!
+    addresses = assign_addresses(factors, first_address=0)
+    # NOTE: arrays of length 0 are not allowed in C
+    nr_factors = max(1, len(addresses))
+    factor_instr, num_factor_ops = get_factor_instructions(factors, addresses)
+    tree_instr, num_tree_ops = get_tree_instructions(tree, addresses)
     # count and return the required amount of multiplications
-    num_ops = 0
+    num_ops = num_factor_ops + num_tree_ops
+    # return the entry of the coefficient array corresponding to the root node of the factorisation tree
+    root_idx = get_root_address(tree)
 
     instr = "#include <math.h>\n#include <stddef.h>\n#include <string.h>\n"
-    # NOTE: the order of computing the values is important: scalar factors, monomial factors, tree
-    scalars = factor_container.scalar_factors
-    monomials = factor_container.monomial_factors
-    # NOTE: arrays of length 0 are not allowed in C
-    nr_factors = max(1, len(factor_container))
-
-    factor_instr = ""
-    idx: int = 0
-    # set the index of each factor in order to remember it for later reference
-    # ATTENTION: different from the ones used in the recipes!
-    for idx, scalar in enumerate(scalars):
-        scalar.value_idx = idx
-        factor_instr += scalar.get_instructions(FACTORS)
-        num_ops += scalar.num_ops
-    for monomial in monomials:
-        idx += 1
-        monomial.value_idx = idx
-        monomial.factorisation_idxs = [f.value_idx for f in monomial.scalar_factors]
-        factor_instr += monomial.get_instructions(FACTORS)
-        num_ops += monomial.num_ops
-
-    # compile the instructions for evaluating the Horner factorisation tree
-    tree_instr = tree.get_instructions(COEFFS, FACTORS)
-    num_ops += tree.num_ops
-    # return the entry of the coefficient array corresponding to the root node of the factorisation tree
-    root_idx = tree.value_idx
-
     instr += (
         f"static void {EVAL_FACTORS_FCT}(const {DOUBLE} *x, {DOUBLE} *{FACTORS})"
         f"{{\n{factor_instr}}}\n"
