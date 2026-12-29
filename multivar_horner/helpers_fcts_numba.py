@@ -11,7 +11,7 @@ import numpy as np
 using_numba = True
 try:
     import numba
-    from numba import b1, c16, f8, u4, void
+    from numba import b1, c16, f8, u4, u8, void
 
     def njit(signatures):
         """compile just in time for the given signatures and cache the result if possible"""
@@ -36,6 +36,7 @@ except ImportError:
         f8,
         njit,
         u4,
+        u8,
         void,
     )
 
@@ -204,7 +205,8 @@ def eval_recipe_many(
             )
 
 
-@njit(UINT(UINT_2D))
+# NOTE: the sum of the exponents can exceed the range of UINT
+@njit(u8(UINT_2D))
 def count_num_ops_naive(exponent_matrix):
     """counts the amount of multiplications required during evaluation
 

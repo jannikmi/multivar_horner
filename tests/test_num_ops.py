@@ -1,7 +1,11 @@
 import numpy as np
 import pytest
 
-from multivar_horner import HornerMultivarPolynomial, HornerMultivarPolynomialOpt
+from multivar_horner import (
+    HornerMultivarPolynomial,
+    HornerMultivarPolynomialOpt,
+    MultivarPolynomial,
+)
 from multivar_horner.cache import CACHE_DIR_ENV
 
 
@@ -49,3 +53,17 @@ def test_num_ops_of_cached_recipe(monkeypatch, tmp_path):
     for _ in range(2):
         poly = HornerMultivarPolynomial(*args, store_numpy_recipe=True)
         assert poly.num_ops == 3
+
+
+@pytest.mark.parametrize(
+    "poly_class",
+    [MultivarPolynomial, HornerMultivarPolynomial, HornerMultivarPolynomialOpt],
+)
+def test_num_ops_exceeds_uint32(poly_class, monkeypatch, tmp_path):
+    monkeypatch.setenv(CACHE_DIR_ENV, str(tmp_path))
+    max_exponent = np.iinfo(np.uint32).max
+    poly = poly_class([1.0], [[max_exponent, max_exponent]])
+    assert poly.num_ops == 2 * int(max_exponent)
+    if isinstance(poly, HornerMultivarPolynomial):
+        poly._compile_recipes()
+        assert poly.num_ops == 2 * int(max_exponent)
