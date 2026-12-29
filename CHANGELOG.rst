@@ -31,6 +31,7 @@ internal:
   but compiled again once.
 * Run the macOS tests in a separate, manual workflow.
 * Test properties which every factorisation must fulfil, independent of the heuristic in use.
+* Add immutable data classes for representing factorisations. They are not in use yet.
 
 
 3.3.0 (2026-12-28)
