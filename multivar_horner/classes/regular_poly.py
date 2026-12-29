@@ -29,6 +29,7 @@ class MultivarPolynomial(AbstractPolynomial):
     Args:
         coefficients: ndarray of floats with shape (N,1)
             representing the coefficients of the monomials
+            or with shape (N,k) representing k polynomials which share the same exponents (one column per polynomial)
             NOTE: coefficients with value 0 and 1 are allowed and will not affect the internal representation,
             because coefficients must be replaceable
         exponents: ndarray of unsigned integers with shape (N,m)
@@ -38,6 +39,7 @@ class MultivarPolynomial(AbstractPolynomial):
         rectify_input: bool, default=False
             whether to convert coefficients and exponents into compatible numpy arrays
             with this set to True, coefficients and exponents can be given in standard python arrays
+            and the N coefficients of a single polynomial can have any shape, e.g. (N,)
         compute_representation: bool, default=False
             whether to compute a string representation of the polynomial
         verbose: bool, default=False
@@ -45,6 +47,7 @@ class MultivarPolynomial(AbstractPolynomial):
 
     Attributes:
         num_monomials: the amount of coefficients/monomials N of the polynomial
+        num_polynomials: the amount of polynomials k sharing the same exponents (= columns of the coefficients)
         dim: the dimensionality m of the polynomial
             NOTE: the polynomial needs not to actually depend on all m dimensions
         unused_variables: the dimensions the polynomial does not depend on
@@ -134,7 +137,9 @@ class MultivarPolynomial(AbstractPolynomial):
 
         Returns:
              the value of the polynomial at point x
-             or an ndarray with shape [num_points] in the case of multiple query points
+             or an ndarray with shape [num_points] in the case of multiple query points.
+             With k > 1 polynomials (= columns of the coefficients) an ndarray with shape [k]
+             or [num_points, k] respectively
 
         Raises:
             TypeError: if x is not given as ndarray of dtype float
@@ -155,7 +160,9 @@ class MultivarPolynomial(AbstractPolynomial):
 
         Returns:
              the complex value of the polynomial at point x
-             or an ndarray with shape [num_points] in the case of multiple query points
+             or an ndarray with shape [num_points] in the case of multiple query points.
+             With k > 1 polynomials (= columns of the coefficients) an ndarray with shape [k]
+             or [num_points, k] respectively
 
         Raises:
             TypeError: if x is not given as ndarray of dtype complex

@@ -1,6 +1,20 @@
 Changelog
 =========
 
+Unreleased
+__________
+
+* Support multiple polynomials which share the same exponents, given as coefficients with
+  shape ``(num_monomials, num_polynomials)``. ``eval()`` and ``eval_complex()`` then return
+  one value per polynomial: an array with shape ``(num_polynomials,)`` for a single query point
+  and ``(num_points, num_polynomials)`` for multiple query points. The factors of Horner
+  polynomials are computed only once per query point. The results for a single polynomial
+  are unchanged.
+* Add the attribute ``num_polynomials``.
+* ``change_coefficients()`` raises a ``ValueError`` instead of an ``AssertionError`` if the
+  amount of coefficients does not match the exponents.
+
+
 3.3.0 (2026-12-28)
 __________________
 

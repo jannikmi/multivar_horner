@@ -255,7 +255,9 @@ class AbstractPolynomial(ABC):
 
         Returns:
              the complex value of the polynomial at point x
-             or an ndarray with shape [num_points] in the case of multiple query points
+             or an ndarray with shape [num_points] in the case of multiple query points.
+             With k > 1 polynomials (= columns of the coefficients) an ndarray with shape [k]
+             or [num_points, k] respectively
 
         Raises:
             TypeError: if x is not given as ndarray of dtype complex
