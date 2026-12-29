@@ -81,6 +81,50 @@ If none is installed, install Numba as well:
     pip install "multivar_horner[numba]"
 
 
+Speed
+-----
+
+Evaluation time compared to functions created with SymPy and to vectorised NumPy operations:
+
+.. list-table::
+   :header-rows: 1
+
+   * - polynomial
+     - query points
+     - multivar_horner
+     - SymPy ``lambdify``
+     - SymPy ``horner`` + ``lambdify``
+     - NumPy
+   * - 3 variables, 56 monomials
+     - 1
+     - 1.5 µs
+     - 1.1 µs
+     - **0.52 µs**
+     - 7.6 µs
+   * - 3 variables, 56 monomials
+     - 10,000
+     - **0.32 ms**
+     - 5.5 ms
+     - 0.42 ms
+     - 12 ms
+   * - 6 variables, 924 monomials
+     - 1
+     - **2 µs**
+     - 16 µs
+     - 11 µs
+     - 280 µs
+   * - 6 variables, 924 monomials
+     - 10,000
+     - **2.4 ms**
+     - 28 ms
+     - 7.5 ms
+     - 270 ms
+
+SymPy is faster for evaluating small polynomials at single points.
+See the `documentation <https://multivar-horner.readthedocs.io/en/latest/2_about.html#speed-compared-to-sympy-and-numpy>`__
+for all results, the setup times and how to reproduce them.
+
+
 When to use it
 --------------
 

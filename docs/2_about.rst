@@ -119,8 +119,38 @@ This has also been visualised in the following figure:
     median numerical error of evaluating randomly generated polynomials in canonical form relative to the Horner factorisation.
 
 
-Speed tests
-^^^^^^^^^^^
+.. _speed_comparison:
+
+Speed compared to SymPy and NumPy
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+The following alternatives have been compared with ``HornerMultivarPolynomial`` (C evaluation):
+
+* SymPy lambdify: ``sympy.lambdify(cse=True)`` of the expanded polynomial
+* SymPy horner + lambdify: ``sympy.lambdify(cse=True)`` of the factorisation found by ``sympy.horner()``
+* NumPy: sum of all monomials with vectorised operations. For many points every power of a variable is computed only once
+* numpy.polynomial: ``polyval()``, ``polyval2d()`` or ``polyval3d()``, which only support up to three variables
+
+The polynomials consist of all monomials up to a total degree,
+except for the last two, which consist of 50 and 200 randomly chosen monomials.
+
+* **Many points:** ``multivar_horner`` is the fastest for all of these polynomials.
+  The advantage tends to increase with the size. For a single variable the difference
+  to ``sympy.horner()`` and ``numpy.polynomial`` is small.
+* **Single points:** calling the compiled function takes more than a microsecond, independent of the polynomial.
+  With ``sympy.horner()`` and ``sympy.lambdify()`` the evaluation is hence faster for the polynomials
+  with up to 126 monomials, but slower for the ones with 200 or more monomials.
+* **Setup:** finding and compiling the factorisation takes longer than the setup of the alternatives for small polynomials.
+  It is faster than ``sympy.horner()`` for the polynomials with 50 or more monomials.
+
+The script ``scripts/speed_comparison.py`` describes how to reproduce the results.
+They have been measured on a virtual machine and vary between runs, especially the setup times.
+
+.. include:: ./speed_comparison.inc
+
+
+Speed compared to the canonical form
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 The following speed benchmarks have been performed on a 2017 MacBook Pro: 4x2,8 GHz Intel Core i7 CPU, 16 GB 2133 MHz LPDDR3 RAM, macOS 10.13 High Sierra.
 The software versions in use were: ``multivar_horner 2.0.0``, ``python 3.8.2``, ``numpy 1.18.1`` and ``numba 0.48.0``
