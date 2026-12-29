@@ -40,7 +40,7 @@ except ImportError:
     )
 
 # DTYPES:
-UINT = u4
+UINT = u8
 F = f8
 C = c16
 F_1D = F[:]

@@ -49,3 +49,8 @@ def test_num_ops_of_cached_recipe(monkeypatch, tmp_path):
     for _ in range(2):
         poly = HornerMultivarPolynomial(*args, store_numpy_recipe=True)
         assert poly.num_ops == 3
+
+
+def test_num_ops_extreme_exponents():
+    poly = MultivarPolynomial([1.0], [[4294967295, 4294967295]])
+    assert poly.num_ops == 8589934590
