@@ -175,8 +175,8 @@ The figures show the fastest of several measurements for every polynomial.
 
 * **Many points:** ``multivar_horner`` is the fastest for all polynomials with more than 111 coefficients.
   For smaller ones ``sympy.horner()`` or ``numpy.polynomial`` are faster in some cases.
-* **Single points:** calling the compiled function takes at least 1.4 microseconds,
-  and less than 3 microseconds for all polynomials with up to 1000 coefficients.
+* **Single points:** calling the compiled function takes at least about 1 microsecond,
+  and less than 4 microseconds for all polynomials with up to 1000 coefficients.
   The functions created by SymPy are hence faster for small polynomials.
   ``multivar_horner`` is faster than ``sympy.lambdify()`` for more than about 100 coefficients,
   and faster than the combination with ``sympy.horner()`` for more than about 200.

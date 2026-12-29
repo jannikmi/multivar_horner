@@ -1,5 +1,5 @@
-Measured with ``multivar_horner`` at commit `05ae3c1 <https://github.com/jannikmi/multivar_horner/commit/05ae3c11211037f764cd81efbc5deb7eb71b28a3>`__, ``python 3.12.3``, ``numpy 2.6.0`` and ``sympy 1.14.0``
-on Intel(R) Xeon(R) Processor @ 2.30GHz (Linux).
+Measured with ``multivar_horner`` at commit `18c6b04 <https://github.com/jannikmi/multivar_horner/commit/18c6b0442a73f235fe84d54098a5d427c942d969>`__, ``python 3.12.3``, ``numpy 2.6.0`` and ``sympy 1.14.0``
+on Intel(R) Xeon(R) Processor @ 2.10GHz (Linux).
 
 
 .. list-table:: evaluation time
@@ -13,28 +13,28 @@ on Intel(R) Xeon(R) Processor @ 2.30GHz (Linux).
      - NumPy
    * - 3 variables, 56 monomials
      - 1
-     - 1.5 µs
-     - 1.1 µs
-     - **0.53 µs**
-     - 14 µs
+     - 2.5 µs
+     - 1.8 µs
+     - **0.77 µs**
+     - 16 µs
    * - 3 variables, 56 monomials
      - 10,000
-     - **0.33 ms**
-     - 5.8 ms
-     - 0.46 ms
+     - **0.42 ms**
+     - 5.6 ms
+     - 0.57 ms
      - 13 ms
    * - 6 variables, 924 monomials
      - 1
-     - **1.8 µs**
-     - 16 µs
-     - 11 µs
-     - 230 µs
+     - **3.7 µs**
+     - 30 µs
+     - 19 µs
+     - 310 µs
    * - 6 variables, 924 monomials
      - 10,000
-     - **2.3 ms**
-     - 30 ms
-     - 7.5 ms
-     - 270 ms
+     - **4.6 ms**
+     - 42 ms
+     - 13 ms
+     - 340 ms
 
 
 .. list-table:: amount of evaluations until the setup of ``multivar_horner`` has paid off
@@ -49,7 +49,7 @@ on Intel(R) Xeon(R) Processor @ 2.30GHz (Linux).
      - 1
      - never
      - never
-     - 3,600
+     - 4,000
    * - 3 variables, 56 monomials
      - 10,000
      - 3
@@ -59,7 +59,7 @@ on Intel(R) Xeon(R) Processor @ 2.30GHz (Linux).
      - 1
      - 1
      - 1
-     - 1,400
+     - 1,100
    * - 6 variables, 924 monomials
      - 10,000
      - 1
