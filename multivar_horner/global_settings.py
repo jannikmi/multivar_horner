@@ -1,4 +1,3 @@
-from pathlib import Path
 from typing import List, Union
 
 import numpy
@@ -29,5 +28,3 @@ DEFAULT_FACTOR_FMT_STR = "x_{dim}^{exp}"
 
 DEBUG = False
 # DEBUG = True
-PATH2CACHE = Path(__file__).parent.parent / "__pycache__"
-PATH2CACHE.mkdir(exist_ok=True)

@@ -2,14 +2,13 @@ import numpy as np
 import pytest
 
 from multivar_horner import HornerMultivarPolynomial, helpers_fcts_numba
+from multivar_horner.cache import CACHE_DIR_ENV
 from tests.helpers import proto_test_case
 
 
 @pytest.mark.parametrize("backend", ["c", "recipe"])
 def test_backend_selection_and_values(backend, monkeypatch, tmp_path):
-    from multivar_horner.classes import horner_poly
-
-    monkeypatch.setattr(horner_poly, "PATH2CACHE", tmp_path)
+    monkeypatch.setenv(CACHE_DIR_ENV, str(tmp_path))
     if backend == "recipe":
         monkeypatch.setenv("PATH", str(tmp_path))
     poly = HornerMultivarPolynomial(

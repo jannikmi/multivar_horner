@@ -11,7 +11,7 @@ from multivar_horner import (
     MultivarPolynomial,
 )
 from multivar_horner.c_evaluation import get_compiler
-from multivar_horner.classes import horner_poly
+from multivar_horner.cache import CACHE_DIR_ENV
 
 EXPONENTS = np.array([[0, 0, 0], [3, 1, 0], [2, 0, 1], [1, 1, 1]], dtype=np.uint32)
 COEFFS_2D = np.array(
@@ -43,7 +43,7 @@ def random_points(num_points, dtype=np.float64):
 
 @pytest.fixture(params=["canonical", "c", "recipe", "optimal"])
 def backend(request, monkeypatch, tmp_path):
-    monkeypatch.setattr(horner_poly, "PATH2CACHE", tmp_path)
+    monkeypatch.setenv(CACHE_DIR_ENV, str(tmp_path))
     if request.param == "recipe":
         monkeypatch.setenv("PATH", str(tmp_path))
     poly_class = {
@@ -378,7 +378,7 @@ def test_assign_invalid_coefficients(backend):
     ],
 )
 def test_string_representation(poly_class, k, expected, monkeypatch, tmp_path):
-    monkeypatch.setattr(horner_poly, "PATH2CACHE", tmp_path)
+    monkeypatch.setenv(CACHE_DIR_ENV, str(tmp_path))
     coeffs, exponents = [[1.0, 4.0], [2.0, 5.0]], [[1, 0], [1, 2]]
     poly = poly_class(
         np.array(coeffs)[:, :k],

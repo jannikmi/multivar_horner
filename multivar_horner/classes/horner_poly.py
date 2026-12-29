@@ -1,5 +1,6 @@
 import ctypes
 import pickle
+import tempfile
 from pathlib import Path
 from typing import Callable, Tuple, Type, Union
 
@@ -12,6 +13,7 @@ from multivar_horner.c_evaluation import (
     get_compiler,
     write_c_file,
 )
+from multivar_horner.cache import get_cache_dir
 from multivar_horner.classes.abstract_poly import AbstractPolynomial
 from multivar_horner.classes.factorisation_data import Factors, Node
 from multivar_horner.classes.factorisation_processing import (
@@ -30,7 +32,6 @@ from multivar_horner.global_settings import (
     DEFAULT_COEFF_FMT_STR,
     DEFAULT_FACTOR_FMT_STR,
     FLOAT_DTYPE,
-    PATH2CACHE,
     TYPE_QUERY,
     UINT_DTYPE,
 )
@@ -390,8 +391,11 @@ class HornerMultivarPolynomial(AbstractPolynomial):
             self.value_array_length,
             self.root_value_idx,
         )
-        with open(path, "wb") as f:
-            pickle.dump(pickle_obj, f)
+        # other processes must never read incomplete files
+        with tempfile.TemporaryDirectory(dir=path.parent) as temporary_dir:
+            temporary_file = Path(temporary_dir) / path.name
+            temporary_file.write_bytes(pickle.dumps(pickle_obj))
+            temporary_file.replace(path)
 
     def _load_recipe(self):
         path = self.recipe_file
@@ -497,13 +501,21 @@ class HornerMultivarPolynomial(AbstractPolynomial):
         return drop_single_axes(values, x)
 
     def _ensure_compiled(self):
-        """compile the C instructions if they are missing, e.g. after loading a polynomial on another machine
+        """load the C functions, compile them if they are missing, e.g. after loading a polynomial on another machine
 
         Raises:
-            ValueError: if the compilation is not possible
+            ValueError: if compiling or loading the functions is not possible
         """
-        if not hasattr(self, "_c_eval_fct") and not self.c_file_compiled.exists():
+        if hasattr(self, "_c_eval_fct"):
+            return
+        if not self.c_file_compiled.exists():
             self._compile_c_file()
+        try:
+            self._load_c_functions()
+        except OSError as exc:
+            # e.g. the file system does not allow executing files (`noexec`),
+            # or the library has been compiled for another C standard library
+            raise ValueError(f"loading the compiled C file failed: {exc}") from exc
 
     def _load_c_functions(self):
         cdll = ctypes.CDLL(str(self.c_file_compiled))
@@ -582,19 +594,22 @@ class HornerMultivarPolynomial(AbstractPolynomial):
 
     @property
     def c_file(self) -> Path:
-        return PATH2CACHE / self.get_c_file_name()
+        return get_cache_dir() / self.get_c_file_name()
 
     @property
     def c_file_compiled(self):
         ending = f"_{c_evaluation.compiled_cache_tag()}{COMPILED_C_ENDING}"
-        return PATH2CACHE / self.get_c_file_name(ending=ending)
+        return get_cache_dir() / self.get_c_file_name(ending=ending)
 
     @property
     def recipe_file(self) -> Path:
-        return PATH2CACHE / f"numpy_recipe{self._cache_file_tag}_{hash(self)}.pickle"
+        # NOTE: change the name whenever the format of the recipes changes. The cache is shared by all
+        # environments of a user, which could contain different versions of this package
+        return (
+            get_cache_dir() / f"numpy_recipe{self._cache_file_tag}_{hash(self)}.pickle"
+        )
 
-    def _write_c_file(self, *, source_required: bool = True):
-        path_out = self.c_file
+    def _write_c_file(self, path_out: Path, *, source_required: bool = True):
         num_ops = c_evaluation.read_c_num_ops(path_out)
         if num_ops is not None:
             self.num_ops = num_ops
@@ -627,16 +642,17 @@ class HornerMultivarPolynomial(AbstractPolynomial):
 
     def _compile_c_file(self):
         path_out = self.c_file_compiled
+        # NOTE: do not look up the cache directory again
+        path_in = path_out.with_name(self.get_c_file_name())
         if path_out.exists():
             # Restore the count even if the source predates the num_ops header.
-            self._write_c_file(source_required=False)
+            self._write_c_file(path_in, source_required=False)
             self.print(f"using existing compiled C file {path_out}")
             return
 
         # NOTE: skip compiling C instructions if no compiler is available
         compiler = get_compiler()
-        self._write_c_file()
-        path_in = self.c_file
+        self._write_c_file(path_in)
         self.print(f"compiling to file {path_out}")
         compile_c_file(compiler, path_in, path_out)
 

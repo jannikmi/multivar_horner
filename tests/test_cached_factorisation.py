@@ -6,7 +6,7 @@ import numpy as np
 import pytest
 
 from multivar_horner import HornerMultivarPolynomial, HornerMultivarPolynomialOpt
-from multivar_horner.classes import horner_poly
+from multivar_horner.cache import CACHE_DIR_ENV
 from multivar_horner.classes.factorisation_processing import create_polynomial_node
 
 ARGS = ([5.0, 1.0, 2.0, 3.0], [[0, 0, 0], [3, 1, 0], [2, 0, 1], [1, 1, 1]])
@@ -24,7 +24,7 @@ def build(request, monkeypatch, tmp_path):
     """constructs polynomials with an initially empty cache"""
     cache = tmp_path / "cache"
     cache.mkdir()
-    monkeypatch.setattr(horner_poly, "PATH2CACHE", cache)
+    monkeypatch.setenv(CACHE_DIR_ENV, str(cache))
     backend = request.param
     if backend == "recipe_fallback":
         # no compiler available
@@ -103,7 +103,7 @@ def test_cache_avoids_factorisation(poly_class, build, monkeypatch):
 
 def test_cached_recipe_properties_take_precedence(poly_class, monkeypatch, tmp_path):
     """the cached recipe may belong to a different factorisation, e.g. of another version"""
-    monkeypatch.setattr(horner_poly, "PATH2CACHE", tmp_path)
+    monkeypatch.setenv(CACHE_DIR_ENV, str(tmp_path))
     kwargs = {"rectify_input": True, "store_numpy_recipe": True}
     poly = poly_class(*ARGS, **kwargs)
     recipe, num_ops, length, root_idx = pickle.loads(poly.recipe_file.read_bytes())
@@ -116,7 +116,7 @@ def test_cached_recipe_properties_take_precedence(poly_class, monkeypatch, tmp_p
 
 def test_cached_recipe_of_different_factorisation(poly_class, monkeypatch, tmp_path):
     """compiling C instructions must not affect the evaluation of an already loaded recipe"""
-    monkeypatch.setattr(horner_poly, "PATH2CACHE", tmp_path)
+    monkeypatch.setenv(CACHE_DIR_ENV, str(tmp_path))
     kwargs = {"rectify_input": True, "store_numpy_recipe": True}
 
     def find_different_factorisation(exponents):

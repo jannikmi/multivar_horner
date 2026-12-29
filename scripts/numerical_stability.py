@@ -18,17 +18,17 @@ The ground truth is computed with exact rational arithmetic. It does not require
 A small version is part of the test suite: ``tests/test_numerical_stability.py``
 """
 
+import os
 import pickle
 import random
 import tempfile
 import time
 from itertools import product
-from pathlib import Path
 
 import numpy as np
 
 from multivar_horner import HornerMultivarPolynomial, MultivarPolynomial
-from multivar_horner.classes import horner_poly
+from multivar_horner.cache import CACHE_DIR_ENV
 from multivar_horner.global_settings import FLOAT_DTYPE
 from tests.helpers import (
     NumericalResult,
@@ -101,7 +101,7 @@ def main():
         ):
             # do not keep the large recipe files
             with tempfile.TemporaryDirectory() as cache:
-                horner_poly.PATH2CACHE = Path(cache)
+                os.environ[CACHE_DIR_ENV] = cache
                 results += evaluate_polynomial(coefficients, exponents)
         print(
             f"dim: {dim}, max. degree: {max_degree} done after {time.time() - start:.0f} s",
