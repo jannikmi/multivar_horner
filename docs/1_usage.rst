@@ -108,6 +108,13 @@ when its factorisation tree should be kept after the factorisation process
     ``keep_tree=True`` and ``compute_representation=True`` however always require computing the factorisation,
     which can be expensive (especially for ``HornerMultivarPolynomialOpt``).
 
+.. note::
+
+    factorisations are being processed recursively. Polynomials which require close to 1000 nested factorisations
+    exceed the default recursion limit of Python and raise a ``RecursionError``, e.g. univariate polynomials with
+    monomials of all degrees up to 1000. Neither a high amount of monomials nor high exponents alone cause this.
+    If required, increase the limit with ``sys.setrecursionlimit()`` before constructing the polynomial.
+
 
 .. _canonical_usage:
 
