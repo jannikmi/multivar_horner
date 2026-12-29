@@ -72,6 +72,9 @@ pytest = ">=7,<10"
 pytest-cov = "*"
 tox = "*"
 hypothesis = "^6.68.1"
+# only for testing the conversions described in the documentation
+sympy = "*"
+scikit-learn = "*"
 twine = "*"
 pre-commit = "*"
 rstcheck = "*"
@@ -107,6 +110,8 @@ legacy_tox_ini = """
     deps =
         pytest>=7
         hypothesis>=6.68.1
+        sympy
+        scikit-learn
         # the oldest supported version
         oldest: numpy==2.2.0
     setenv =
