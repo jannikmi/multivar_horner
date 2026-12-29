@@ -8,6 +8,13 @@ breaking:
 
 * ``change_coefficients()`` raises a ``ValueError`` instead of an ``AssertionError`` if the
   amount of coefficients does not match the exponents.
+* ``str(factorisation_tree)`` returns the structure of the tree instead of a formula. Use
+  ``compute_string_representation()`` of the polynomial for obtaining the formula.
+* Replace the class attribute ``root_class`` of the Horner polynomials with
+  ``find_factorisation``, a function which returns the factorisation tree for given exponents.
+* Horner polynomials which have been exported by an earlier version with ``keep_tree=True`` can
+  no longer be loaded. The documentation describes `how to convert them
+  <https://multivar-horner.readthedocs.io/en/latest/1_usage.html#converting-exported-polynomials-of-earlier-versions>`__.
 
 API:
 
@@ -17,6 +24,9 @@ API:
   and ``(num_points, num_polynomials)`` for multiple query points. The results for a single
   polynomial are unchanged.
 * Add the attribute ``num_polynomials``.
+* Constructing Horner polynomials with the default heuristic is faster. The factorisations are
+  unchanged.
+* ``factorisation_tree`` and ``factor_container`` consist of immutable data classes.
 
 bugfix:
 
@@ -39,7 +49,8 @@ internal:
 * Test the numerical stability on all platforms, by comparing with exact rational arithmetic
   instead of 128-bit floats.
 * Test properties which every factorisation must fulfil, independent of the heuristic in use.
-* Add immutable data classes for representing factorisations. They are not in use yet.
+* Represent factorisations with immutable data classes and process them with functions. Only
+  the search for optimal factorisations still uses the previous classes internally.
 
 
 3.3.0 (2026-12-28)
