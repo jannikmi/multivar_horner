@@ -67,8 +67,8 @@ def test_factorisation_independent_of_cache(
     for poly in (fresh, reused):
         assert hasattr(poly, "factorisation") == keep_tree
         if keep_tree:
-            assert type(poly.factorisation_tree) is poly_class.root_class
-            assert len(poly.factor_container) > 0
+            assert poly.factorisation_tree == poly.find_factorisation(poly.exponents)
+            assert len(poly.factor_container.scalar_factors) > 0
         if compute_representation:
             assert str(poly).startswith(f"[#ops={NUM_OPS}] p(x) = x_")
         else:

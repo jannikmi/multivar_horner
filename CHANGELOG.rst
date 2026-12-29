@@ -17,6 +17,10 @@ API:
   and ``(num_points, num_polynomials)`` for multiple query points. The results for a single
   polynomial are unchanged.
 * Add the attribute ``num_polynomials``.
+* Constructing Horner polynomials with the default heuristic is faster. The factorisations are
+  unchanged.
+* ``factorisation_tree`` and ``factor_container`` consist of immutable data classes. Exported
+  polynomials of earlier versions are converted when loading them.
 
 bugfix:
 
@@ -36,7 +40,8 @@ internal:
   but compiled again once.
 * Run the macOS tests in a separate, manual workflow.
 * Test properties which every factorisation must fulfil, independent of the heuristic in use.
-* Add immutable data classes for representing factorisations. They are not in use yet.
+* Represent factorisations with immutable data classes and process them with functions. Only
+  the search for optimal factorisations still uses the previous classes internally.
 
 
 3.3.0 (2026-12-28)
