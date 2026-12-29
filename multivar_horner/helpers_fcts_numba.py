@@ -30,7 +30,14 @@ try:
 except ImportError:
     using_numba = False
     # replace numba functionality with "transparent" implementations
-    from multivar_horner._numba_replacements import b1, c16, f8, njit, u4, void
+    from multivar_horner._numba_replacements import (  # type: ignore[assignment]
+        b1,
+        c16,
+        f8,
+        njit,
+        u4,
+        void,
+    )
 
 # DTYPES:
 UINT = u4

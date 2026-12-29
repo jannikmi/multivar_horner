@@ -41,6 +41,8 @@ API:
   <https://multivar-horner.readthedocs.io/en/latest/1_usage.html#data-types>`__.
 * Ship a ``py.typed`` marker so type checkers use the package's type annotations, and add
   usage examples to the docstrings of the public classes.
+* ``total_degree``, ``maximal_degree`` and ``MultivarPolynomial.num_ops`` are Python integers
+  instead of NumPy integers.
 * Support NumPy 2.6 (now requires NumPy >=2.2,<2.7). Numba can still require an older version.
 * Support `multiple polynomials which share the same exponents
   <https://multivar-horner.readthedocs.io/en/latest/1_usage.html#evaluating-multiple-polynomials-with-the-same-exponents>`__,

@@ -74,6 +74,7 @@ repos:
     rev: v2.5.0
     hooks:
       - id: mypy
-        exclude: ^((tests|scripts)/)
+        # NOTE: also checks the usage of the public API in this test
+        exclude: ^(tests/(?!test_typed_usage\.py$)|scripts/)
         additional_dependencies:
           - numpy>=2.2,<2.7

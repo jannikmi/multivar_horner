@@ -4,7 +4,7 @@ import pickle
 import re
 import tempfile
 from pathlib import Path
-from typing import Callable, Literal, Tuple, Type, Union
+from typing import Any, Callable, Dict, Literal, Optional, Tuple, Type, Union, cast
 
 import numpy as np
 
@@ -34,7 +34,7 @@ from multivar_horner.global_settings import (
     DEFAULT_COEFF_FMT_STR,
     DEFAULT_FACTOR_FMT_STR,
     FLOAT_DTYPE,
-    TYPE_2D_INT,
+    TYPE_EXPONENTS,
     TYPE_COEFFICIENTS,
     TYPE_COMPLEX_QUERY,
     TYPE_QUERY,
@@ -51,6 +51,10 @@ from multivar_horner.helpers_fcts_numba import (
     eval_recipe,
     eval_recipe_many,
 )
+
+
+# the state of objects with __slots__: (__dict__, slots)
+SlotState = Tuple[Optional[Dict[str, Any]], Dict[str, Any]]
 
 
 class HornerMultivarPolynomial(AbstractPolynomial):
@@ -157,6 +161,20 @@ class HornerMultivarPolynomial(AbstractPolynomial):
         "_ctype_coeff",
     ]
 
+    factorisation: Tuple[Node, Factors]
+    keep_tree: bool
+    _root_value_idx: int
+    _value_array_length: int
+    _use_c_eval: bool
+    _recipe: Tuple[np.ndarray, ...]
+    _c_eval_fct: Callable
+    _c_eval_many_fct: Callable
+    _ctype_x: Type[ctypes.Array]
+    _ctype_coeff: Type[ctypes.Array]
+    # declared in the parent class, but assigned here as well
+    num_ops: int
+    representation: str
+
     # finds a factorisation for the given exponents
     find_factorisation: Callable[[np.ndarray], Node] = staticmethod(
         find_heuristic_factorisation
@@ -164,7 +182,7 @@ class HornerMultivarPolynomial(AbstractPolynomial):
     # distinguishes the cache files of classes which find different factorisations
     _cache_file_tag: str = ""
 
-    def __init_subclass__(cls, **kwargs):
+    def __init_subclass__(cls, **kwargs: Any) -> None:
         super().__init_subclass__(**kwargs)
         if "find_factorisation" in cls.__dict__ and "_cache_file_tag" not in vars(cls):
             # do not reuse the cached instructions of other classes
@@ -175,7 +193,7 @@ class HornerMultivarPolynomial(AbstractPolynomial):
     def __init__(
         self,
         coefficients: TYPE_COEFFICIENTS,
-        exponents: TYPE_2D_INT,
+        exponents: TYPE_EXPONENTS,
         *,
         rectify_input: bool = True,
         compute_representation: bool = False,
@@ -185,16 +203,11 @@ class HornerMultivarPolynomial(AbstractPolynomial):
         store_numpy_recipe: bool = False,
         coeff_fmt_str: str = DEFAULT_COEFF_FMT_STR,
         factor_fmt_str: str = DEFAULT_FACTOR_FMT_STR,
-    ):
+    ) -> None:
         super().__init__(
             coefficients, exponents, rectify_input, compute_representation, verbose
         )
-        self.keep_tree: bool = keep_tree
-        self._value_array_length: int
-        self._recipe: Tuple
-
-        self._c_eval_fct: Callable
-        self._c_eval_many_fct: Callable
+        self.keep_tree = keep_tree
         self._set_ctypes()
 
         if self.keep_tree or self.compute_representation:
@@ -213,14 +226,14 @@ class HornerMultivarPolynomial(AbstractPolynomial):
             except AttributeError:
                 pass
 
-    def _set_ctypes(self):
+    def _set_ctypes(self) -> None:
         double = c_evaluation.C_TYPE_DOUBLE
         self._ctype_x = double * self.dim
         self._ctype_coeff = double * self.num_monomials
 
-    def __getstate__(self):
+    def __getstate__(self) -> SlotState:
         """exclude the ctypes objects, since they can neither be pickled nor copied"""
-        instance_dict, slots = super().__getstate__()
+        instance_dict, slots = cast(SlotState, super().__getstate__())
         for name in (
             "_ctype_x",
             "_ctype_coeff",
@@ -230,7 +243,7 @@ class HornerMultivarPolynomial(AbstractPolynomial):
             slots.pop(name, None)
         return instance_dict, slots
 
-    def __setstate__(self, state):
+    def __setstate__(self, state: SlotState) -> None:
         instance_dict, slots = state
         for name, value in {**(instance_dict or {}), **slots}.items():
             setattr(self, name, value)
@@ -241,8 +254,8 @@ class HornerMultivarPolynomial(AbstractPolynomial):
         self,
         store_c_instr: bool = False,
         store_numpy_recipe: bool = False,
-    ):
-        self._use_c_eval: bool = True
+    ) -> None:
+        self._use_c_eval = True
         if store_c_instr:
             # force storing a C file
             self._compile_c_file()
@@ -273,7 +286,7 @@ class HornerMultivarPolynomial(AbstractPolynomial):
         self._print("computing factorisation...")
         tree = self.find_factorisation(self.exponents)
         factors = collect_factors(tree)
-        self.factorisation: Tuple[Node, Factors] = (tree, factors)
+        self.factorisation = (tree, factors)
         if hasattr(self, "_recipe"):
             # the recipe may belong to a different factorisation, e.g. if it has been cached by another version
             # -> keep the properties required for its evaluation
@@ -326,7 +339,7 @@ class HornerMultivarPolynomial(AbstractPolynomial):
         self.representation = repre
         return self.representation
 
-    def _compile_recipes(self):
+    def _compile_recipes(self) -> None:
         """encode all instructions needed for evaluating the polynomial in 'recipes'
 
         recipes are represented as numpy ndarrays (cf. assembler instructions)
@@ -369,19 +382,13 @@ class HornerMultivarPolynomial(AbstractPolynomial):
         tree_ops = [operation for _, _, operation in tree_instructions]
         # convert the recipes into the data types expected by the jit compiled functions
         # and store them
-        tree_ops = np.array(tree_ops, dtype=BOOL_DTYPE)
-
-        copy_recipe = np.array(copy_recipe, dtype=UINT_DTYPE).reshape((-1, 2))
-        scalar_recipe = np.array(scalar_recipe, dtype=UINT_DTYPE).reshape((-1, 3))
-        monomial_recipe = np.array(monomial_recipe, dtype=UINT_DTYPE).reshape((-1, 3))
-        tree_recipe = np.array(tree_recipe, dtype=UINT_DTYPE).reshape((-1, 2))
         # IMPORTANT: strict ordering required!
         self._recipe = (
-            copy_recipe,
-            scalar_recipe,
-            monomial_recipe,
-            tree_recipe,
-            tree_ops,
+            np.array(copy_recipe, dtype=UINT_DTYPE).reshape((-1, 2)),
+            np.array(scalar_recipe, dtype=UINT_DTYPE).reshape((-1, 3)),
+            np.array(monomial_recipe, dtype=UINT_DTYPE).reshape((-1, 3)),
+            np.array(tree_recipe, dtype=UINT_DTYPE).reshape((-1, 2)),
+            np.array(tree_ops, dtype=BOOL_DTYPE),
         )
         self.num_ops = self._count_recipe_multiplications()
         self._pickle_recipe()
@@ -394,7 +401,7 @@ class HornerMultivarPolynomial(AbstractPolynomial):
         num_tree_ops = len(tree_ops) - int(np.count_nonzero(tree_ops))
         return num_exponentiation_ops + len(monomial_recipe) + num_tree_ops
 
-    def _pickle_recipe(self):
+    def _pickle_recipe(self) -> None:
         path = self.recipe_file
         self._print(f'storing recipe in file "{path}"')
         pickle_obj = (
@@ -409,7 +416,7 @@ class HornerMultivarPolynomial(AbstractPolynomial):
             temporary_file.write_bytes(pickle.dumps(pickle_obj))
             temporary_file.replace(path)
 
-    def _load_recipe(self):
+    def _load_recipe(self) -> None:
         path = self.recipe_file
         if not path.exists():
             raise ValueError("recipe pickle file does not exist.")
@@ -467,7 +474,7 @@ class HornerMultivarPolynomial(AbstractPolynomial):
 
     def eval_complex(
         self, x: TYPE_COMPLEX_QUERY, *, rectify_input: bool = True
-    ) -> Union[COMPLEX_DTYPE, np.ndarray]:
+    ) -> Union[complex, np.ndarray]:
         """computes the value of the polynomial at a complex query point x
 
         Args:
@@ -491,7 +498,7 @@ class HornerMultivarPolynomial(AbstractPolynomial):
         x_arr = validate_query_point(x, self.dim, dtype=COMPLEX_DTYPE)
         return self._eval_recipe(x_arr, dtype=COMPLEX_DTYPE)
 
-    def _eval_recipe(self, x: np.ndarray, dtype: Type):
+    def _eval_recipe(self, x: np.ndarray, dtype: Type[np.generic]) -> Any:
         """computes the value of the polynomial at one or multiple query points x
 
         makes use of fast ``Numba`` just in time compiled functions
@@ -521,7 +528,7 @@ class HornerMultivarPolynomial(AbstractPolynomial):
         )
         return drop_single_axes(values, x)
 
-    def _ensure_compiled(self):
+    def _ensure_compiled(self) -> None:
         """load the C functions, compile them if they are missing, e.g. after loading a polynomial on another machine
 
         Raises:
@@ -538,7 +545,7 @@ class HornerMultivarPolynomial(AbstractPolynomial):
             # or the library has been compiled for another C standard library
             raise ValueError(f"loading the compiled C file failed: {exc}") from exc
 
-    def _load_c_functions(self):
+    def _load_c_functions(self) -> None:
         cdll = ctypes.CDLL(str(self.c_file_compiled))
         fct = getattr(cdll, c_evaluation.EVAL_FCT)
         fct.argtypes = (self._ctype_x, self._ctype_coeff)
@@ -553,7 +560,7 @@ class HornerMultivarPolynomial(AbstractPolynomial):
         self._c_eval_many_fct = fct_many
 
     @property
-    def _eval_fct(self):
+    def _eval_fct(self) -> Callable:
         # NOTE: faster than checking for the attribute first
         try:
             return self._c_eval_fct
@@ -562,7 +569,7 @@ class HornerMultivarPolynomial(AbstractPolynomial):
         return self._c_eval_fct
 
     @property
-    def _eval_many_fct(self):
+    def _eval_many_fct(self) -> Callable:
         if not hasattr(self, "_c_eval_many_fct"):
             self._load_c_functions()
         return self._c_eval_many_fct
@@ -621,7 +628,7 @@ class HornerMultivarPolynomial(AbstractPolynomial):
         return get_cache_dir() / self._get_c_file_name()
 
     @property
-    def c_file_compiled(self):
+    def c_file_compiled(self) -> Path:
         ending = f"_{c_evaluation.compiled_cache_tag()}{COMPILED_C_ENDING}"
         return get_cache_dir() / self._get_c_file_name(ending=ending)
 
@@ -633,7 +640,7 @@ class HornerMultivarPolynomial(AbstractPolynomial):
             get_cache_dir() / f"numpy_recipe{self._cache_file_tag}_{hash(self)}.pickle"
         )
 
-    def _write_c_file(self, path_out: Path, *, source_required: bool = True):
+    def _write_c_file(self, path_out: Path, *, source_required: bool = True) -> None:
         num_ops = c_evaluation.read_c_num_ops(path_out)
         if num_ops is not None:
             self.num_ops = num_ops
@@ -664,7 +671,7 @@ class HornerMultivarPolynomial(AbstractPolynomial):
             instr = c_file.read()
         return instr
 
-    def _compile_c_file(self):
+    def _compile_c_file(self) -> None:
         path_out = self.c_file_compiled
         # NOTE: do not look up the cache directory again
         path_in = path_out.with_name(self._get_c_file_name())
@@ -686,6 +693,25 @@ class HornerMultivarPolynomialOpt(HornerMultivarPolynomial):
 
     Optimality in this context refers to the minimal amount of multiplications needed for evaluation
     in comparison to other Horner factorisations (not other factorisation/optimisation techniques).
+    It is used like ``HornerMultivarPolynomial``.
+
+    Example:
+        The default approach factors out :math:`x_1` first, which occurs in the most monomials,
+        but this is not optimal for every polynomial:
+
+        >>> from multivar_horner import (
+        ...     HornerMultivarPolynomial,
+        ...     HornerMultivarPolynomialOpt,
+        ... )
+        >>> coefficients = [1.0, 2.0, 3.0]
+        >>> exponents = [[0, 2, 1], [1, 1, 1], [1, 0, 0]]
+        >>> print(HornerMultivarPolynomial(coefficients, exponents).num_ops)
+        6
+        >>> polynomial = HornerMultivarPolynomialOpt(coefficients, exponents)
+        >>> print(polynomial.num_ops)
+        5
+        >>> print(polynomial([1.0, 2.0, 3.0]))
+        27.0
 
     NOTES:
 
@@ -694,24 +720,14 @@ class HornerMultivarPolynomialOpt(HornerMultivarPolynomial):
 
     * the search does not consider that factors which occur more than once are only being computed once.
         ``num_ops`` can hence be higher than with the default approach in some cases.
-
-    Example:
-        Find an optimal Horner factorisation for ``p(x) = 5 + x_1^3 x_2 + 2 x_1^2 x_3 + 3 x_1 x_2 x_3``:
-
-        >>> from multivar_horner import HornerMultivarPolynomialOpt
-        >>> coefficients = [5.0, 1.0, 2.0, 3.0]
-        >>> exponents = [[0, 0, 0], [3, 1, 0], [2, 0, 1], [1, 1, 1]]
-        >>> p = HornerMultivarPolynomialOpt(coefficients, exponents)
-        >>> print(p([-2.0, 3.0, 1.0]))
-        -29.0
-        >>> print(p.num_ops)
-        7
     """
 
     # NOTE: without this, unknown attributes could be set, e.g. when loading exports of incompatible versions
     __slots__: list[str] = []
 
-    find_factorisation = staticmethod(find_optimal_factorisation)
+    find_factorisation: Callable[[np.ndarray], Node] = staticmethod(
+        find_optimal_factorisation
+    )
     # NOTE: increase the version whenever the search may find different factorisations.
     # Otherwise `num_ops` of cached instructions does not match the factorisation tree
     _cache_file_tag = "_opt_v2"
