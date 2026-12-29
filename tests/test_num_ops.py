@@ -39,7 +39,7 @@ def test_num_ops_independent_of_evaluation_method(poly_class, monkeypatch, tmp_p
         exponents = np.unique(rng.integers(0, 4, size=(5, 4)), axis=0)
         coefficients = rng.random(len(exponents))
         poly = poly_class(coefficients, exponents, rectify_input=True, keep_tree=True)
-        poly._write_c_file()
+        poly._write_c_file(poly.c_file)
         num_ops_c = poly.num_ops
         poly._compile_recipes()
         assert poly.num_ops == num_ops_c

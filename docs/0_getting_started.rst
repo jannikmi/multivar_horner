@@ -26,7 +26,8 @@ If you don't have a C compiler (``gcc`` or ``cc``) installed you also need to in
 
     With ``Numba`` installed, the first import of this package takes several seconds, because the just in time compiled functions are being compiled.
     Later imports are fast, since the compiled functions are cached.
-    If ``Numba`` cannot write its cache (e.g. on a read-only file system), every import will take this long.
+    If ``Numba`` cannot write its cache (e.g. for a read-only installation without a writable home directory), every import will take this long.
+    Set the environment variable ``NUMBA_CACHE_DIR`` to a writable directory in this case.
 
 
 
