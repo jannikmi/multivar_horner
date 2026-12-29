@@ -1,4 +1,4 @@
-Measured with ``multivar_horner 3.3.0``, ``python 3.12.3``, ``numpy 2.6.0`` and ``sympy 1.14.0``
+Measured with ``multivar_horner`` at commit `05ae3c1 <https://github.com/jannikmi/multivar_horner/commit/05ae3c11211037f764cd81efbc5deb7eb71b28a3>`__, ``python 3.12.3``, ``numpy 2.6.0`` and ``sympy 1.14.0``
 on Intel(R) Xeon(R) Processor @ 2.30GHz (Linux).
 
 

@@ -21,11 +21,11 @@ import pickle
 import platform
 import random
 import re
+import subprocess
 import tempfile
 import time
 import timeit
 from functools import partial
-from importlib.metadata import version
 from itertools import product
 from math import ceil, inf
 from pathlib import Path
@@ -52,7 +52,9 @@ from tests.settings import (
     SPEED_COMPARISON_PICKLE,
 )
 
-OUTPUT_FILE = Path(__file__).parent.parent / "docs" / "speed_comparison.inc"
+ROOT_DIR = Path(__file__).parent.parent
+OUTPUT_FILE = ROOT_DIR / "docs" / "speed_comparison.inc"
+COMMIT_URL = "https://github.com/jannikmi/multivar_horner/commit/"
 
 # polynomials shown in the tables: (dimensions, total degree), consisting of all possible monomials
 TABLE_POLYNOMIALS = [(3, 5), (6, 6)]
@@ -230,6 +232,18 @@ def break_even(horner: SpeedResult, other: SpeedResult, attribute: str) -> str:
     return format_number(max(1, num_evals))
 
 
+def get_package_commit() -> str:
+    """:return: the last commit which changed the package. Unlike the version it also identifies unreleased code"""
+
+    def git(*args) -> str:
+        cmd = ["git", *args, "--", "multivar_horner"]
+        return subprocess.check_output(cmd, cwd=ROOT_DIR, text=True).strip()
+
+    if git("status", "--porcelain"):
+        raise RuntimeError("commit the changes of the package before measuring")
+    return git("log", "-1", "--format=%H")
+
+
 def get_cpu_name() -> str:
     try:
         with open("/proc/cpuinfo") as f:
@@ -238,8 +252,11 @@ def get_cpu_name() -> str:
         return platform.processor() or platform.machine()
 
 
-def export_tables(results: list[list[SpeedResult]]) -> None:
-    """:param results: the results of all methods for every polynomial"""
+def export_tables(results: list[list[SpeedResult]], commit: str) -> None:
+    """
+    :param results: the results of all methods for every polynomial
+    :param commit: the measured version of the package
+    """
     methods = [m for m in METHODS if m != NUMPY_POLYNOMIAL]
     times = [["polynomial", "query points", *methods]]
     pay_off = [["polynomial", "query points", *methods[1:]]]
@@ -259,7 +276,7 @@ def export_tables(results: list[list[SpeedResult]]) -> None:
             pay_off.append([name, f"{num_points:,}", *cells])
 
     sections = [
-        f"Measured with ``multivar_horner {version('multivar_horner')}``, ``python {platform.python_version()}``, "
+        f"Measured with ``multivar_horner`` at commit `{commit[:7]} <{COMMIT_URL}{commit}>`__, ``python {platform.python_version()}``, "
         f"``numpy {np.__version__}`` and ``sympy {sympy.__version__}``\n"
         f"on {get_cpu_name()} ({platform.system()}).\n",
         table("evaluation time", times),
@@ -273,6 +290,7 @@ def export_tables(results: list[list[SpeedResult]]) -> None:
 
 
 def main():
+    commit = get_package_commit()
     set_seed(0)
     # exclude costs which only occur once, e.g. of the first import
     compare(np.ones(2), all_possible_exponents(1, 1))
@@ -283,7 +301,7 @@ def main():
         exponents = exponents[exponents.sum(axis=1) <= degree]
         coefficients = rnd_input_list(1, len(exponents), MAX_COEFF_MAGNITUDE)[0]
         results.append(compare(coefficients, exponents))
-    export_tables(results)
+    export_tables(results, commit)
 
     sweep_results = run_sweep()
     with open(SPEED_COMPARISON_PICKLE, "wb") as f:
