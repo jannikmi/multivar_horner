@@ -15,6 +15,7 @@ import pytest
 from multivar_horner import (
     HornerMultivarPolynomial,
     HornerMultivarPolynomialOpt,
+    HornerMultivarPolynomialStochastic,
     MultivarPolynomial,
 )
 
@@ -103,12 +104,25 @@ def test_return_types() -> None:
     for new_polynomial in [changed, derivative, *gradient]:
         assert type(new_polynomial) is HornerMultivarPolynomialOpt
 
+    stoch = HornerMultivarPolynomialStochastic(
+        COEFFICIENTS, EXPONENTS, max_iterations=20, seed=0
+    )
+    stoch_changed = stoch.change_coefficients([1, 2])
+    stoch_deriv = stoch.get_partial_derivative(1)
+    stoch_grad = stoch.get_gradient()
+    assert_type(stoch_changed, HornerMultivarPolynomialStochastic)
+    assert_type(stoch_deriv, HornerMultivarPolynomialStochastic)
+    assert_type(stoch_grad, List[HornerMultivarPolynomialStochastic])
+    for stoch_poly in [stoch_changed, stoch_deriv, *stoch_grad]:
+        assert type(stoch_poly) is HornerMultivarPolynomialStochastic
+
 
 def test_attributes_are_python_integers() -> None:
     for polynomial in (
         MultivarPolynomial(COEFFICIENTS, EXPONENTS),
         HornerMultivarPolynomial(COEFFICIENTS, EXPONENTS),
         HornerMultivarPolynomialOpt(COEFFICIENTS, EXPONENTS),
+        HornerMultivarPolynomialStochastic(COEFFICIENTS, EXPONENTS),
     ):
         assert isinstance(polynomial.total_degree, int)
         assert isinstance(polynomial.maximal_degree, int)

@@ -30,7 +30,9 @@ All factors appearing in the factorisation are being evaluated only once (reusin
 
 The impact of computing Horner factorisations has been evaluated in the :ref:`benchmarks below <benchmarks>`.
 
-With this package it is also possible to represent polynomials in :ref:`canonical form <canonical_usage>` and to search for an :ref:`optimal Horner factorisation <optimal_usage>`.
+With this package it is also possible to represent polynomials in :ref:`canonical form <canonical_usage>`,
+to search for a better factorisation with :ref:`stochastic local search <stochastic_usage>`,
+and to search for an :ref:`optimal Horner factorisation <optimal_usage>`.
 
 
 Also see:

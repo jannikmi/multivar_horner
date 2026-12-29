@@ -5,7 +5,11 @@ import pickle
 import numpy as np
 import pytest
 
-from multivar_horner import HornerMultivarPolynomial, HornerMultivarPolynomialOpt
+from multivar_horner import (
+    HornerMultivarPolynomial,
+    HornerMultivarPolynomialOpt,
+    HornerMultivarPolynomialStochastic,
+)
 from multivar_horner.cache import CACHE_DIR_ENV
 from multivar_horner.classes.factorisation_processing import create_polynomial_node
 
@@ -15,7 +19,12 @@ P_X = -29.0
 NUM_OPS = 7
 
 pytestmark = pytest.mark.parametrize(
-    "poly_class", [HornerMultivarPolynomial, HornerMultivarPolynomialOpt]
+    "poly_class",
+    [
+        HornerMultivarPolynomial,
+        HornerMultivarPolynomialOpt,
+        HornerMultivarPolynomialStochastic,
+    ],
 )
 
 

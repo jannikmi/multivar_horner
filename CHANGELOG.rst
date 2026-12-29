@@ -1,6 +1,11 @@
 Changelog
 =========
 
+Unreleased
+__________
+
+* Add ``HornerMultivarPolynomialStochastic`` to find Horner factorisations with fewer multiplications than the default heuristic via stochastic local search with configurable iteration/time budgets and random seed, see :ref:`stochastic`.
+
 4.0.1 (2026-12-29)
 __________________
 

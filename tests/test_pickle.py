@@ -6,6 +6,7 @@ import pytest
 from multivar_horner import (
     HornerMultivarPolynomial,
     HornerMultivarPolynomialOpt,
+    HornerMultivarPolynomialStochastic,
     MultivarPolynomial,
     load_pickle,
 )
@@ -14,7 +15,11 @@ from multivar_horner.cache import CACHE_DIR_ENV
 ARGS = ([1.0, 2.0, 3.0], [[1, 0], [1, 1], [1, 2]])
 X = np.array([2.0, 3.0])
 VALUE = 68.0
-HORNER_CLASSES = [HornerMultivarPolynomial, HornerMultivarPolynomialOpt]
+HORNER_CLASSES = [
+    HornerMultivarPolynomial,
+    HornerMultivarPolynomialOpt,
+    HornerMultivarPolynomialStochastic,
+]
 
 
 @pytest.fixture(autouse=True)

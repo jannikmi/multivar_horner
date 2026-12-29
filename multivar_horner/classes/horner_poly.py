@@ -1,10 +1,12 @@
 import ctypes
 import hashlib
 import pickle
+import random
 import re
+import shutil
 import tempfile
 from pathlib import Path
-from typing import Any, Callable, Dict, Literal, Optional, Tuple, Type, Union, cast
+from typing import Any, Callable, Dict, Literal, Optional, Self, Tuple, Type, Union, cast
 
 import numpy as np
 
@@ -28,6 +30,11 @@ from multivar_horner.classes.factorisation_processing import (
 )
 from multivar_horner.classes.heuristic_factorisation import find_heuristic_factorisation
 from multivar_horner.classes.optimal_factorisation import find_optimal_factorisation
+from multivar_horner.classes.stochastic_factorisation import (
+    DEFAULT_SEED,
+    find_stochastic_factorisation,
+    validate_stochastic_options,
+)
 from multivar_horner.constants import (
     COMPLEX_DTYPE,
     DEFAULT_COEFF_FMT_STR,
@@ -619,10 +626,13 @@ class HornerMultivarPolynomial(AbstractPolynomial):
         )
         return values
 
+    def _get_cache_file_tag(self) -> str:
+        return self._cache_file_tag
+
     def _get_c_file_name(self, ending: str = ".c") -> str:
         # NOTE: increase the version whenever the generated C functions change,
         # in order to not reuse incompatible cached files
-        return f"eval_poly_v4{self._cache_file_tag}_{hash(self)}{ending}"
+        return f"eval_poly_v4{self._get_cache_file_tag()}_{hash(self)}{ending}"
 
     @property
     def c_file(self) -> Path:
@@ -638,7 +648,8 @@ class HornerMultivarPolynomial(AbstractPolynomial):
         # NOTE: change the name whenever the format of the recipes changes. The cache is shared by all
         # environments of a user, which could contain different versions of this package
         return (
-            get_cache_dir() / f"numpy_recipe{self._cache_file_tag}_{hash(self)}.pickle"
+            get_cache_dir()
+            / f"numpy_recipe{self._get_cache_file_tag()}_{hash(self)}.pickle"
         )
 
     def _write_c_file(self, path_out: Path, *, source_required: bool = True) -> None:
@@ -732,3 +743,223 @@ class HornerMultivarPolynomialOpt(HornerMultivarPolynomial):
     # NOTE: increase the version whenever the search may find different factorisations.
     # Otherwise `num_ops` of cached instructions does not match the factorisation tree
     _cache_file_tag = "_opt_v2"
+
+
+class HornerMultivarPolynomialStochastic(HornerMultivarPolynomial):
+    """a Horner factorised polynomial found by stochastic local search
+
+    Fills the gap between the greedy default heuristic (``HornerMultivarPolynomial``)
+    and the exponential exact search (``HornerMultivarPolynomialOpt``).
+    The search starts from the best of the default heuristic, a savings-greedy
+    factorisation, and a factor-reuse-aware greedy factorisation, so its ``num_ops``
+    is guaranteed never to exceed the default heuristic's ``num_ops``.
+    Unlike ``HornerMultivarPolynomialOpt``, it evaluates the exact deduplicated
+    multiplication count (counting each unique scalar and monomial factor only once).
+
+    Example:
+        >>> from multivar_horner import HornerMultivarPolynomialStochastic
+        >>> coefficients = [1.0, 2.0, 3.0]
+        >>> exponents = [[0, 2, 1], [1, 1, 1], [1, 0, 0]]
+        >>> polynomial = HornerMultivarPolynomialStochastic(
+        ...     coefficients, exponents, max_iterations=50, seed=0
+        ... )
+        >>> print(polynomial.num_ops)
+        5
+        >>> print(polynomial([1.0, 2.0, 3.0]))
+        27.0
+
+    Args:
+        max_iterations: int or None, default=None
+            maximum number of stochastic local search iterations. When both
+            ``max_iterations`` and ``max_time`` are ``None``, defaults to
+            ``100``.
+        max_time: float or None, default=None
+            optional soft wall-clock time budget in seconds (checked between
+            iterations, not inside baseline construction or individual tree builds).
+            When combined with ``max_iterations``, the search stops as soon as either
+            limit is reached.
+        seed: int or None, default=0
+            seed for the random number generator. Pass ``None`` for a fresh
+            non-deterministic run.
+
+    Attributes:
+        max_iterations: the resolved iteration budget (or ``None`` if only ``max_time`` was set)
+        max_time: the resolved time budget in seconds (or ``None``)
+        seed: the seed argument passed at construction time (or ``None``)
+
+    NOTES:
+
+    * Deterministic runs (fixed ``seed`` without a positive ``max_time``) store cached
+      instructions under a hash of their configuration; zero-budget runs
+      (``max_iterations=0`` or ``max_time=0.0``) do not depend on ``seed`` and share
+      a single deterministic cache entry.
+    * Non-deterministic runs (``seed=None`` or ``max_time > 0.0``) use a private
+      temporary cache directory that is cleaned up when the process exits, so they
+      never pollute the shared cache or mismatch cached trees across runs.
+    * For a fixed ``seed`` and no ``max_time``, increasing ``max_iterations`` strictly
+      extends the same search trajectory and monotonically improves or maintains ``num_ops``.
+    * ``find_factorisation`` is an instance method on this class (using the instance's
+      budget and seed); use ``find_stochastic_factorisation()`` for a standalone call.
+    * Custom subclasses that override ``find_factorisation`` use their own class-level
+      cache tag rather than the stochastic config hash (matching
+      ``HornerMultivarPolynomial.__init_subclass__``).
+    """
+
+    __slots__ = [
+        "max_iterations",
+        "max_time",
+        "seed",
+        "_effective_seed",
+        "_config_cache_tag",
+        "_ephemeral_cache_dir",
+    ]
+
+    max_iterations: Optional[int]
+    max_time: Optional[float]
+    seed: Optional[int]
+    _effective_seed: int
+    _config_cache_tag: str
+    _ephemeral_cache_dir: Optional[str]
+
+    # NOTE: increase the version whenever the search may find different factorisations.
+    # Otherwise `num_ops` of cached instructions does not match the factorisation tree
+    _cache_file_tag = "_stoch_v1"
+    _has_custom_factorisation: bool = False
+
+    def __init_subclass__(cls, **kwargs: Any) -> None:
+        super().__init_subclass__(**kwargs)
+        if "find_factorisation" in cls.__dict__:
+            cls._has_custom_factorisation = True
+
+    def __init__(
+        self,
+        coefficients: Coefficients,
+        exponents: Exponents,
+        *,
+        rectify_input: bool = True,
+        compute_representation: bool = False,
+        verbose: bool = False,
+        keep_tree: bool = False,
+        store_c_instr: bool = False,
+        store_numpy_recipe: bool = False,
+        coeff_fmt_str: str = DEFAULT_COEFF_FMT_STR,
+        factor_fmt_str: str = DEFAULT_FACTOR_FMT_STR,
+        max_iterations: Optional[int] = None,
+        max_time: Optional[float] = None,
+        seed: Optional[int] = DEFAULT_SEED,
+    ) -> None:
+        resolved_iters, resolved_time, resolved_seed = validate_stochastic_options(
+            max_iterations, max_time, seed
+        )
+        self.max_iterations = resolved_iters
+        self.max_time = resolved_time
+        self.seed = resolved_seed
+        self._effective_seed = (
+            random.SystemRandom().randrange(2**63)
+            if resolved_seed is None
+            else resolved_seed
+        )
+        self._ephemeral_cache_dir = None
+
+        if resolved_iters == 0 or resolved_time == 0.0:
+            config_key = b"deterministic_zero_budget"
+        else:
+            config_key = (
+                f"{self.max_iterations}|{self.max_time!r}|{self._effective_seed}".encode()
+            )
+        self._config_cache_tag = hashlib.sha256(config_key).hexdigest()[:16]
+
+        super().__init__(
+            coefficients,
+            exponents,
+            rectify_input=rectify_input,
+            compute_representation=compute_representation,
+            verbose=verbose,
+            keep_tree=keep_tree,
+            store_c_instr=store_c_instr,
+            store_numpy_recipe=store_numpy_recipe,
+            coeff_fmt_str=coeff_fmt_str,
+            factor_fmt_str=factor_fmt_str,
+        )
+
+    @property
+    def _use_persistent_cache(self) -> bool:
+        if self._has_custom_factorisation:
+            return True
+        if self.max_iterations == 0 or self.max_time == 0.0:
+            return True
+        return self.seed is not None and self.max_time is None
+
+    def _get_instance_cache_dir(self) -> Path:
+        if self._use_persistent_cache:
+            return get_cache_dir()
+        if (
+            self._ephemeral_cache_dir is None
+            or not Path(self._ephemeral_cache_dir).is_dir()
+        ):
+            path = Path(tempfile.mkdtemp(prefix="multivar_horner_stoch-")).absolute()
+            from multiprocessing.util import Finalize
+
+            Finalize(
+                None,
+                shutil.rmtree,
+                args=(path,),
+                kwargs={"ignore_errors": True},
+                exitpriority=-100,
+            )
+            self._ephemeral_cache_dir = str(path)
+        return Path(self._ephemeral_cache_dir)
+
+    def _get_cache_file_tag(self) -> str:
+        if self._has_custom_factorisation:
+            return self._cache_file_tag
+        return f"{self._cache_file_tag}_{self._config_cache_tag}"
+
+    @property
+    def c_file(self) -> Path:
+        return self._get_instance_cache_dir() / self._get_c_file_name()
+
+    @property
+    def c_file_compiled(self) -> Path:
+        ending = f"_{c_evaluation.compiled_cache_tag()}{COMPILED_C_ENDING}"
+        return self._get_instance_cache_dir() / self._get_c_file_name(ending=ending)
+
+    @property
+    def recipe_file(self) -> Path:
+        return (
+            self._get_instance_cache_dir()
+            / f"numpy_recipe{self._get_cache_file_tag()}_{hash(self)}.pickle"
+        )
+
+    def __copy__(self) -> Self:
+        """Preserve the ephemeral cache directory across shallow copies (e.g. change_coefficients)."""
+        cls = self.__class__
+        copied = cls.__new__(cls)
+        for name, value in self.__getstate__()[1].items():
+            setattr(copied, name, value)
+        copied._ephemeral_cache_dir = self._ephemeral_cache_dir
+        copied._set_ctypes()
+        return copied
+
+    def __getstate__(self) -> SlotState:
+        instance_dict, slots = super().__getstate__()
+        slots.pop("_ephemeral_cache_dir", None)
+        return instance_dict, slots
+
+    def __setstate__(self, state: SlotState) -> None:
+        self._ephemeral_cache_dir = None
+        super().__setstate__(state)
+
+    def find_factorisation(self, exponents: np.ndarray) -> Node:  # type: ignore[override]
+        return find_stochastic_factorisation(
+            exponents,
+            max_iterations=self.max_iterations,
+            max_time=self.max_time,
+            seed=self._effective_seed,
+        )
+
+    def get_partial_derivative(self, i: int, **kwargs: Any) -> Self:
+        kwargs.setdefault("max_iterations", self.max_iterations)
+        kwargs.setdefault("max_time", self.max_time)
+        kwargs.setdefault("seed", self.seed)
+        return super().get_partial_derivative(i, **kwargs)

@@ -22,3 +22,9 @@ HornerMultivarPolynomialOpt
 ---------------------------
 
 .. autoclass:: HornerMultivarPolynomialOpt
+
+
+HornerMultivarPolynomialStochastic
+----------------------------------
+
+.. autoclass:: HornerMultivarPolynomialStochastic

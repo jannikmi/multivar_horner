@@ -367,6 +367,34 @@ See :ref:`this chapter <optimal>` for further information.
     )
 
 
+.. _stochastic_usage:
+
+stochastic Horner factorisations
+--------------------------------
+
+
+use the class ``HornerMultivarPolynomialStochastic`` to search for a factorisation
+with fewer multiplications than the default greedy heuristic, without the exponential
+cost of ``HornerMultivarPolynomialOpt``.
+
+See :ref:`this section <stochastic>` for further information and benchmarks.
+
+.. code-block:: python
+
+    from multivar_horner import HornerMultivarPolynomialStochastic
+
+    horner_polynomial_stochastic = HornerMultivarPolynomialStochastic(
+        coefficients,
+        exponents,
+        max_iterations=100,
+        seed=0,
+        compute_representation=True,
+    )
+
+You can also specify a wall-clock time budget in seconds via ``max_time`` (either alone
+or combined with ``max_iterations``), or pass ``seed=None`` for a non-deterministic run.
+
+
 
 
 Caching
