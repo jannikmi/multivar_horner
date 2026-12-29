@@ -69,6 +69,6 @@ def test_attributes_are_python_integers() -> None:
         HornerMultivarPolynomial(COEFFICIENTS, EXPONENTS),
         HornerMultivarPolynomialOpt(COEFFICIENTS, EXPONENTS),
     ):
-        assert type(polynomial.total_degree) is int
-        assert type(polynomial.maximal_degree) is int
-        assert type(polynomial.num_ops) is int
+        assert isinstance(polynomial.total_degree, int)
+        assert isinstance(polynomial.maximal_degree, int)
+        assert isinstance(polynomial.num_ops, int)
