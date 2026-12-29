@@ -40,6 +40,10 @@ class u4(SubscriptAndCallable):
     pass
 
 
+class u8(SubscriptAndCallable):
+    pass
+
+
 class c16(SubscriptAndCallable):
     pass
 
