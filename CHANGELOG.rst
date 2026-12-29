@@ -12,6 +12,9 @@ breaking:
   must be given as keyword arguments, e.g. ``rectify_input=True``.
 * ``change_coefficients()`` raises a ``ValueError`` instead of an ``AssertionError`` if the
   amount of coefficients does not match the exponents.
+* Store the cached evaluation instructions in the cache directory of the user instead of
+  ``site-packages/__pycache__``. The environment variable ``MULTIVAR_HORNER_CACHE_DIR``
+  replaces ``global_settings.PATH2CACHE``.
 * ``get_partial_derivative()`` raises a ``ValueError`` instead of an ``AssertionError`` for
   invalid dimensions.
 * ``rectify_input=True`` raises a ``ValueError`` for exponents which are not integers or too
@@ -37,6 +40,11 @@ API:
 
 bugfix:
 
+* Importing the package does not create a directory any more, which failed for read-only
+  installations. With Numba installed, the import also works if its cache is not writable.
+* Use ``numpy+numba`` evaluation if the compiled C instructions can not be loaded, e.g. from a
+  file system mounted with ``noexec``.
+* Concurrent processes never read incomplete ``numpy+numba`` recipes from the cache.
 * Support coefficients with non-native byte order for ``MultivarPolynomial``.
 * ``keep_tree=True`` and ``compute_representation=True`` also work for Horner polynomials
   if cached evaluation instructions are being reused.

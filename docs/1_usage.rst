@@ -287,9 +287,31 @@ One can explicitly force the compilation of the instructions in the required for
 
 
 If you construct a Horner polynomial with the same properties (= exponents) these cached instructions will be used for evaluation and a factorisation won't be computed again.
-Note that as a consequence you won't be able to access the factorisation tree and string representation in these cases.
+Pass ``keep_tree=True`` or ``compute_representation=True`` if you need the factorisation tree or the string representation in these cases.
 
-the cached files are being stored in ``<path/to/env/>multivar_horner/multivar_horner/__pychache__/``
+the cached files are being stored in the cache directory of the current user:
+
+* Linux: ``$XDG_CACHE_HOME/multivar_horner`` or ``~/.cache/multivar_horner``
+* macOS: ``~/Library/Caches/multivar_horner``
+* Windows: ``%LOCALAPPDATA%\multivar_horner\Cache``
+
+If this directory is not writable, a temporary directory is being used, which is deleted when the process ends.
+The instructions then have to be compiled again by every process.
+
+Set the environment variable ``MULTIVAR_HORNER_CACHE_DIR`` to use another directory.
+Use an absolute path, since relative ones depend on the current working directory.
+Only use directories which no other user can modify, because the cached files are being executed.
+
+The compiled C instructions can not be used if the file system does not allow executing files (mount option ``noexec``),
+or if they have been compiled for another C standard library
+(e.g. a home directory shared by systems using ``glibc`` and ``musl``).
+The slower ``numpy+numba`` evaluation is being used in these cases. Set a different directory to avoid this.
+
+The cached files are not being deleted automatically, also not when uninstalling the package.
+It is always safe to delete them, they will be created again when required.
+Versions before 4.0 stored them in ``site-packages/__pycache__``. These files (``eval_poly_*`` and ``numpy_recipe_*``)
+are not used any more and can be deleted as well.
+Paths of the files belonging to a polynomial:
 
 .. code-block:: python
 

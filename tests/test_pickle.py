@@ -9,7 +9,7 @@ from multivar_horner import (
     MultivarPolynomial,
     load_pickle,
 )
-from multivar_horner.classes import horner_poly
+from multivar_horner.cache import CACHE_DIR_ENV
 
 ARGS = ([1.0, 2.0, 3.0], [[1, 0], [1, 1], [1, 2]])
 X = np.array([2.0, 3.0])
@@ -21,7 +21,7 @@ HORNER_CLASSES = [HornerMultivarPolynomial, HornerMultivarPolynomialOpt]
 def cache(monkeypatch, tmp_path):
     path = tmp_path / "cache"
     path.mkdir()
-    monkeypatch.setattr(horner_poly, "PATH2CACHE", path)
+    monkeypatch.setenv(CACHE_DIR_ENV, str(path))
     return path
 
 
