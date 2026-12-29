@@ -122,9 +122,9 @@ class AbstractPolynomial(ABC):
 
     def __hash__(self):
         """
-        compare polynomials (including their factorisation) based on their properties
-        NOTE: coefficients can be changed
-        without affecting the fundamental properties of the polynomial (factorisation)
+        encodes the exponents, which determine the factorisation. Identifies cached instructions
+        NOTE: does not include the coefficients, because they can be changed without affecting the factorisation.
+        Polynomials which only differ in their coefficients have the same hash, but are not equal
         NOTE: optimal factorisations might be different from the ones found with the default approach
 
         Returns: an integer encoding the fundamental properties of the polynomial including its factorisation
@@ -139,12 +139,14 @@ class AbstractPolynomial(ABC):
 
     def __eq__(self, other):
         """
-        Returns: true when ``other`` is of the same class and has equal properties (encoded by hash)
+        Returns: true when ``other`` is of the same class and has equal exponents and coefficients
+            NOTE: the order of the monomials matters
         """
         if not isinstance(other, self.__class__):
             return False
-        # we consider polynomials equal when they share their properties (-> hash)
-        return hash(self) == hash(other)
+        return np.array_equal(self.exponents, other.exponents) and np.array_equal(
+            self._get_coefficient_matrix(), other._get_coefficient_matrix()
+        )
 
     def print(self, *args):
         if self.verbose:

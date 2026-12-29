@@ -6,6 +6,9 @@ __________
 
 breaking:
 
+* Polynomials are only equal (``==``) if their coefficients are equal as well. Previously only
+  the exponents were compared, so that e.g. sets and dictionaries treated polynomials with
+  different coefficients as the same. The hash value still only depends on the exponents.
 * ``change_coefficients()`` raises a ``ValueError`` instead of an ``AssertionError`` if the
   amount of coefficients does not match the exponents.
 * ``get_partial_derivative()`` raises a ``ValueError`` instead of an ``AssertionError`` for
