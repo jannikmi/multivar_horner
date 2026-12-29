@@ -69,6 +69,19 @@ Changelog, Issues and Future Work
   Once an issue is created for an item, remove the item from the documentation.
 
 
+Independent Code Review
+-----------------------
+
+Larger changes, e.g. new features, refactorings or changes to the algorithms or the public API,
+need a fully independent code review done by a coding agent before they are merged:
+
+* To avoid bias, the reviewing agent must not share any context with the implementation. Start it in a new session,
+  also if a coding agent wrote the change. Do not continue or fork the session of the implementation.
+* Only give it the repository, the changes and the description of the pull request or issue.
+  Do not pass on the reasoning or conclusions from the implementation.
+* Address the findings or explain in the pull request why they do not apply.
+
+
 Benchmark Figures
 -----------------
 
