@@ -7,6 +7,10 @@ __________
 * The README is written in Markdown, since PyPI shows reStructuredText descriptions as plain text.
 * Python 3.15 is tested and listed in the package classifiers.
 
+internal:
+
+* Run the tests, including the ones on macOS, every week.
+
 4.0.0 (2026-12-29)
 __________________
 

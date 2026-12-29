@@ -217,8 +217,10 @@ Testing on macOS
 ----------------
 
 The tests only run on Linux automatically. GitHub often has no macOS runner available,
-so the macOS tests are a separate workflow, ``.github/workflows/macos.yml``, which has to be started manually.
-Run it before every release and for changes that could behave differently on macOS,
+so the macOS tests are a separate workflow, ``.github/workflows/macos.yml``.
+``.github/workflows/weekly.yml`` runs it and the build workflow every week,
+and only fails if a job which got a runner has failed.
+Start the macOS tests manually for other branches. Run them before every release and for changes that could behave differently on macOS,
 e.g. to the compilation of the C code.
 
 * On GitHub, open "Actions", select the "macos" workflow, click "Run workflow" and choose the branch to test.
@@ -232,6 +234,7 @@ e.g. to the compilation of the C code.
   (enable GitHub Actions there first), or run ``tox`` locally on a Mac.
 * If the job is cancelled after about 15 minutes with the message "The job was not acquired by Runner",
   no runner was available and nothing has been tested. Use "Re-run failed jobs" to try again later.
+* A missing runner does not block a release.
 * If the tests themselves failed, fix the problem before releasing.
 
 
