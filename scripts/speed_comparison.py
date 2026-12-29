@@ -1,21 +1,25 @@
 """Compare the evaluation speed with alternatives based on SymPy and NumPy.
 
-Reproduce the tables in the documentation (from the root directory of the repository, requires a C compiler)::
+Reproduce the figures and tables in the documentation (from the root directory of the repository,
+requires a C compiler)::
 
-    python -m pip install . sympy
+    python -m pip install . matplotlib pandas scipy seaborn sympy
     python -m scripts.speed_comparison
+    python -m tests.plotting
 
-The second command overwrites ``docs/speed_comparison.inc``. Run it on an otherwise idle machine.
-It takes about a minute.
+The first script overwrites ``docs/speed_comparison.inc`` and stores the results of the sweep in
+``SPEED_COMPARISON_PICKLE``. The second one plots them. Run the first script on an otherwise idle machine. It takes several minutes.
 
-The polynomials consist of all or of randomly chosen monomials up to a total degree.
-The monomials, coefficients and query points are the same in every run. All methods must return the same values.
+The sweep uses random polynomials, drawn in the same way as for the numerical benchmarks. The polynomials,
+coefficients and query points are the same in every run. All methods must return the same values.
 
 NOTE: The setup of SymPy does not include the time for creating the expression.
 """
 
 import os
+import pickle
 import platform
+import random
 import re
 import tempfile
 import time
@@ -28,25 +32,35 @@ from pathlib import Path
 
 import numpy as np
 import sympy
+from sympy.core.cache import clear_cache
 
 from multivar_horner import HornerMultivarPolynomial
 from multivar_horner.cache import CACHE_DIR_ENV
+from tests.helpers import (
+    SpeedResult,
+    all_possible_exponents,
+    rnd_input_list,
+    rnd_settings_list,
+)
+from tests.plotting import compute_lucrativity
+from tests.settings import (
+    DEGREE_RANGE,
+    DIM_RANGE,
+    MAX_COEFF_MAGNITUDE,
+    MAX_INP_MAGNITUDE,
+    NR_POLYNOMIALS_SPEED_COMPARISON,
+    SPEED_COMPARISON_PICKLE,
+)
 
 OUTPUT_FILE = Path(__file__).parent.parent / "docs" / "speed_comparison.inc"
 
-# (dimensions, total degree, amount of randomly chosen monomials or None for all monomials)
-POLYNOMIALS = [
-    (1, 5, None),
-    (2, 3, None),
-    (3, 5, None),
-    (5, 4, None),
-    (6, 6, None),
-    (5, 8, 50),
-    (6, 8, 200),
-]
+# polynomials shown in the tables: (dimensions, total degree), consisting of all possible monomials
+TABLE_POLYNOMIALS = [(3, 5), (6, 6)]
+# of the sweep. NOTE: sympy.horner() requires several seconds for larger polynomials
+MAX_NUM_MONOMIALS = 1000
 NUM_POINTS = 10_000
-MIN_DURATION = 0.02  # in seconds, per measurement
-NUM_MEASUREMENTS = 15
+MIN_DURATION = 0.01  # in seconds, per measurement
+NUM_MEASUREMENTS = 5
 
 HORNER = "multivar_horner"
 SYMPY = "SymPy lambdify"
@@ -56,18 +70,13 @@ NUMPY_POLYNOMIAL = "numpy.polynomial"
 METHODS = [HORNER, SYMPY, SYMPY_HORNER, NUMPY, NUMPY_POLYNOMIAL]
 
 
-def all_exponents(dim: int, degree: int) -> np.ndarray:
-    exponents = [e for e in product(range(degree + 1), repeat=dim) if sum(e) <= degree]
-    return np.array(exponents, dtype=np.uint32)
-
-
 def setup_horner(coefficients, exponents):
     # do not reuse cached instructions: include the factorisation and the compilation
     with tempfile.TemporaryDirectory() as cache:
         os.environ[CACHE_DIR_ENV] = cache
         poly = HornerMultivarPolynomial(coefficients, exponents)
-        assert poly.use_c_eval, "a C compiler is required"
         poly(np.zeros(poly.dim))  # load the compiled functions
+        assert poly._use_c_eval, "a C compiler is required"
     return poly
 
 
@@ -116,52 +125,87 @@ def get_call_count(fct, x) -> int:
     return number
 
 
-def compare(
-    dim: int, degree: int, num_monomials: int | None
-) -> tuple[int, dict[str, list[float]]]:
-    """:return: amount of monomials and for each method the durations of: setup, single point, many points"""
-    rng = np.random.default_rng(100 * dim + degree)
-    exponents = all_exponents(dim, degree)
-    if num_monomials is not None:
-        exponents = rng.choice(exponents, num_monomials, replace=False)
-    coefficients = rng.uniform(-1, 1, len(exponents))
-    points = rng.uniform(-1, 1, (NUM_POINTS, dim))
+def measure_all(functions: dict, measure) -> dict[str, float]:
+    """:return: the fastest of several measurements for every function
+
+    NOTE: alternates between the functions. Otherwise a temporarily slower machine only affects some of them
+    """
+    fastest = dict.fromkeys(functions, inf)
+    for _ in range(NUM_MEASUREMENTS):
+        for name, fct in functions.items():
+            fastest[name] = min(fastest[name], measure(name, fct))
+    return fastest
+
+
+def measure_evaluation(functions: dict, x: np.ndarray) -> dict[str, float]:
+    numbers = {name: get_call_count(fct, x) for name, fct in functions.items()}
+
+    def measure(name, fct) -> float:
+        return timeit.timeit(partial(fct, x), number=numbers[name]) / numbers[name]
+
+    return measure_all(functions, measure)
+
+
+def compare(coefficients: np.ndarray, exponents: np.ndarray) -> list[SpeedResult]:
+    """:return: the results of all methods"""
+    dim = exponents.shape[1]
+    coefficients = coefficients.flatten()
+    points = np.array(rnd_input_list(NUM_POINTS, dim, MAX_INP_MAGNITUDE))
 
     symbols = sympy.symbols(f"x:{dim}")
     terms = {tuple(map(int, e)): float(c) for e, c in zip(exponents, coefficients)}
     expression = sympy.Poly.from_dict(terms, *symbols).as_expr()
 
     setups = {
-        HORNER: lambda: setup_horner(coefficients, exponents),
-        SYMPY: lambda: setup_sympy(expression, symbols),
-        SYMPY_HORNER: lambda: setup_sympy(expression, symbols, sympy.horner),
-        NUMPY: lambda: setup_numpy(coefficients, exponents),
+        HORNER: partial(setup_horner, coefficients, exponents),
+        SYMPY: partial(setup_sympy, expression, symbols),
+        SYMPY_HORNER: partial(setup_sympy, expression, symbols, sympy.horner),
+        NUMPY: partial(setup_numpy, coefficients, exponents),
     }
     if dim <= 3:
-        setups[NUMPY_POLYNOMIAL] = lambda: setup_numpy_polynomial(
-            coefficients, exponents
+        setups[NUMPY_POLYNOMIAL] = partial(
+            setup_numpy_polynomial, coefficients, exponents
         )
+    functions = {}
 
-    results = {}
-    measurements = []
-    expected = None
-    for name, setup in setups.items():
+    def measure_setup(name, setup) -> float:
+        clear_cache()  # SymPy would reuse the results of the previous setup
         start = time.perf_counter()
-        fct = setup()
-        results[name] = [time.perf_counter() - start, inf, inf]
-        values = fct(points)
-        expected = values if expected is None else expected
-        np.testing.assert_allclose(values, expected, rtol=1e-9, atol=1e-12)
-        np.testing.assert_allclose(fct(points[0]), expected[0], rtol=1e-9, atol=1e-12)
-        for idx, x in ((1, points[0]), (2, points)):
-            measurements.append((name, idx, fct, x, get_call_count(fct, x)))
+        functions[name] = setup()
+        return time.perf_counter() - start
 
-    # NOTE: alternate between the methods. Otherwise a temporarily slower machine only affects some of them
-    for _ in range(NUM_MEASUREMENTS):
-        for name, idx, fct, x, number in measurements:
-            duration = timeit.timeit(partial(fct, x), number=number) / number
-            results[name][idx] = min(results[name][idx], duration)
-    return len(exponents), results
+    setup_times = measure_all(setups, measure_setup)
+
+    expected = functions[HORNER](points)
+    for fct in functions.values():
+        np.testing.assert_allclose(fct(points), expected, rtol=1e-9, atol=1e-11)
+        np.testing.assert_allclose(fct(points[0]), expected[0], rtol=1e-9, atol=1e-11)
+
+    single_point = measure_evaluation(functions, points[0])
+    many_points = measure_evaluation(functions, points)
+    return [
+        SpeedResult(
+            dim, len(exponents), m, setup_times[m], single_point[m], many_points[m]
+        )
+        for m in functions
+    ]
+
+
+def set_seed(seed: int) -> None:
+    random.seed(seed)
+    np.random.seed(seed)
+
+
+def run_sweep() -> list[SpeedResult]:
+    results = []
+    for dim, max_degree in product(DIM_RANGE, DEGREE_RANGE):
+        # the results do not depend on the other dimensions and degrees
+        set_seed(100 * dim + max_degree)
+        for args in rnd_settings_list(NR_POLYNOMIALS_SPEED_COMPARISON, dim, max_degree):
+            if len(args[0]) <= MAX_NUM_MONOMIALS:
+                results += compare(*args)
+        print(f"dim: {dim}, max. degree: {max_degree} done", flush=True)
+    return results
 
 
 def table(title: str, rows: list[list[str]]) -> str:
@@ -177,13 +221,13 @@ def format_number(value: float) -> str:
     return f"{float(f'{value:.1e}'):,.10g}"
 
 
-def break_even(horner, other, idx: int) -> str:
+def break_even(horner: SpeedResult, other: SpeedResult, attribute: str) -> str:
     """:return: the amount of evaluations after which the setup of the Horner factorisation has paid off"""
-    if other[idx] <= horner[idx]:
+    eval_horner, eval_other = getattr(horner, attribute), getattr(other, attribute)
+    if eval_other <= eval_horner:
         return "never"
-    return format_number(
-        max(1, ceil((horner[0] - other[0]) / (other[idx] - horner[idx])))
-    )
+    num_evals = compute_lucrativity(horner.setup, other.setup, eval_horner, eval_other)
+    return format_number(max(1, num_evals))
 
 
 def get_cpu_name() -> str:
@@ -194,48 +238,57 @@ def get_cpu_name() -> str:
         return platform.processor() or platform.machine()
 
 
-def main():
-    compare(1, 1, None)  # exclude costs which only occur once, e.g. of the first import
-    all_results = []
-    for args in POLYNOMIALS:
-        num_monomials, results = compare(*args)
-        all_results.append(([*map(str, args[:2]), str(num_monomials)], results))
-        print(f"{args} done", flush=True)
+def export_tables(results: list[list[SpeedResult]]) -> None:
+    """:param results: the results of all methods for every polynomial"""
+    methods = [m for m in METHODS if m != NUMPY_POLYNOMIAL]
+    times = [["polynomial", "query points", *methods]]
+    pay_off = [["polynomial", "query points", *methods[1:]]]
+    for poly_results in results:
+        horner, *others = (r for r in poly_results if r.method in methods)
+        name = f"{horner.dim} variables, {horner.num_monomials} monomials"
+        for attribute, num_points, factor, unit in (
+            ("single_point", 1, 1e6, "µs"),
+            ("many_points", NUM_POINTS, 1e3, "ms"),
+        ):
+            values = [getattr(r, attribute) for r in (horner, *others)]
+            cells = [f"{format_number(v * factor)} {unit}" for v in values]
+            fastest = values.index(min(values))
+            cells[fastest] = f"**{cells[fastest]}**"
+            times.append([name, f"{num_points:,}", *cells])
+            cells = [break_even(horner, r, attribute) for r in others]
+            pay_off.append([name, f"{num_points:,}", *cells])
 
-    properties = ["variables", "degree", "monomials"]
     sections = [
         f"Measured with ``multivar_horner {version('multivar_horner')}``, ``python {platform.python_version()}``, "
         f"``numpy {np.__version__}`` and ``sympy {sympy.__version__}``\n"
-        f"on {get_cpu_name()} ({platform.system()}).\n"
-    ]
-    for title, idx, factor in (
-        ("evaluation of a single point in µs", 1, 1e6),
-        (f"evaluation of {NUM_POINTS:,} points in ms", 2, 1e3),
-        ("setup time in ms", 0, 1e3),
-    ):
-        rows = [
-            props
-            + [format_number(r[m][idx] * factor) if m in r else "" for m in METHODS]
-            for props, r in all_results
-        ]
-        sections.append(table(title, [properties + METHODS, *rows]))
-
-    for title, idx in (
-        ("amount of single point evaluations until the setup has paid off", 1),
-        (
-            f"amount of evaluations of {NUM_POINTS:,} points until the setup has paid off",
-            2,
+        f"on {get_cpu_name()} ({platform.system()}).\n",
+        table("evaluation time", times),
+        table(
+            "amount of evaluations until the setup of ``multivar_horner`` has paid off",
+            pay_off,
         ),
-    ):
-        rows = [
-            props
-            + [break_even(r[HORNER], r[m], idx) if m in r else "" for m in METHODS[1:]]
-            for props, r in all_results
-        ]
-        sections.append(table(title, [properties + METHODS[1:], *rows]))
-
+    ]
     OUTPUT_FILE.write_text("\n\n".join(sections), encoding="utf-8")
-    print(f"exported the results to {OUTPUT_FILE}")
+    print(f"exported the tables to {OUTPUT_FILE}")
+
+
+def main():
+    set_seed(0)
+    # exclude costs which only occur once, e.g. of the first import
+    compare(np.ones(2), all_possible_exponents(1, 1))
+
+    results = []
+    for dim, degree in TABLE_POLYNOMIALS:
+        exponents = all_possible_exponents(dim, degree)
+        exponents = exponents[exponents.sum(axis=1) <= degree]
+        coefficients = rnd_input_list(1, len(exponents), MAX_COEFF_MAGNITUDE)[0]
+        results.append(compare(coefficients, exponents))
+    export_tables(results)
+
+    sweep_results = run_sweep()
+    with open(SPEED_COMPARISON_PICKLE, "wb") as f:
+        pickle.dump(sweep_results, f)
+    print(f"exported the results of the sweep to {SPEED_COMPARISON_PICKLE}")
 
 
 if __name__ == "__main__":

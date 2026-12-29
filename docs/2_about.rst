@@ -131,20 +131,38 @@ The following alternatives have been compared with ``HornerMultivarPolynomial`` 
 * NumPy: sum of all monomials with vectorised operations. For many points every power of a variable is computed only once
 * numpy.polynomial: ``polyval()``, ``polyval2d()`` or ``polyval3d()``, which only support up to three variables
 
-The polynomials consist of all monomials up to a total degree,
-except for the last two, which consist of 50 and 200 randomly chosen monomials.
+The polynomials have been drawn randomly as described above, but only two for each dimension and maximal degree,
+and without the ones with more than 1000 coefficients.
+All methods have been measured alternately, so that they are affected equally by variations of the speed of the machine.
+The figures show the fastest of several measurements for every polynomial.
 
-* **Many points:** ``multivar_horner`` is the fastest for all of these polynomials.
-  The advantage tends to increase with the size. For a single variable the difference
-  to ``sympy.horner()`` and ``numpy.polynomial`` is small.
-* **Single points:** calling the compiled function takes more than a microsecond, independent of the polynomial.
-  With ``sympy.horner()`` and ``sympy.lambdify()`` the evaluation is hence faster for the polynomials
-  with up to 126 monomials, but slower for the ones with 200 or more monomials.
-* **Setup:** finding and compiling the factorisation takes longer than the setup of the alternatives for small polynomials.
-  It is faster than ``sympy.horner()`` for the polynomials with 50 or more monomials.
 
-The script ``scripts/speed_comparison.py`` describes how to reproduce the results.
-They have been measured on a virtual machine and vary between runs, especially the setup times.
+.. figure:: _static/speed_evaluation.png
+
+    time for evaluating randomly generated polynomials at a single point and at 10,000 points at once.
+
+
+* **Many points:** ``multivar_horner`` is the fastest for all polynomials with more than 61 coefficients.
+  For smaller ones ``sympy.horner()`` or ``numpy.polynomial`` are faster in some cases.
+* **Single points:** calling the compiled function takes 1.4 to 2.1 microseconds, almost independent of the polynomial.
+  The functions created by SymPy are hence faster for small polynomials.
+  ``multivar_horner`` is faster than ``sympy.lambdify()`` for more than about 100 coefficients,
+  and faster than the combination with ``sympy.horner()`` for more than about 200.
+
+
+.. figure:: _static/speed_setup.png
+
+    time for the setup: finding the factorisation and compiling the function.
+    The NumPy functions require almost no setup.
+
+
+The setup includes compiling C code and takes at least about 30 milliseconds, which is slower than with SymPy for small polynomials.
+It is faster than ``sympy.horner()`` for more than about 40 coefficients,
+and similar to or faster than ``sympy.lambdify()`` alone for more than about 100.
+
+The following tables show two polynomials which consist of all monomials up to a total degree of 5 and 6 respectively.
+The script ``scripts/speed_comparison.py`` describes how to reproduce all results.
+They have been measured on a virtual machine and vary between runs.
 
 .. include:: ./speed_comparison.inc
 

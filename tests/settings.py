@@ -23,6 +23,10 @@ DEGREE_RANGE = list(range(1, MAX_DEGREE + 1))
 NR_SAMPLES_SPEED_TEST = 100
 SPEED_RUN_PICKLE = "speed_results.pickle"
 
+# polynomials for every dimension and degree in the comparison with SymPy and NumPy
+NR_POLYNOMIALS_SPEED_COMPARISON = 2
+SPEED_COMPARISON_PICKLE = "speed_comparison.pickle"
+
 # numercial tests
 NR_COEFF_CHANGES = 100  # controlling the noise for averaging the numerical error of a single polynomial run
 TEST_RESULTS_PICKLE = "test_results.pickle"
