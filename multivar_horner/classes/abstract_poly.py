@@ -10,6 +10,8 @@ from multivar_horner.global_settings import (
     BOOL_DTYPE,
     COMPLEX_DTYPE,
     DEBUG,
+    DEFAULT_COEFF_FMT_STR,
+    DEFAULT_FACTOR_FMT_STR,
     DEFAULT_PICKLE_FILE_NAME,
     TYPE_2D_INT,
     TYPE_COEFFICIENTS,
@@ -122,9 +124,9 @@ class AbstractPolynomial(ABC):
 
     def __hash__(self):
         """
-        compare polynomials (including their factorisation) based on their properties
-        NOTE: coefficients can be changed
-        without affecting the fundamental properties of the polynomial (factorisation)
+        encodes the exponents, which determine the factorisation. Identifies cached instructions
+        NOTE: does not include the coefficients, because they can be changed without affecting the factorisation.
+        Polynomials which only differ in their coefficients have the same hash, but are not equal
         NOTE: optimal factorisations might be different from the ones found with the default approach
 
         Returns: an integer encoding the fundamental properties of the polynomial including its factorisation
@@ -139,20 +141,30 @@ class AbstractPolynomial(ABC):
 
     def __eq__(self, other):
         """
-        Returns: true when ``other`` is of the same class and has equal properties (encoded by hash)
+        Returns: true when ``other`` is of the same class and has equal exponents and coefficients
+            NOTE: the order of the monomials matters
         """
         if not isinstance(other, self.__class__):
             return False
-        # we consider polynomials equal when they share their properties (-> hash)
-        return hash(self) == hash(other)
+        return np.array_equal(self.exponents, other.exponents) and np.array_equal(
+            self._get_coefficient_matrix(), other._get_coefficient_matrix()
+        )
 
     def print(self, *args):
         if self.verbose:
             print(*args)
 
     @abc.abstractmethod
-    def compute_string_representation(self, *args, **kwargs) -> str:
+    def compute_string_representation(
+        self,
+        coeff_fmt_str: str = DEFAULT_COEFF_FMT_STR,
+        factor_fmt_str: str = DEFAULT_FACTOR_FMT_STR,
+    ) -> str:
         """computes a string representation of the polynomial and sets self.representation
+
+        Args:
+            coeff_fmt_str: the format of the coefficients
+            factor_fmt_str: the format of the factors
 
         Returns:
             a string representing this polynomial instance
@@ -166,11 +178,11 @@ class AbstractPolynomial(ABC):
         with open(path, "wb") as f:
             f.write(content)
 
-    def get_partial_derivative(self, i: int, *args, **kwargs) -> "AbstractPolynomial":
+    def get_partial_derivative(self, i: int, **kwargs) -> "AbstractPolynomial":
         """retrieves a partial derivative
 
         Note:
-            all given additional arguments will be passed to the constructor of the derivative polynomial
+            all given additional keyword arguments will be passed to the constructor of the derivative polynomial
 
         Args:
             i: dimension to derive with respect to.
@@ -179,9 +191,15 @@ class AbstractPolynomial(ABC):
         Returns:
             the partial derivative of this polynomial wrt. the i-th dimension
             (the zero polynomial if this polynomial does not depend on the i-th dimension)
+
+        Raises:
+            ValueError: if there is no i-th dimension
         """
 
-        assert 0 < i <= self.dim, "invalid dimension i given"
+        if not 0 < i <= self.dim:
+            raise ValueError(
+                f"invalid dimension {i}: must be between 1 and {self.dim} (counting starts with 1)"
+            )
         coord_index = i - 1
         # IMPORTANT: do not modify the stored coefficient and exponent arrays of self!
         # set all the coefficients not depending on the i-th coordinate to 0
@@ -195,7 +213,6 @@ class AbstractPolynomial(ABC):
             return self.__class__(
                 np.zeros((1, num_polynomials), dtype=coefficients.dtype),
                 np.zeros((1, self.dim), dtype=self.exponents.dtype),
-                *args,
                 **kwargs,
             )
 
@@ -221,19 +238,18 @@ class AbstractPolynomial(ABC):
         new_exponents[:, coord_index] -= 1
 
         # must call the proper constructor method also for inherited classes
-        return self.__class__(new_coefficients, new_exponents, *args, **kwargs)
+        return self.__class__(new_coefficients, new_exponents, **kwargs)
 
-    def get_gradient(self, *args, **kwargs) -> List["AbstractPolynomial"]:
+    def get_gradient(self, **kwargs) -> List["AbstractPolynomial"]:
         """
         Note:
-            all arguments will be passed to the constructor of the derivative polynomials
+            all keyword arguments will be passed to the constructor of the derivative polynomials
 
         Returns:
              the list of all partial derivatives
         """
         return [
-            self.get_partial_derivative(i, *args, **kwargs)
-            for i in range(1, self.dim + 1)
+            self.get_partial_derivative(i, **kwargs) for i in range(1, self.dim + 1)
         ]
 
     def change_coefficients(
@@ -242,13 +258,10 @@ class AbstractPolynomial(ABC):
         rectify_input: bool = False,
         compute_representation: bool = False,
         in_place: bool = False,
-        *args,
-        **kwargs,
+        coeff_fmt_str: str = DEFAULT_COEFF_FMT_STR,
+        factor_fmt_str: str = DEFAULT_FACTOR_FMT_STR,
     ) -> "AbstractPolynomial":
         """replaces the coefficients without computing the factorisation again
-
-        Note:
-            all additional arguments will be passed to ``compute_string_representation()``
 
         Args:
             coefficients: ndarray of floats with shape (N,1) or (N,k), cf. the constructor.
@@ -256,6 +269,8 @@ class AbstractPolynomial(ABC):
             rectify_input: whether to convert the coefficients into a compatible numpy array
             compute_representation: whether to compute a string representation of the polynomial
             in_place: whether to change this polynomial instead of a copy
+            coeff_fmt_str: the format of the coefficients in the string representation
+            factor_fmt_str: the format of the factors in the string representation
 
         Returns:
             the polynomial with the new coefficients (this instance if ``in_place=True``)
@@ -279,7 +294,7 @@ class AbstractPolynomial(ABC):
         updated_poly.compute_representation = compute_representation
 
         updated_poly.coefficients = coefficients
-        updated_poly.compute_string_representation(*args, **kwargs)
+        updated_poly.compute_string_representation(coeff_fmt_str, factor_fmt_str)
         return updated_poly
 
     @abstractmethod
