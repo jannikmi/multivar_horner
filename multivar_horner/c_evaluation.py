@@ -21,16 +21,12 @@ DOUBLE = "double"
 FACTORS = "f"
 COEFFS = "c"
 EVAL_FCT = "eval"
-# evaluates multiple query points with a single call
+# evaluates one or multiple polynomials sharing the same exponents at multiple query points
 EVAL_MANY_FCT = "eval_many"
-# evaluates multiple polynomials sharing the same exponents at one or multiple points
-EVAL_MULTI_FCT = "eval_multi"
-EVAL_MULTI_MANY_FCT = "eval_multi_many"
+# contain the actual instructions
+# NOTE: must be static. calls of exported functions could be redirected to a function of another library
 EVAL_FACTORS_FCT = "eval_factors"
 EVAL_TREE_FCT = "eval_tree"
-# contains the actual instructions
-# NOTE: must be static. calls of exported functions could be redirected to a function of another library
-EVAL_POINT_FCT = "eval_point"
 C_TYPE_DOUBLE = ctypes.c_double
 # NOTE: higher levels take longer to compile without speeding up the evaluation.
 OPTIMISATION_LEVEL = "-O1"
@@ -60,77 +56,33 @@ def read_c_num_ops(path: Path) -> int | None:
 
 def get_exported_functions(nr_coeffs: int, nr_dims: int, nr_factors: int) -> str:
     """
-    :return: the definitions of the functions evaluating a single point, multiple
-        points, and/or multiple polynomials sharing the same exponents
+    :return: the definitions of the functions evaluating a single polynomial at a single point
+        and one or multiple polynomials at all query points
 
-    NOTE: evaluating a point overwrites the coefficients -> restore them in ``buffer`` for every point/polynomial.
+    NOTE: evaluating the tree overwrites the coefficients -> restore them in ``buffer`` for every polynomial.
     The buffer is provided by the caller, because large arrays do not fit on the stack.
     """
-    if nr_factors > 0:
-        eval_multi_body = (
-            f"{DOUBLE} {FACTORS}[{nr_factors}] = {{0.0}};\n"
-            "size_t j;\n"
-            f"{EVAL_FACTORS_FCT}(x, {FACTORS});\n"
-            "for (j = 0; j < nr_polys; j++) {\n"
-            f"memcpy(buffer, coeffs + j * {nr_coeffs}, {nr_coeffs} * sizeof({DOUBLE}));\n"
-            f"out[j] = {EVAL_TREE_FCT}({FACTORS}, buffer);\n"
-            "}\n"
-        )
-        eval_multi_many_body = (
-            f"{DOUBLE} {FACTORS}[{nr_factors}];\n"
-            "size_t i;\n"
-            "size_t j;\n"
-            "for (i = 0; i < nr_points; i++) {\n"
-            f"memset({FACTORS}, 0, sizeof({FACTORS}));\n"
-            f"{EVAL_FACTORS_FCT}(x + i * {nr_dims}, {FACTORS});\n"
-            "for (j = 0; j < nr_polys; j++) {\n"
-            f"memcpy(buffer, coeffs + j * {nr_coeffs}, {nr_coeffs} * sizeof({DOUBLE}));\n"
-            f"out[i * nr_polys + j] = {EVAL_TREE_FCT}({FACTORS}, buffer);\n"
-            "}\n"
-            "}\n"
-        )
-    else:
-        eval_multi_body = (
-            "size_t j;\n"
-            "for (j = 0; j < nr_polys; j++) {\n"
-            f"memcpy(buffer, coeffs + j * {nr_coeffs}, {nr_coeffs} * sizeof({DOUBLE}));\n"
-            f"out[j] = {EVAL_TREE_FCT}(buffer);\n"
-            "}\n"
-        )
-        eval_multi_many_body = (
-            "size_t i;\n"
-            "size_t j;\n"
-            "for (i = 0; i < nr_points; i++) {\n"
-            "for (j = 0; j < nr_polys; j++) {\n"
-            f"memcpy(buffer, coeffs + j * {nr_coeffs}, {nr_coeffs} * sizeof({DOUBLE}));\n"
-            f"out[i * nr_polys + j] = {EVAL_TREE_FCT}(buffer);\n"
-            "}\n"
-            "}\n"
-        )
     return (
         f"{DOUBLE} {EVAL_FCT}({DOUBLE} x[{nr_dims}], {DOUBLE} {COEFFS}[{nr_coeffs}])"
         "{\n"
-        f"return {EVAL_POINT_FCT}(x, {COEFFS});\n"
+        f"{DOUBLE} {FACTORS}[{nr_factors}];\n"
+        f"{EVAL_FACTORS_FCT}(x, {FACTORS});\n"
+        f"return {EVAL_TREE_FCT}({FACTORS}, {COEFFS});\n"
         "}\n"
         f"void {EVAL_MANY_FCT}(const {DOUBLE} *x, const {DOUBLE} *coeffs, "
-        f"{DOUBLE} *buffer, {DOUBLE} *out, size_t nr_points)"
-        "{\n"
-        # NOTE: older compilers do not allow declarations inside of the for statement
-        "size_t i;\n"
-        "for (i = 0; i < nr_points; i++) {\n"
-        f"memcpy(buffer, coeffs, {nr_coeffs} * sizeof({DOUBLE}));\n"
-        f"out[i] = {EVAL_POINT_FCT}(({DOUBLE} *)x + i * {nr_dims}, buffer);\n"
-        "}\n"
-        "}\n"
-        f"void {EVAL_MULTI_FCT}(const {DOUBLE} *x, const {DOUBLE} *coeffs, "
-        f"{DOUBLE} *buffer, {DOUBLE} *out, size_t nr_polys)"
-        "{\n"
-        f"{eval_multi_body}"
-        "}\n"
-        f"void {EVAL_MULTI_MANY_FCT}(const {DOUBLE} *x, const {DOUBLE} *coeffs, "
         f"{DOUBLE} *buffer, {DOUBLE} *out, size_t nr_points, size_t nr_polys)"
         "{\n"
-        f"{eval_multi_many_body}"
+        f"{DOUBLE} {FACTORS}[{nr_factors}];\n"
+        # NOTE: older compilers do not allow declarations inside of the for statement
+        "size_t i;\n"
+        "size_t j;\n"
+        "for (i = 0; i < nr_points; i++) {\n"
+        f"{EVAL_FACTORS_FCT}(x + i * {nr_dims}, {FACTORS});\n"
+        "for (j = 0; j < nr_polys; j++) {\n"
+        f"memcpy(buffer, coeffs + j * {nr_coeffs}, {nr_coeffs} * sizeof({DOUBLE}));\n"
+        f"out[i * nr_polys + j] = {EVAL_TREE_FCT}({FACTORS}, buffer);\n"
+        "}\n"
+        "}\n"
         "}\n"
     )
 
@@ -153,7 +105,8 @@ def write_c_file(
     # NOTE: the order of computing the values is important: scalar factors, monomial factors, tree
     scalars = factor_container.scalar_factors
     monomials = factor_container.monomial_factors
-    nr_factors = len(factor_container)
+    # NOTE: arrays of length 0 are not allowed in C
+    nr_factors = max(1, len(factor_container))
 
     factor_instr = ""
     idx: int = 0
@@ -176,28 +129,14 @@ def write_c_file(
     # return the entry of the coefficient array corresponding to the root node of the factorisation tree
     root_idx = tree.value_idx
 
-    func_def = f"static {DOUBLE} {EVAL_POINT_FCT}({DOUBLE} x[{nr_dims}], {DOUBLE} {COEFFS}[{nr_coeffs}])"
-    if nr_factors > 0:
-        factors_def = f"static void {EVAL_FACTORS_FCT}(const {DOUBLE} x[{nr_dims}], {DOUBLE} {FACTORS}[{nr_factors}])"
+    instr += (
+        f"static void {EVAL_FACTORS_FCT}(const {DOUBLE} *x, {DOUBLE} *{FACTORS})"
+        f"{{\n{factor_instr}}}\n"
         # NOTE: without `__restrict__` the compiler must assume that writing the coefficients changes the factors.
         # The keyword `restrict` is not available in older C standards.
-        tree_def = f"static {DOUBLE} {EVAL_TREE_FCT}(const {DOUBLE} *__restrict__ {FACTORS}, {DOUBLE} *__restrict__ {COEFFS})"
-        instr += f"{factors_def};\n{tree_def};\n{func_def};\n"
-        instr += f"{factors_def}{{\n{factor_instr}}}\n"
-        instr += f"{tree_def}{{\n{tree_instr}return {COEFFS}[{root_idx}];\n}}\n"
-        instr += (
-            f"{func_def}{{\n"
-            f"{DOUBLE} {FACTORS}[{nr_factors}] = {{0.0}};\n"
-            f"{EVAL_FACTORS_FCT}(x, {FACTORS});\n"
-            f"return {EVAL_TREE_FCT}({FACTORS}, {COEFFS});\n"
-            "}\n"
-        )
-    else:
-        tree_def = f"static {DOUBLE} {EVAL_TREE_FCT}({DOUBLE} {COEFFS}[{nr_coeffs}])"
-        instr += f"{tree_def};\n{func_def};\n"
-        instr += f"{tree_def}{{\n{tree_instr}return {COEFFS}[{root_idx}];\n}}\n"
-        instr += f"{func_def}{{\nreturn {EVAL_TREE_FCT}({COEFFS});\n}}\n"
-
+        f"static {DOUBLE} {EVAL_TREE_FCT}(const {DOUBLE} *__restrict__ {FACTORS}, {DOUBLE} *__restrict__ {COEFFS})"
+        f"{{\n{tree_instr}return {COEFFS}[{root_idx}];\n}}\n"
+    )
     instr += get_exported_functions(nr_coeffs, nr_dims, nr_factors)
     if verbose:
         print(f"writing in file {path_out}")
