@@ -48,6 +48,11 @@ API:
   requires less memory. It can find a different factorisation, so ``num_ops`` can differ.
 * ``factorisation_tree`` and ``factor_container`` consist of immutable data classes.
 
+documentation:
+
+* Describe how to create polynomials `from SymPy, NumPy and scikit-learn
+  <https://multivar-horner.readthedocs.io/en/latest/1_usage.html#polynomials-from-other-libraries>`__.
+
 bugfix:
 
 * Importing the package does not create a directory any more, which failed for read-only
