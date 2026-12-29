@@ -95,8 +95,9 @@ Numerical error
 
 In order to compute the numerical error, each polynomial has been evaluated at a point chosen uniformly random from $[-1; 1]^m$ with the different methods.
 The polynomial evaluation algorithms use 64-bit floating point numbers, whereas the ground truth has been computed with exact rational arithmetic.
-To receive more representative results, the obtained numerical error is being averaged over 100 tries with uniformly random coefficients each in the range $[-1; 1]$,
-All errors are displayed as (averaged) absolute values relative to the ground truth.
+To receive more representative results, each polynomial has been evaluated 100 times with different points and uniformly random coefficients in the range $[-1; 1]$.
+The figures show the median of the absolute errors relative to the ground truth.
+In contrast to the average, the median is not dominated by the few cases with a ground truth close to 0, where the relative errors are very large.
 
 
 With increasing size in terms of the amount of included coefficients the numerical error of the canonical form grows considerably,
@@ -105,7 +106,7 @@ whereas the numerical error of the Horner factorisation found by ``multivar_horn
 
 .. figure:: _static/num_err_growth.png
 
-    numerical error of evaluating randomly generated polynomials of varying sizes.
+    median numerical error of evaluating randomly generated polynomials of varying sizes.
 
 
 In comparison to the canonical form however the Horner factorisation is much more numerically stable.
@@ -114,7 +115,7 @@ This has also been visualised in the following figure:
 
 .. figure:: _static/num_err_heatmap.png
 
-    numerical error of evaluating randomly generated polynomials in canonical form relative to the Horner factorisation.
+    median numerical error of evaluating randomly generated polynomials in canonical form relative to the Horner factorisation.
 
 
 Speed tests
