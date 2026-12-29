@@ -132,7 +132,8 @@ The following alternatives have been compared with ``HornerMultivarPolynomial`` 
 * numpy.polynomial: ``polyval()``, ``polyval2d()`` or ``polyval3d()``, which only support up to three variables
 
 The polynomials have been drawn randomly as described above, but only two for each dimension and maximal degree,
-and without the ones with more than 1000 coefficients.
+and without the ones with a single or more than 5000 coefficients.
+SymPy has been left out for more than 1000 coefficients, because the setup with ``sympy.horner()`` takes too long.
 All methods have been measured alternately, so that they are affected equally by variations of the speed of the machine.
 The figures show the fastest of several measurements for every polynomial.
 
@@ -142,9 +143,10 @@ The figures show the fastest of several measurements for every polynomial.
     time for evaluating randomly generated polynomials at a single point and at 10,000 points at once.
 
 
-* **Many points:** ``multivar_horner`` is the fastest for all polynomials with more than 61 coefficients.
+* **Many points:** ``multivar_horner`` is the fastest for all polynomials with more than 111 coefficients.
   For smaller ones ``sympy.horner()`` or ``numpy.polynomial`` are faster in some cases.
-* **Single points:** calling the compiled function takes 1.4 to 2.1 microseconds, almost independent of the polynomial.
+* **Single points:** calling the compiled function takes at least 1.4 microseconds,
+  and less than 3 microseconds for all polynomials with up to 1000 coefficients.
   The functions created by SymPy are hence faster for small polynomials.
   ``multivar_horner`` is faster than ``sympy.lambdify()`` for more than about 100 coefficients,
   and faster than the combination with ``sympy.horner()`` for more than about 200.

@@ -8,7 +8,7 @@ requires a C compiler)::
     python -m tests.plotting
 
 The first script overwrites ``docs/speed_comparison.inc`` and stores the results of the sweep in
-``SPEED_COMPARISON_PICKLE``. The second one plots them. Run the first script on an otherwise idle machine. It takes several minutes.
+``SPEED_COMPARISON_PICKLE``. The second one plots them. Run the first script on an otherwise idle machine. It takes about five minutes.
 
 The sweep uses random polynomials, drawn in the same way as for the numerical benchmarks. The polynomials,
 coefficients and query points are the same in every run. All methods must return the same values.
@@ -56,8 +56,10 @@ OUTPUT_FILE = Path(__file__).parent.parent / "docs" / "speed_comparison.inc"
 
 # polynomials shown in the tables: (dimensions, total degree), consisting of all possible monomials
 TABLE_POLYNOMIALS = [(3, 5), (6, 6)]
-# of the sweep. NOTE: sympy.horner() requires several seconds for larger polynomials
-MAX_NUM_MONOMIALS = 1000
+# of the polynomials in the sweep
+MIN_NUM_MONOMIALS, MAX_NUM_MONOMIALS = 2, 5000
+# leave out SymPy for larger polynomials: the setup with sympy.horner() would take up to a minute
+MAX_NUM_MONOMIALS_SYMPY = 1000
 NUM_POINTS = 10_000
 MIN_DURATION = 0.01  # in seconds, per measurement
 NUM_MEASUREMENTS = 5
@@ -152,16 +154,14 @@ def compare(coefficients: np.ndarray, exponents: np.ndarray) -> list[SpeedResult
     coefficients = coefficients.flatten()
     points = np.array(rnd_input_list(NUM_POINTS, dim, MAX_INP_MAGNITUDE))
 
-    symbols = sympy.symbols(f"x:{dim}")
-    terms = {tuple(map(int, e)): float(c) for e, c in zip(exponents, coefficients)}
-    expression = sympy.Poly.from_dict(terms, *symbols).as_expr()
-
-    setups = {
-        HORNER: partial(setup_horner, coefficients, exponents),
-        SYMPY: partial(setup_sympy, expression, symbols),
-        SYMPY_HORNER: partial(setup_sympy, expression, symbols, sympy.horner),
-        NUMPY: partial(setup_numpy, coefficients, exponents),
-    }
+    setups = {HORNER: partial(setup_horner, coefficients, exponents)}
+    if len(exponents) <= MAX_NUM_MONOMIALS_SYMPY:
+        symbols = sympy.symbols(f"x:{dim}")
+        terms = {tuple(map(int, e)): float(c) for e, c in zip(exponents, coefficients)}
+        expression = sympy.Poly.from_dict(terms, *symbols).as_expr()
+        setups[SYMPY] = partial(setup_sympy, expression, symbols)
+        setups[SYMPY_HORNER] = partial(setup_sympy, expression, symbols, sympy.horner)
+    setups[NUMPY] = partial(setup_numpy, coefficients, exponents)
     if dim <= 3:
         setups[NUMPY_POLYNOMIAL] = partial(
             setup_numpy_polynomial, coefficients, exponents
@@ -202,7 +202,7 @@ def run_sweep() -> list[SpeedResult]:
         # the results do not depend on the other dimensions and degrees
         set_seed(100 * dim + max_degree)
         for args in rnd_settings_list(NR_POLYNOMIALS_SPEED_COMPARISON, dim, max_degree):
-            if len(args[0]) <= MAX_NUM_MONOMIALS:
+            if MIN_NUM_MONOMIALS <= len(args[0]) <= MAX_NUM_MONOMIALS:
                 results += compare(*args)
         print(f"dim: {dim}, max. degree: {max_degree} done", flush=True)
     return results
