@@ -93,6 +93,10 @@ src = ["multivar_horner", "tests"]
 [tool.ruff.lint.isort]
 known-local-folder = ["multivar_horner", "tests"]
 
+[[tool.mypy.overrides]]
+module = ["numba", "numba.*"]
+ignore_missing_imports = true
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 python_files = ["test_*.py", "*_test.py", "hypothesis_tests.py"]
