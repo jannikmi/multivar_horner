@@ -15,7 +15,6 @@ from multivar_horner.c_evaluation import (
 )
 from multivar_horner.cache import get_cache_dir
 from multivar_horner.classes.abstract_poly import AbstractPolynomial
-from multivar_horner.classes.factorisation import find_optimal_factorisation
 from multivar_horner.classes.factorisation_data import Factors, Node
 from multivar_horner.classes.factorisation_processing import (
     assign_addresses,
@@ -26,6 +25,7 @@ from multivar_horner.classes.factorisation_processing import (
     get_root_address,
 )
 from multivar_horner.classes.heuristic_factorisation import find_heuristic_factorisation
+from multivar_horner.classes.optimal_factorisation import find_optimal_factorisation
 from multivar_horner.global_settings import (
     BOOL_DTYPE,
     COMPLEX_DTYPE,
@@ -261,6 +261,10 @@ class HornerMultivarPolynomial(AbstractPolynomial):
         tree = self.find_factorisation(self.exponents)
         factors = collect_factors(tree)
         self.factorisation: Tuple[Node, Factors] = (tree, factors)
+        if hasattr(self, "recipe"):
+            # the recipe may belong to a different factorisation, e.g. if it has been cached by another version
+            # -> keep the properties required for its evaluation
+            return
         self.root_value_idx = get_root_address(tree)
         # NOTE: only the factors appearing in the factorisation require an address
         # (e.g. the polynomial must not actually depend on all variables)
@@ -661,4 +665,6 @@ class HornerMultivarPolynomialOpt(HornerMultivarPolynomial):
     """
 
     find_factorisation = staticmethod(find_optimal_factorisation)
-    _cache_file_tag = "_opt"
+    # NOTE: increase the version whenever the search may find different factorisations.
+    # Otherwise `num_ops` of cached instructions does not match the factorisation tree
+    _cache_file_tag = "_opt_v2"
