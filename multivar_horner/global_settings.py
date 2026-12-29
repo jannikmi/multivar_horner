@@ -18,6 +18,7 @@ BOOL_DTYPE = bool
 TYPE_COEFFICIENTS = Union[numpy.ndarray, List[float], List[List[float]]]
 # a single query point or multiple query points
 TYPE_QUERY = Union[numpy.ndarray, List[float], List[List[float]]]
+TYPE_COMPLEX_QUERY = Union[numpy.ndarray, List[complex], List[List[complex]]]
 TYPE_2D_INT = Union[numpy.ndarray, List[List[int]]]
 
 DEFAULT_PICKLE_FILE_NAME = "multivar_polynomial.pickle"

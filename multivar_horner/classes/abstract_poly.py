@@ -15,6 +15,7 @@ from multivar_horner.global_settings import (
     DEFAULT_PICKLE_FILE_NAME,
     TYPE_2D_INT,
     TYPE_COEFFICIENTS,
+    TYPE_COMPLEX_QUERY,
     TYPE_QUERY,
 )
 from multivar_horner.helper_fcts import (
@@ -61,7 +62,7 @@ class AbstractPolynomial(ABC):
         self,
         coefficients: TYPE_COEFFICIENTS,
         exponents: TYPE_2D_INT,
-        rectify_input: bool = False,
+        rectify_input: bool = True,
         compute_representation: bool = False,
         verbose: bool = False,
     ):
@@ -267,7 +268,7 @@ class AbstractPolynomial(ABC):
         self,
         coefficients: TYPE_COEFFICIENTS,
         *,
-        rectify_input: bool = False,
+        rectify_input: bool = True,
         compute_representation: bool = False,
         in_place: bool = False,
         coeff_fmt_str: str = DEFAULT_COEFF_FMT_STR,
@@ -276,9 +277,10 @@ class AbstractPolynomial(ABC):
         """replaces the coefficients without computing the factorisation again
 
         Args:
-            coefficients: ndarray of floats with shape (N,1) or (N,k), cf. the constructor.
+            coefficients: list or ndarray with shape (N,), (N,1) or (N,k), cf. the constructor.
                 The amount of polynomials k can differ from the current one
-            rectify_input: whether to convert the coefficients into a compatible numpy array
+            rectify_input: whether to convert the coefficients into a compatible numpy array.
+                With ``False`` they must be an ndarray of dtype ``float64`` with shape (N,1) or (N,k)
             compute_representation: whether to compute a string representation of the polynomial
             in_place: whether to change this polynomial instead of a copy
             coeff_fmt_str: the format of the coefficients in the string representation
@@ -288,7 +290,7 @@ class AbstractPolynomial(ABC):
             the polynomial with the new coefficients (this instance if ``in_place=True``)
 
         Raises:
-            TypeError: if the coefficients are not given as ndarray of dtype float
+            TypeError: if the coefficients are not real numbers
             ValueError: if the coefficients do not have the required shape
         """
         if rectify_input:
@@ -317,17 +319,21 @@ class AbstractPolynomial(ABC):
         self,
         x: TYPE_QUERY,
         *,
-        rectify_input: bool = False,
+        rectify_input: bool = True,
     ) -> Union[float, np.ndarray]:
         pass
 
     @abstractmethod
-    def eval_complex(self, x: np.ndarray) -> Union[COMPLEX_DTYPE, np.ndarray]:
+    def eval_complex(
+        self, x: TYPE_COMPLEX_QUERY, *, rectify_input: bool = True
+    ) -> Union[COMPLEX_DTYPE, np.ndarray]:
         """computes the value of the polynomial at a complex query point x
 
         Args:
-            x: the query point given as numpy complex type with shape = [self.dim]
-                or multiple query points with shape = [num_points, self.dim]
+            x: list or ndarray with shape = [self.dim] representing the complex query point
+                or with shape = [num_points, self.dim] representing multiple query points
+            rectify_input: whether to convert x into a compatible numpy array.
+                With ``False`` x must be an ndarray of dtype ``complex128``
 
         Returns:
              the complex value of the polynomial at point x
@@ -336,7 +342,7 @@ class AbstractPolynomial(ABC):
              or [num_points, k] respectively
 
         Raises:
-            TypeError: if x is not given as ndarray of dtype complex
+            TypeError: if x does not consist of numbers
             ValueError: if x does not have the shape ``[self.dim]`` or ``[num_points, self.dim]``
         """
         pass

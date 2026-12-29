@@ -26,7 +26,6 @@ def main():
         poly = HornerMultivarPolynomial(
             [5.0, 1.0, 2.0, 3.0],
             [[0, 0, 0], [3, 1, 0], [2, 0, 1], [1, 1, 1]],
-            rectify_input=True,
         )
         assert poly._use_c_eval == (backend == "c")
         np.testing.assert_allclose(poly(np.array([-2.0, 3.0, 1.0])), -29.0)

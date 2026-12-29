@@ -2,7 +2,38 @@ from typing import Type
 
 import numpy as np
 
-from .global_settings import FLOAT_DTYPE, UINT_DTYPE
+from .global_settings import COMPLEX_DTYPE, FLOAT_DTYPE, UINT_DTYPE
+
+
+def to_numeric_array(values, name: str, dtype: Type = FLOAT_DTYPE) -> np.ndarray:
+    """
+    convert the input into a numeric array, but reject input which numpy would silently change (e.g. complex -> real)
+    :param values: any array-like input, e.g. a (nested) python list
+    :param name: the description of the values used in error messages
+    :param dtype: the type to which the values are going to be converted
+    :return: numpy array of real numbers (or complex numbers in the case of a complex dtype) of any precision
+    """
+    arr = np.asarray(values)
+    if arr.dtype.kind == "O":
+        # e.g. fractions or SymPy numbers. NOTE: numpy would convert None to NaN
+        convert: Type = float
+        # NOTE: float() would parse strings and drop the imaginary part of numpy numbers
+        rejected: tuple[Type, ...] = (str, bytes, complex, np.complexfloating)
+        if dtype is COMPLEX_DTYPE:
+            convert, rejected = complex, (str, bytes)
+        for value in arr.flat:
+            if isinstance(value, rejected):
+                raise TypeError(f"{name} must not be of {type(value)}")
+        try:
+            converted = [convert(value) for value in arr.flat]
+        except OverflowError as exc:
+            raise ValueError(f"{name} are too large: {exc}") from exc
+        return np.array(converted, dtype=dtype).reshape(arr.shape)
+    if arr.dtype.kind == "c" and dtype is not COMPLEX_DTYPE:
+        raise TypeError(f"{name} must be real numbers, but have dtype {arr.dtype}")
+    if arr.dtype.kind not in "biufc":
+        raise TypeError(f"{name} must be numbers, but have dtype {arr.dtype}")
+    return arr
 
 
 def rectify_coefficients(coefficients, num_monomials: int):
@@ -12,7 +43,7 @@ def rectify_coefficients(coefficients, num_monomials: int):
     :param num_monomials: the amount of exponent vectors
     :return: the input converted into a numpy array of the appropriate data type
     """
-    arr = np.asarray(coefficients, dtype=FLOAT_DTYPE)
+    arr = to_numeric_array(coefficients, "coefficients").astype(FLOAT_DTYPE, copy=False)
     # exactly one coefficient per monomial: a single polynomial, independent of the shape (e.g. a row)
     if arr.ndim < 2 or arr.size == num_monomials:
         return arr.reshape(-1, 1)
@@ -24,11 +55,17 @@ def rectify_construction_parameters(coefficients, exponents):
     convert the input into numpy arrays valid as input of AbstractPolynomial
     :param coefficients: possibly a python list of coefficients to be converted
     :param exponents: possibly a nested python list of exponents to be converted
-     ATTENTION: when converting to unsigned integer, negative integers become large!
     :return: the input converted into appropriate numpy data types
     """
+    exponents = to_numeric_array(exponents, "exponents")
+    is_single_monomial = exponents.ndim < 2
     exponents = np.atleast_2d(exponents)
     rectified_coefficients = rectify_coefficients(coefficients, len(exponents))
+    if is_single_monomial and len(rectified_coefficients) > 1:
+        raise ValueError(
+            "exponents must have the shape [M, N]: one row per monomial, one column per variable, "
+            "e.g. [[0], [1], [2]] for a single variable"
+        )
     if np.any(exponents < 0):
         raise ValueError(
             "negative exponents are not allowed!"
@@ -47,12 +84,16 @@ def rectify_construction_parameters(coefficients, exponents):
 
 def rectify_query_point(x, dtype=FLOAT_DTYPE):
     """
-    convert the input into numpy ndarray valid as input to AbstractPolynomial.eval()
+    convert the input into numpy ndarray valid as input to AbstractPolynomial.eval() or eval_complex()
     :param x: possibly a python list to be converted
+    :param dtype: the required data type
     :return: the input converted into appropriate numpy data type
     """
-    rectified_x = np.atleast_1d(np.asarray(x, dtype=dtype))
-    return rectified_x
+    if isinstance(x, np.ndarray) and x.dtype.type is dtype and x.ndim > 0:
+        # NOTE: skip any further operation in the usual case (speed)
+        return x
+    arr = to_numeric_array(x, "the coordinates of the query point x", dtype)
+    return np.atleast_1d(arr.astype(dtype, copy=False))
 
 
 def validate_coefficients(coefficients) -> None:

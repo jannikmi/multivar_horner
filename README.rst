@@ -54,32 +54,24 @@ Quick start
 
 .. code-block:: python
 
-    import numpy as np
     from multivar_horner import HornerMultivarPolynomial
 
     # p(x) = 5.0 + 1.0 x_1^3 x_2 + 2.0 x_1^2 x_3 + 3.0 x_1 x_2 x_3
     # one row per monomial, one exponent column per variable
-    coefficients = np.array([[5.0], [1.0], [2.0], [3.0]], dtype=np.float64)
-    exponents = np.array([[0, 0, 0], [3, 1, 0], [2, 0, 1], [1, 1, 1]], dtype=np.uint32)
+    coefficients = [5.0, 1.0, 2.0, 3.0]
+    exponents = [[0, 0, 0], [3, 1, 0], [2, 0, 1], [1, 1, 1]]
 
     # finds p(x) = x_1 (x_1 (x_1 (1.0 x_2) + 2.0 x_3) + 3.0 x_2 x_3) + 5.0
     # 7 instead of 10 multiplications
     p = HornerMultivarPolynomial(coefficients, exponents)
 
-    p(np.array([-2.0, 3.0, 1.0]))  # -29.0
+    p([-2.0, 3.0, 1.0])  # -29.0
 
     # evaluate many points at once: one row per point
-    p(np.array([[-2.0, 3.0, 1.0], [1.0, 1.0, 1.0]]))  # array([-29.,  11.])
+    p([[-2.0, 3.0, 1.0], [1.0, 1.0, 1.0]])  # array([-29.,  11.])
 
 
-The input must have these data types and shapes.
-Pass ``rectify_input=True`` to convert other input, e.g. lists:
-
-.. code-block:: python
-
-    p = HornerMultivarPolynomial([5.0, 1.0], [[0, 0], [3, 1]], rectify_input=True)
-    p.eval([2.0, 1.0], rectify_input=True)  # 13.0
-
+NumPy arrays are accepted as well, and faster for many points.
 
 By default the evaluation is compiled with a C compiler (``gcc`` or ``cc``).
 If none is installed, install Numba as well:

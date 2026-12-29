@@ -44,6 +44,7 @@ def test_method_options_are_keyword_only(poly):
     calls = [
         lambda: poly.eval([1.0, 2.0], True),
         lambda: poly([1.0, 2.0], True),
+        lambda: poly.eval_complex([1.0, 2.0], True),
         lambda: poly.change_coefficients([1.0, 2.0], True),
         lambda: poly.compute_string_representation("{:.1f}"),
     ]

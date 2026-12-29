@@ -9,7 +9,7 @@ breaking:
 * Polynomials are only equal (``==``) if their coefficients are equal as well.
 * Unknown arguments raise a ``TypeError`` instead of being ignored.
 * All options of the polynomial classes and their methods must be given as keyword arguments,
-  e.g. ``rectify_input=True``.
+  e.g. ``compute_representation=True``.
 * Polynomials copy the given coefficients and exponents. Modifying these arrays later on does
   not change the polynomial any more, use ``change_coefficients()`` instead.
 * ``str()`` of Horner polynomials returns e.g. ``[#ops=7] p(x)`` instead of an empty string
@@ -24,8 +24,8 @@ breaking:
   replaces ``global_settings.PATH2CACHE``.
 * ``get_partial_derivative()`` raises a ``ValueError`` instead of an ``AssertionError`` for
   invalid dimensions.
-* ``rectify_input=True`` raises a ``ValueError`` for exponents which are not integers or too
-  large, instead of silently changing their values.
+* The conversion of the input raises an error for exponents which are not integers or too large,
+  and for complex numbers, strings and ``None``, instead of silently changing their values.
 * ``str(factorisation_tree)`` returns the structure of the tree instead of a formula. Use
   ``compute_string_representation()`` of the polynomial for obtaining the formula.
 * Replace the class attribute ``root_class`` of the Horner polynomials with
@@ -36,6 +36,9 @@ breaking:
 
 API:
 
+* Lists and arrays of any real data type are accepted without ``rectify_input=True``, also by
+  ``eval_complex()``. Pass ``rectify_input=False`` to `only accept the exact data types
+  <https://multivar-horner.readthedocs.io/en/latest/1_usage.html#data-types>`__.
 * Support NumPy 2.6 (now requires NumPy >=2.2,<2.7). Numba can still require an older version.
 * Support `multiple polynomials which share the same exponents
   <https://multivar-horner.readthedocs.io/en/latest/1_usage.html#evaluating-multiple-polynomials-with-the-same-exponents>`__,
