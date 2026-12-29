@@ -70,7 +70,7 @@ Each of these monomials is being activated with the chosen probability.
 
 Refer to :cite:`trefethen2017multivariate` for an exact definition of the maximal degree.
 
-For each maximal degree up to 7 and until dimensionality 7, 5 polynomials were drawn randomly.
+For each maximal degree up to 6 and until dimensionality 6, 5 polynomials were drawn randomly.
 The script ``scripts/numerical_stability.py`` describes how to reproduce the figures of the amount of operations and the numerical error.
 Note that even though the original monomials are not actually present in a Horner factorisation, the amount of coefficients however is identical to the amount of coefficients of its canonical form.
 
