@@ -108,6 +108,50 @@ def test_multiple_polynomials_single_and_many_points(backend, k, dtype):
     np.testing.assert_array_equal(poly.coefficients, coeffs_before)
 
 
+def read_only(arr):
+    arr = arr.copy()
+    arr.flags.writeable = False
+    return arr
+
+
+def unaligned(arr):
+    buffer = np.zeros(arr.nbytes + 1, dtype=np.uint8)
+    view = buffer[1:].view(arr.dtype).reshape(arr.shape)
+    view[:] = arr
+    return view
+
+
+@pytest.mark.parametrize(
+    "convert",
+    [
+        np.asfortranarray,
+        lambda arr: np.repeat(arr, 2, axis=0)[::2],
+        lambda arr: np.repeat(arr, 2, axis=-1)[..., ::2],
+        read_only,
+        unaligned,
+        lambda arr: arr.astype(arr.dtype.newbyteorder()),
+    ],
+    ids=["fortran", "rows", "columns", "read-only", "unaligned", "byte-order"],
+)
+@pytest.mark.parametrize("dtype", [np.float64, np.complex128])
+def test_unusual_arrays(backend, convert, dtype):
+    _, poly_class = backend
+    coeffs = COEFFS_2D[:, :3].copy()
+    x = random_points(5, dtype)
+    expected = expected_values(x, coeffs)
+    for poly_coeffs, points in (
+        (coeffs, convert(x)),
+        (convert(coeffs), x),
+        (convert(coeffs), convert(x)),
+    ):
+        poly = poly_class(poly_coeffs, EXPONENTS)
+        evaluate = poly.eval if dtype is np.float64 else poly.eval_complex
+        np.testing.assert_allclose(evaluate(points), expected, rtol=1e-12, atol=1e-12)
+        np.testing.assert_allclose(
+            evaluate(convert(x[0])), expected[0], rtol=1e-12, atol=1e-12
+        )
+
+
 def test_constant_polynomial_multiple_columns(backend, tmp_path):
     _, poly_class = backend
     coeffs = np.array([[2.0, -3.5, 7.25]], dtype=np.float64)
