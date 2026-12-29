@@ -111,3 +111,16 @@ def test_cached_recipe_properties_take_precedence(poly_class, monkeypatch, tmp_p
     reused = poly_class(*ARGS, keep_tree=True, **kwargs)
     assert reused.value_array_length == length + 1
     assert reused.root_value_idx == root_idx + 1
+
+
+def test_representation_of_multiple_polynomials(poly_class, build):
+    """the representation of all polynomials sharing the exponents is independent of the cache"""
+    kwargs = {"keep_tree": True, "compute_representation": True}
+    fresh, reused = build(poly_class, **kwargs), build(poly_class, **kwargs)
+    coefficients = np.column_stack((ARGS[0], [6.0, 7.0, 8.0, 9.0]))
+    representations = [
+        str(p.change_coefficients(coefficients, compute_representation=True))
+        for p in (fresh, reused)
+    ]
+    assert representations[0] == representations[1]
+    assert "5.0" in representations[0] and "9.0" in representations[0]

@@ -372,6 +372,33 @@ For Horner factorised polynomials this is much faster than calling ``eval()`` fo
 This requires a C compiler or ``Numba`` (``Numba`` in the case of complex query points).
 
 
+evaluating multiple polynomials with the same exponents
+-------------------------------------------------------
+
+polynomials which only differ in their coefficients can be represented by a single object.
+Pass the coefficients as an array with one row per monomial and one column per polynomial:
+
+.. code-block:: python
+
+    exponents = np.array([[0, 0, 0], [3, 1, 0], [2, 0, 1], [1, 1, 1]], dtype=np.uint32)
+    coefficients = np.array(
+        [[5.0, 1.0], [1.0, 0.0], [2.0, 0.5], [3.0, -1.0]], dtype=np.float64
+    )  # shape [num_monomials, num_polynomials]
+    polynomials = HornerMultivarPolynomial(coefficients, exponents)
+
+    x = np.array([-2.0, 3.0, 1.0])
+    p_x = polynomials(x)  # array([-29.,   9.]), shape [num_polynomials]
+
+    x = np.array([[-2.0, 3.0, 1.0], [1.0, 1.0, 1.0]])  # shape [num_points, N]
+    p_x = polynomials(x)  # shape [num_points, num_polynomials]
+    # array([[-29. ,   9. ],
+    #        [ 11. ,   0.5]])
+
+
+The factors of a Horner factorisation are computed only once per query point and shared by all polynomials.
+This also works with ``MultivarPolynomial`` and for complex query points.
+
+
 evaluating a polynomial at complex query points
 -----------------------------------------------
 
