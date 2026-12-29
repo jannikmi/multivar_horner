@@ -1,13 +1,17 @@
 """location of the cached evaluation instructions (C files, compiled libraries and recipes)"""
 
 import os
+import shutil
 import sys
 import tempfile
-from functools import lru_cache
 from pathlib import Path
+from typing import Dict, Tuple
 
 CACHE_DIR_ENV = "MULTIVAR_HORNER_CACHE_DIR"
 APP_NAME = "multivar_horner"
+
+# process id -> path and owner of the temporary directory
+_temporary_dirs: Dict[int, Tuple[Path, int]] = {}
 
 
 def _get_user_cache_dir() -> Path:
@@ -31,12 +35,37 @@ def _get_user_cache_dir() -> Path:
     return base / APP_NAME
 
 
-@lru_cache(maxsize=None)
-def _get_temporary_cache_dir() -> tempfile.TemporaryDirectory:
-    """a private directory, which is being deleted when the process ends"""
-    return tempfile.TemporaryDirectory(
-        prefix=f"{APP_NAME}-", ignore_cleanup_errors=True
+def _get_temporary_cache_dir() -> Path:
+    """
+    :return: a private directory of this process, which is being deleted when the process ends
+    """
+    pid = os.getpid()
+    entry = _temporary_dirs.get(pid)
+    if entry is not None:
+        path, owner = entry
+        try:
+            # another user could have created a directory with the same name after a deletion
+            if path.lstat().st_uid == owner:
+                return path
+        except FileNotFoundError:
+            pass  # e.g. deleted by a cleanup of old temporary files
+        _temporary_dirs.pop(pid, None)
+
+    path = Path(tempfile.mkdtemp(prefix=f"{APP_NAME}-")).absolute()
+    # NOTE: rarely required -> do not import it together with the package
+    from multiprocessing.util import Finalize
+
+    # In contrast to `atexit` this also works in the worker processes of `multiprocessing` (Python 3.12).
+    # Has no effect in forked processes, which must not delete the directory of their parent
+    Finalize(
+        None,
+        shutil.rmtree,
+        args=(path,),
+        kwargs={"ignore_errors": True},
+        exitpriority=-100,
     )
+    # NOTE: all threads must use the same directory
+    return _temporary_dirs.setdefault(pid, (path, path.lstat().st_uid))[0]
 
 
 def get_cache_dir() -> Path:
@@ -51,16 +80,19 @@ def get_cache_dir() -> Path:
     custom = os.environ.get(CACHE_DIR_ENV)
     if custom:
         # NOTE: must not be writable, it could contain all required files already
-        path = Path(custom).expanduser()
-        path.mkdir(parents=True, exist_ok=True)
+        # NOTE: must be absolute. Libraries given without a directory are being searched in the system directories
+        path = Path(custom).expanduser().absolute()
+        if not path.is_dir():  # faster than always trying to create it
+            path.mkdir(parents=True, exist_ok=True)
         return path
 
     try:
         path = _get_user_cache_dir()
         # the cached files are being executed: only the user should be able to change them
-        path.mkdir(mode=0o700, parents=True, exist_ok=True)
+        if not path.is_dir():
+            path.mkdir(mode=0o700, parents=True, exist_ok=True)
         if os.access(path, os.W_OK | os.X_OK):
             return path
     except (OSError, RuntimeError):
         pass
-    return Path(_get_temporary_cache_dir().name)
+    return _get_temporary_cache_dir()

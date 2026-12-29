@@ -41,7 +41,9 @@ API:
 bugfix:
 
 * Importing the package does not create a directory any more, which failed for read-only
-  installations.
+  installations. With Numba installed, the import also works if its cache is not writable.
+* Use ``numpy+numba`` evaluation if the compiled C instructions can not be loaded, e.g. from a
+  file system mounted with ``noexec``.
 * Concurrent processes never read incomplete ``numpy+numba`` recipes from the cache.
 * Support coefficients with non-native byte order for ``MultivarPolynomial``.
 * ``keep_tree=True`` and ``compute_representation=True`` also work for Horner polynomials

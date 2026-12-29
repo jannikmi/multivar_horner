@@ -10,7 +10,23 @@ import numpy as np
 
 using_numba = True
 try:
-    from numba import b1, c16, f8, njit, u4, void
+    import numba
+    from numba import b1, c16, f8, u4, void
+
+    def njit(signatures):
+        """compile just in time for the given signatures and cache the result if possible"""
+
+        def decorator(function):
+            try:
+                return numba.njit(signatures, cache=True)(function)
+            except RuntimeError as exc:
+                # neither the directory of the package nor the cache directory of the user is writable
+                if "cannot cache function" not in str(exc):
+                    raise
+                return numba.njit(signatures)(function)
+
+        return decorator
+
 except ImportError:
     using_numba = False
     # replace numba functionality with "transparent" implementations
@@ -29,7 +45,6 @@ C_2D = C[:, :]
 
 
 # time critical helper functions. just in time compiled
-# ATTENTION: due to `chace=True`
 
 
 @njit(
@@ -37,7 +52,6 @@ C_2D = C[:, :]
         F(F_1D, F_1D, UINT_2D),
         C(C_1D, F_1D, UINT_2D),
     ],
-    cache=True,
 )
 def naive_eval(x, coefficients, exponents):
     nr_coeffs = len(coefficients)
@@ -59,7 +73,6 @@ def naive_eval(x, coefficients, exponents):
         void(F_1D, F_2D, UINT_2D, F_1D),
         void(C_1D, F_2D, UINT_2D, C_1D),
     ],
-    cache=True,
 )
 def naive_eval_multi(x, coefficients, exponents, out):
     """evaluates multiple polynomials sharing the same exponents at one point x"""
@@ -73,7 +86,7 @@ def naive_eval_multi(x, coefficients, exponents, out):
             out[j] += coefficients[i, j] * monomial
 
 
-@njit([void(F_2D, F_2D, UINT_2D, F_2D), void(C_2D, F_2D, UINT_2D, C_2D)], cache=True)
+@njit([void(F_2D, F_2D, UINT_2D, F_2D), void(C_2D, F_2D, UINT_2D, C_2D)])
 def naive_eval_many(x, coefficients, exponents, out):
     """evaluates multiple polynomials (columns of coefficients) at all query points (rows of x)"""
     for i in range(len(x)):
@@ -85,7 +98,6 @@ def naive_eval_many(x, coefficients, exponents, out):
         void(F_1D, F_1D, UINT_2D, UINT_2D, UINT_2D),
         void(C_1D, C_1D, UINT_2D, UINT_2D, UINT_2D),
     ],
-    cache=True,
 )
 def eval_recipe_factors(x, value_array, copy_recipe, scalar_recipe, monomial_recipe):
     """computes the values of all scalar and monomial factors at one point x
@@ -108,7 +120,6 @@ def eval_recipe_factors(x, value_array, copy_recipe, scalar_recipe, monomial_rec
         F(F_1D, UINT_2D, BOOL_1D, UINT),
         C(C_1D, UINT_2D, BOOL_1D, UINT),
     ],
-    cache=True,
 )
 def eval_recipe_tree(value_array, tree_recipe, tree_ops, root_value_address):
     """evaluates the Horner factorisation tree using precomputed factors"""
@@ -126,7 +137,6 @@ def eval_recipe_tree(value_array, tree_recipe, tree_ops, root_value_address):
         F(F_1D, F_1D, UINT_2D, UINT_2D, UINT_2D, UINT_2D, BOOL_1D, UINT),
         C(C_1D, C_1D, UINT_2D, UINT_2D, UINT_2D, UINT_2D, BOOL_1D, UINT),
     ],
-    cache=True,
 )
 def eval_recipe(
     x,
@@ -160,7 +170,6 @@ def eval_recipe(
             C_2D,
         ),
     ],
-    cache=True,
 )
 def eval_recipe_many(
     x,
@@ -188,7 +197,7 @@ def eval_recipe_many(
             )
 
 
-@njit(UINT(UINT_2D), cache=True)
+@njit(UINT(UINT_2D))
 def count_num_ops_naive(exponent_matrix):
     """counts the amount of multiplications required during evaluation
 
