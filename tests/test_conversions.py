@@ -7,7 +7,9 @@ import numpy as np
 import pytest
 
 DOCS_PATH = Path(__file__).parents[1] / "docs" / "1_usage.rst"
-CODE_BLOCK = re.compile(r"^\.\. code-block:: python\n\n((?:(?:    .*)?\n)+)", re.MULTILINE)
+CODE_BLOCK = re.compile(
+    r"^\.\. code-block:: python\n\n((?:(?:    .*)?\n)+)", re.MULTILINE
+)
 
 
 def run_documented_conversion(library: str) -> dict:
