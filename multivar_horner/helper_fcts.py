@@ -1,4 +1,4 @@
-from typing import Type, Union
+from typing import Type
 
 import numpy as np
 
@@ -7,14 +7,13 @@ from .global_settings import (
     FLOAT_DTYPE,
     TYPE_2D_INT,
     TYPE_COEFFICIENTS,
-    TYPE_COMPLEX_QUERY,
     TYPE_QUERY,
     UINT_DTYPE,
 )
 
 
 def to_numeric_array(
-    values: object, name: str, dtype: Type = FLOAT_DTYPE
+    values: object, name: str, dtype: Type[np.generic] = FLOAT_DTYPE
 ) -> np.ndarray:
     """
     convert the input into a numeric array, but reject input which numpy would silently change (e.g. complex -> real)
@@ -97,7 +96,7 @@ def rectify_construction_parameters(
 
 
 def rectify_query_point(
-    x: Union[TYPE_QUERY, TYPE_COMPLEX_QUERY], dtype: Type = FLOAT_DTYPE
+    x: TYPE_QUERY, dtype: Type[np.generic] = FLOAT_DTYPE
 ) -> np.ndarray:
     """
     convert the input into numpy ndarray valid as input to AbstractPolynomial.eval() or eval_complex()
@@ -163,7 +162,9 @@ def validate_construction_parameters(
     return validated_coefficients, exponents
 
 
-def validate_query_point(x: object, dim: int, dtype: Type = FLOAT_DTYPE) -> np.ndarray:
+def validate_query_point(
+    x: object, dim: int, dtype: Type[np.generic] = FLOAT_DTYPE
+) -> np.ndarray:
     """validates a single query point or multiple query points (= rows of x)"""
     if not isinstance(x, np.ndarray):
         raise TypeError("the query point x  must be given as numpy.ndarray")

@@ -1,6 +1,8 @@
-from typing import List, Union
+from fractions import Fraction
+from typing import Sequence, Union
 
 import numpy
+from numpy.typing import ArrayLike
 
 ID_MULT = False
 ID_ADD = True  # ATTENTION: is being used in helpers_fcts_numba.py/eval_recipe()
@@ -14,12 +16,13 @@ COMPLEX_DTYPE = (
 )  # Complex number, represented by two double-precision floats
 BOOL_DTYPE = bool
 
-# python typing
-TYPE_COEFFICIENTS = Union[numpy.ndarray, List[float], List[List[float]]]
+# python typing of the accepted input
+# NOTE: fractions are converted as well, but are not included in ArrayLike
+TYPE_COEFFICIENTS = Union[ArrayLike, Sequence[Fraction], Sequence[Sequence[Fraction]]]
 # a single query point or multiple query points
-TYPE_QUERY = Union[numpy.ndarray, List[float], List[List[float]]]
-TYPE_COMPLEX_QUERY = Union[numpy.ndarray, List[complex], List[List[complex]]]
-TYPE_2D_INT = Union[numpy.ndarray, List[List[int]]]
+TYPE_QUERY = TYPE_COEFFICIENTS
+TYPE_COMPLEX_QUERY = TYPE_QUERY
+TYPE_2D_INT = ArrayLike
 
 DEFAULT_PICKLE_FILE_NAME = "multivar_polynomial.pickle"
 

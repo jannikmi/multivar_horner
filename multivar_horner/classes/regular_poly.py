@@ -1,4 +1,4 @@
-from typing import Union
+from typing import Any, Union
 
 import numpy as np
 
@@ -82,6 +82,10 @@ class MultivarPolynomial(AbstractPolynomial):
             do not fulfill the other requirements or ``rectify_input=True`` and there are negative or fractional exponents
     """
 
+    # declared in the parent class, but assigned here as well
+    num_ops: int
+    representation: str
+
     def __init__(
         self,
         coefficients: TYPE_COEFFICIENTS,
@@ -92,14 +96,14 @@ class MultivarPolynomial(AbstractPolynomial):
         verbose: bool = False,
         coeff_fmt_str: str = DEFAULT_COEFF_FMT_STR,
         factor_fmt_str: str = DEFAULT_FACTOR_FMT_STR,
-    ):
+    ) -> None:
         super().__init__(
             coefficients, exponents, rectify_input, compute_representation, verbose
         )
 
         # NOTE: count the number of multiplications of the representation
         # not the actual amount of operations required by the naive evaluation with numpy arrays
-        self.num_ops = count_num_ops_naive(self.exponents)
+        self.num_ops = int(count_num_ops_naive(self.exponents))
         self.compute_string_representation(
             coeff_fmt_str=coeff_fmt_str, factor_fmt_str=factor_fmt_str
         )
@@ -160,7 +164,7 @@ class MultivarPolynomial(AbstractPolynomial):
 
     def eval_complex(
         self, x: TYPE_COMPLEX_QUERY, *, rectify_input: bool = True
-    ) -> Union[COMPLEX_DTYPE, np.ndarray]:
+    ) -> Union[complex, np.ndarray]:
         """computes the value of the polynomial at a complex query point x
 
         Args:
@@ -184,7 +188,7 @@ class MultivarPolynomial(AbstractPolynomial):
         x_arr = validate_query_point(x, self.dim, dtype=COMPLEX_DTYPE)
         return self._eval_naive(x_arr)
 
-    def _eval_naive(self, x: np.ndarray):
+    def _eval_naive(self, x: np.ndarray) -> Any:
         x = to_numba_compatible(x)
         coefficients = to_numba_compatible(self._get_coefficient_matrix())
         num_polynomials = coefficients.shape[1]
