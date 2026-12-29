@@ -152,3 +152,23 @@ def test_representation_of_multiple_polynomials(poly_class, build):
     ]
     assert representations[0] == representations[1]
     assert "5.0" in representations[0] and "9.0" in representations[0]
+
+
+def test_custom_factorisation_does_not_share_cache(poly_class, monkeypatch, tmp_path):
+    monkeypatch.setenv(CACHE_DIR_ENV, str(tmp_path))
+
+    class Unfactorised(poly_class):
+        @staticmethod
+        def find_factorisation(exponents):
+            return create_polynomial_node(exponents, np.arange(len(exponents)))
+
+    class Derived(Unfactorised):
+        pass
+
+    default = poly_class(*ARGS)
+    custom = Unfactorised(*ARGS)
+    assert custom.num_ops > default.num_ops
+    assert custom.c_file != default.c_file
+    assert custom.recipe_file != default.recipe_file
+    assert Derived(*ARGS).c_file == custom.c_file
+    assert custom(X) == default(X) == P_X

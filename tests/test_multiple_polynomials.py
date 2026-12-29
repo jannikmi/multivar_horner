@@ -332,11 +332,10 @@ def test_coefficients_replaced_during_evaluation(backend, dtype):
         poly.replacement = None
 
 
-@pytest.mark.parametrize("shape", [(4,), (1, 4), (4, 1)])
-def test_assign_coefficients_of_single_polynomial(backend, shape):
+def test_assign_coefficients_of_single_polynomial(backend):
     _, poly_class = backend
     poly = poly_class(COEFFS_2D.copy(), EXPONENTS)
-    poly.coefficients = COEFFS_2D[:, 0].reshape(shape)
+    poly.coefficients = COEFFS_2D[:, :1].copy()
     assert poly.num_polynomials == 1
     x = random_points(3)
     expected = expected_values(x, COEFFS_2D[:, 0])
@@ -351,7 +350,7 @@ def test_assign_invalid_coefficients(backend):
     _, poly_class = backend
     poly = poly_class(COEFFS_2D.copy(), EXPONENTS)
     x = random_points(3)
-    for shape in ((2, 4), (3, 1), (5,)):
+    for shape in ((2, 4), (3, 1), (5,), (4,), (1, 4)):
         poly.coefficients = np.ones(shape)
         for points in (x, x[0]):
             with pytest.raises(ValueError):

@@ -1,5 +1,7 @@
 import ctypes
+import hashlib
 import pickle
+import re
 import tempfile
 from pathlib import Path
 from typing import Callable, Tuple, Type, Union
@@ -46,17 +48,6 @@ from multivar_horner.helper_fcts import (
 from multivar_horner.helpers_fcts_numba import (
     eval_recipe,
     eval_recipe_many,
-)
-
-
-# attributes which were public up to version 3.3.0
-RENAMED_ATTRIBUTES = (
-    "ctype_x",
-    "ctype_coeff",
-    "recipe",
-    "root_value_idx",
-    "use_c_eval",
-    "value_array_length",
 )
 
 
@@ -159,6 +150,13 @@ class HornerMultivarPolynomial(AbstractPolynomial):
     # distinguishes the cache files of classes which find different factorisations
     _cache_file_tag: str = ""
 
+    def __init_subclass__(cls, **kwargs):
+        super().__init_subclass__(**kwargs)
+        if "find_factorisation" in cls.__dict__ and "_cache_file_tag" not in vars(cls):
+            # do not reuse the cached instructions of other classes
+            name = f"{cls.__module__}.{cls.__qualname__}"
+            cls._cache_file_tag = f"_{hashlib.sha256(name.encode()).hexdigest()[:16]}"
+
     # FIXME: creates duplicate entries in Sphinx autodoc
     def __init__(
         self,
@@ -221,9 +219,6 @@ class HornerMultivarPolynomial(AbstractPolynomial):
     def __setstate__(self, state):
         instance_dict, slots = state
         for name, value in {**(instance_dict or {}), **slots}.items():
-            # polynomials pickled by earlier versions
-            if name in RENAMED_ATTRIBUTES:
-                name = f"_{name}"
             setattr(self, name, value)
         # NOTE: the C function is being loaded on demand
         self._set_ctypes()
@@ -312,9 +307,8 @@ class HornerMultivarPolynomial(AbstractPolynomial):
             # exponentiation with 1 won't cause an operation in this representation
             # but are present in the string representation due to string formatting restrictions
             # -> they should not be displayed (misleading)
-            repre = repre.replace(
-                "^1", ""
-            )  # <- workaround for the default string format
+            # NOTE: must not match the beginning of larger exponents, e.g. x^12
+            repre = re.sub(r"\^1(?!\d)", "", repre)
         self.representation = repre
         return self.representation
 
@@ -408,9 +402,12 @@ class HornerMultivarPolynomial(AbstractPolynomial):
         self._print(f'loading recipe from file "{path}"')
         with open(path, "rb") as f:
             pickle_obj = pickle.load(f)
-        self._recipe, _, self._value_array_length, self._root_value_idx = pickle_obj
-        # do not rely on the stored count: earlier versions counted differently
-        self.num_ops = self._count_recipe_multiplications()
+        (
+            self._recipe,
+            self.num_ops,
+            self._value_array_length,
+            self._root_value_idx,
+        ) = pickle_obj
 
     def eval(
         self, x: TYPE_QUERY, *, rectify_input: bool = True
@@ -655,7 +652,7 @@ class HornerMultivarPolynomial(AbstractPolynomial):
         # NOTE: do not look up the cache directory again
         path_in = path_out.with_name(self._get_c_file_name())
         if path_out.exists():
-            # Restore the count even if the source predates the num_ops header.
+            # the compiled file does not contain the amount of operations
             self._write_c_file(path_in, source_required=False)
             self._print(f"using existing compiled C file {path_out}")
             return
@@ -681,6 +678,9 @@ class HornerMultivarPolynomialOpt(HornerMultivarPolynomial):
     * the search does not consider that factors which occur more than once are only being computed once.
         ``num_ops`` can hence be higher than with the default approach in some cases.
     """
+
+    # NOTE: without this, unknown attributes could be set, e.g. when loading exports of incompatible versions
+    __slots__: list[str] = []
 
     find_factorisation = staticmethod(find_optimal_factorisation)
     # NOTE: increase the version whenever the search may find different factorisations.

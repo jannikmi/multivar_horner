@@ -38,16 +38,11 @@ def test_c_cache_restores_num_ops(args, ops, value, source_only, monkeypatch, tm
     assert reused(np.array([4.0])) == value
 
 
-@pytest.mark.parametrize("source", ["legacy", "missing"])
-def test_native_cache_recovers_missing_num_ops(source, monkeypatch, tmp_path):
+def test_native_cache_recovers_missing_num_ops(monkeypatch, tmp_path):
     monkeypatch.setenv(CACHE_DIR_ENV, str(tmp_path))
     args = ([2.0, 3.0], [[0], [2]])
     fresh = HornerMultivarPolynomial(*args, rectify_input=True, store_c_instr=True)
-    if source == "legacy":
-        instructions = fresh.get_c_instructions()
-        fresh.c_file.write_text(instructions[instructions.index("#include") :])
-    else:
-        fresh.c_file.unlink()
+    fresh.c_file.unlink()
 
     monkeypatch.setenv("PATH", str(tmp_path))
     reused = HornerMultivarPolynomial(*args, rectify_input=True, store_c_instr=True)
@@ -70,13 +65,11 @@ def test_unwritable_c_source_only_blocks_new_compilation(monkeypatch, tmp_path):
         HornerMultivarPolynomial(*args, rectify_input=True, store_c_instr=True)
 
 
-def test_native_cache_ignores_legacy_and_foreign_libraries(monkeypatch, tmp_path):
+def test_native_cache_ignores_foreign_libraries(monkeypatch, tmp_path):
     monkeypatch.setenv(CACHE_DIR_ENV, str(tmp_path))
     poly = HornerMultivarPolynomial(
         [2.0, 3.0], [[0], [2]], rectify_input=True, store_numpy_recipe=True
     )
-    legacy = tmp_path / poly._get_c_file_name(c_evaluation.COMPILED_C_ENDING)
-    legacy.write_bytes(b"incompatible legacy library")
     native = poly.c_file_compiled
     with monkeypatch.context() as patch:
         patch.setattr(c_evaluation.platform, "machine", lambda: "foreign-architecture")
@@ -85,7 +78,6 @@ def test_native_cache_ignores_legacy_and_foreign_libraries(monkeypatch, tmp_path
     assert native != foreign
     poly._compile_c_file()
     assert poly._eval_c(np.array([4.0])) == 50.0
-    assert legacy.read_bytes() == b"incompatible legacy library"
     assert foreign.read_bytes() == b"incompatible foreign library"
     # A second instance can reuse the native cache without a compiler.
     monkeypatch.setattr(horner_poly, "get_compiler", lambda: pytest.fail("cache miss"))

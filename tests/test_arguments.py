@@ -105,3 +105,19 @@ def test_string_formats(poly_class, poly):
     assert "2.0" in str(built) and "y2**2" in str(built)
     assert str(changed) == str(built)
     assert "4.0" in str(derivative) and "y1" in str(derivative)
+
+
+def test_representation_of_large_exponents():
+    poly = HornerMultivarPolynomial(
+        [1.0, 2.0], [[12], [1]], compute_representation=True
+    )
+    assert str(poly).endswith("p(x) = x_1 (x_1^11 (1.0) + 2.0)")
+
+
+def test_change_coefficients_of_deeply_nested_factorisation():
+    exponents = np.arange(1, 501).reshape(-1, 1)
+    poly = HornerMultivarPolynomial(np.ones(500), exponents, keep_tree=True)
+    changed = poly.change_coefficients(np.full(500, 2.0))
+    assert changed.factorisation_tree is poly.factorisation_tree
+    assert changed.exponents is not poly.exponents
+    assert (poly([1.0]), changed([1.0])) == (500.0, 1000.0)
