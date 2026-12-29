@@ -29,6 +29,18 @@ from multivar_horner.helpers_fcts_numba import (
 class MultivarPolynomial(AbstractPolynomial):
     """a representation of a multivariate polynomial in 'canonical form' (without any factorisation)
 
+    Example:
+        Evaluate ``p(x) = 5 + x_1^3 x_2 + 2 x_1^2 x_3 + 3 x_1 x_2 x_3`` without factorisation:
+
+        >>> from multivar_horner import MultivarPolynomial
+        >>> coefficients = [5.0, 1.0, 2.0, 3.0]
+        >>> exponents = [[0, 0, 0], [3, 1, 0], [2, 0, 1], [1, 1, 1]]
+        >>> p = MultivarPolynomial(coefficients, exponents)
+        >>> print(p([-2.0, 3.0, 1.0]))
+        -29.0
+        >>> print(p.num_ops)
+        10
+
     Args:
         coefficients: list or ndarray of numbers with shape (N,) or (N,1)
             representing the coefficients of the monomials
@@ -142,9 +154,9 @@ class MultivarPolynomial(AbstractPolynomial):
         """
         if rectify_input:
             x = rectify_query_point(x)
-        validate_query_point(x, self.dim)
+        x_arr = validate_query_point(x, self.dim)
 
-        return self._eval_naive(x)
+        return self._eval_naive(x_arr)
 
     def eval_complex(
         self, x: TYPE_COMPLEX_QUERY, *, rectify_input: bool = True
@@ -169,8 +181,8 @@ class MultivarPolynomial(AbstractPolynomial):
         """
         if rectify_input:
             x = rectify_query_point(x, dtype=COMPLEX_DTYPE)
-        validate_query_point(x, self.dim, dtype=COMPLEX_DTYPE)
-        return self._eval_naive(x)
+        x_arr = validate_query_point(x, self.dim, dtype=COMPLEX_DTYPE)
+        return self._eval_naive(x_arr)
 
     def _eval_naive(self, x: np.ndarray):
         x = to_numba_compatible(x)
