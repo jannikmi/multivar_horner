@@ -31,12 +31,9 @@ def test_c_cache_restores_num_ops(args, ops, value, source_only, monkeypatch, tm
     monkeypatch.setattr(
         HornerMultivarPolynomial, "_compute_factorisation", unexpected_factorisation
     )
-    reused = HornerMultivarPolynomial(
-        *args, rectify_input=True, compute_representation=True
-    )
+    reused = HornerMultivarPolynomial(*args, rectify_input=True)
     assert reused.use_c_eval
     assert reused.num_ops == ops
-    assert str(reused).startswith(f"[#ops={ops}]")
     assert reused(np.array([4.0])) == value
 
 

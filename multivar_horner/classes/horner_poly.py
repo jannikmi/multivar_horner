@@ -59,10 +59,12 @@ class HornerMultivarPolynomial(AbstractPolynomial):
             with this set to True, coefficients and exponents can be given in standard python arrays
         compute_representation: bool, default=False
             whether to compute a string representation of the polynomial
+            NOTE: requires computing the factorisation, even if cached evaluation instructions exist
         verbose: bool, default=False
             whether to print status statements
 
         keep_tree: whether the factorisation tree object should be kept in memory after finishing factorisation
+            NOTE: requires computing the factorisation, even if cached evaluation instructions exist
         store_c_instr: whether a C file with all required evaluation instructions
             should be created under any circumstances.
             By default the class will use C based evaluation, but skip if no compiler (``gcc``/``cc``) is installed.
@@ -163,6 +165,11 @@ class HornerMultivarPolynomial(AbstractPolynomial):
         self._c_eval_many_fct: Callable
         self._set_ctypes()
 
+        if self.keep_tree or self.compute_representation:
+            # the cached evaluation instructions do not include the factorisation
+            # NOTE: must happen first, because the properties belonging to a cached recipe
+            # (e.g. root_value_idx) have to take precedence
+            self._compute_factorisation()
         self._configure_evaluation(store_c_instr, store_numpy_recipe)
         self.compute_string_representation(*args, **kwargs)
 
@@ -260,6 +267,9 @@ class HornerMultivarPolynomial(AbstractPolynomial):
         repre = f"[#ops={self.num_ops}] p(x)"
         try:
             tree = self.factorisation_tree
+        except AttributeError:
+            pass  # the factorisation has not been kept (keep_tree=False)
+        else:
             repre += " = " + tree.get_string_representation(
                 self.coefficients, coeff_fmt_str, factor_fmt_str
             )
@@ -269,8 +279,6 @@ class HornerMultivarPolynomial(AbstractPolynomial):
             repre = repre.replace(
                 "^1", ""
             )  # <- workaround for the default string format
-        except AttributeError:
-            pass  # self.factorisation_tree does not exist
         self.representation = repre
         return self.representation
 

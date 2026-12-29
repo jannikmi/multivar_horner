@@ -98,6 +98,12 @@ when its factorisation tree should be kept after the factorisation process
 
     for increased efficiency the default for both options is ``False``
 
+.. note::
+
+    the instructions for evaluating a Horner factorised polynomial are being cached and reused.
+    ``keep_tree=True`` and ``compute_representation=True`` however always require computing the factorisation,
+    which can be expensive (especially for ``HornerMultivarPolynomialOpt``).
+
 
 .. _canonical_usage:
 

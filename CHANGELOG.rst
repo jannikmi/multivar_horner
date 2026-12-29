@@ -1,6 +1,16 @@
 Changelog
 =========
 
+Unreleased
+__________
+
+* bugfix: ``keep_tree=True`` and ``compute_representation=True`` had no effect for Horner
+  polynomials if cached evaluation instructions (C or ``numpy+numba``) were reused: the
+  ``factorisation_tree`` was missing and the string representation incomplete. Both options
+  now always compute the factorisation, also when the instructions are cached. Without
+  them cached instructions are still being reused without computing the factorisation.
+
+
 3.3.0 (2026-12-28)
 __________________
 
