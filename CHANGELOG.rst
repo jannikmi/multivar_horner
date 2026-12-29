@@ -9,6 +9,10 @@ breaking:
 * Polynomials are only equal (``==``) if their coefficients are equal as well. Previously only
   the exponents were compared, so that e.g. sets and dictionaries treated polynomials with
   different coefficients as the same. The hash value still only depends on the exponents.
+* Unknown arguments raise a ``TypeError`` instead of being ignored, e.g. misspelled options, the
+  ``validate_input`` option removed earlier, or ``keep_tree`` for ``MultivarPolynomial``.
+* All options of the polynomial classes, ``get_partial_derivative()`` and ``get_gradient()``
+  must be given as keyword arguments, e.g. ``rectify_input=True``.
 * ``change_coefficients()`` raises a ``ValueError`` instead of an ``AssertionError`` if the
   amount of coefficients does not match the exponents.
 * ``get_partial_derivative()`` raises a ``ValueError`` instead of an ``AssertionError`` for

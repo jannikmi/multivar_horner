@@ -24,6 +24,10 @@ TYPE_2D_INT = Union[numpy.ndarray, List[List[int]]]
 
 DEFAULT_PICKLE_FILE_NAME = "multivar_polynomial.pickle"
 
+# format of the string representations
+DEFAULT_COEFF_FMT_STR = "{:.2}"
+DEFAULT_FACTOR_FMT_STR = "x_{dim}^{exp}"
+
 DEBUG = False
 # DEBUG = True
 PATH2CACHE = Path(__file__).parent.parent / "__pycache__"
