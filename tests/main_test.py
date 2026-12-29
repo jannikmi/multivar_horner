@@ -1,7 +1,5 @@
 # NOTE: if this raises SIGSEGV, update your Numba dependency
 
-# TODO compare difference in computed values of other methods (=numerical error)
-
 import itertools
 import unittest
 
