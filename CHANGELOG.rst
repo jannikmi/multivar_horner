@@ -6,11 +6,8 @@ __________
 
 breaking:
 
-* Polynomials are only equal (``==``) if their coefficients are equal as well. Previously only
-  the exponents were compared, so that e.g. sets and dictionaries treated polynomials with
-  different coefficients as the same. The hash value still only depends on the exponents.
-* Unknown arguments raise a ``TypeError`` instead of being ignored, e.g. misspelled options, the
-  ``validate_input`` option removed earlier, or ``keep_tree`` for ``MultivarPolynomial``.
+* Polynomials are only equal (``==``) if their coefficients are equal as well.
+* Unknown arguments raise a ``TypeError`` instead of being ignored.
 * All options of the polynomial classes, ``get_partial_derivative()`` and ``get_gradient()``
   must be given as keyword arguments, e.g. ``rectify_input=True``.
 * ``change_coefficients()`` raises a ``ValueError`` instead of an ``AssertionError`` if the
@@ -18,41 +15,31 @@ breaking:
 * ``get_partial_derivative()`` raises a ``ValueError`` instead of an ``AssertionError`` for
   invalid dimensions.
 * ``rectify_input=True`` raises a ``ValueError`` for exponents which are not integers or too
-  large, instead of silently changing their values (e.g. ``1.5`` to ``1``). Integers given as
-  floats (e.g. ``2.0``) are still being converted.
+  large, instead of silently changing their values.
 * ``str(factorisation_tree)`` returns the structure of the tree instead of a formula. Use
   ``compute_string_representation()`` of the polynomial for obtaining the formula.
 * Replace the class attribute ``root_class`` of the Horner polynomials with
   ``find_factorisation``, a function which returns the factorisation tree for given exponents.
 * Horner polynomials which have been exported by an earlier version with ``keep_tree=True`` can
-  no longer be loaded. The documentation describes `how to convert them
+  no longer be loaded: `how to convert them
   <https://multivar-horner.readthedocs.io/en/latest/1_usage.html#converting-exported-polynomials-of-earlier-versions>`__.
 
 API:
 
-* Support NumPy 2.6 (now requires NumPy >=2.2,<2.7). Current versions of Numba require NumPy <2.6,
-  installing ``multivar_horner[numba]`` hence still selects NumPy 2.5.
-* Support multiple polynomials which share the same exponents, given as coefficients with
-  shape ``(num_monomials, num_polynomials)``. ``eval()`` and ``eval_complex()`` then return
-  one value per polynomial: an array with shape ``(num_polynomials,)`` for a single query point
-  and ``(num_points, num_polynomials)`` for multiple query points. The results for a single
-  polynomial are unchanged.
-* Add the attribute ``num_polynomials``.
-* Constructing Horner polynomials with the default heuristic is faster. The factorisations are
-  unchanged.
+* Support NumPy 2.6 (now requires NumPy >=2.2,<2.7). Numba can still require an older version.
+* Support `multiple polynomials which share the same exponents
+  <https://multivar-horner.readthedocs.io/en/latest/1_usage.html#evaluating-multiple-polynomials-with-the-same-exponents>`__,
+  and add the attribute ``num_polynomials``.
+* Constructing Horner polynomials with the default heuristic is faster.
 * The search for optimal factorisations (``HornerMultivarPolynomialOpt``) is much faster and
-  requires less memory. It can find a different factorisation with the same amount of
-  multiplications (counting every occurrence of a factor), ``num_ops`` can hence differ.
+  requires less memory. It can find a different factorisation, so ``num_ops`` can differ.
 * ``factorisation_tree`` and ``factor_container`` consist of immutable data classes.
 
 bugfix:
 
 * Support coefficients with non-native byte order for ``MultivarPolynomial``.
-* ``keep_tree=True`` and ``compute_representation=True`` had no effect for Horner
-  polynomials if cached evaluation instructions (C or ``numpy+numba``) were reused: the
-  ``factorisation_tree`` was missing and the string representation incomplete. Both options
-  now always compute the factorisation, also when the instructions are cached. Without
-  them cached instructions are still being reused without computing the factorisation.
+* ``keep_tree=True`` and ``compute_representation=True`` also work for Horner polynomials
+  if cached evaluation instructions are being reused.
 
 internal:
 
@@ -60,17 +47,14 @@ internal:
 * Compute the factors of Horner polynomials only once per query point for all polynomials
   sharing the same exponents.
 * Evaluate single and multiple polynomials with the same compiled functions.
-* The generated C functions changed. Cached C evaluators of earlier versions are not reused,
-  but compiled again once.
+* The generated C functions changed. Cached instructions of earlier versions are not reused.
 * Run the macOS tests in a separate, manual workflow.
 * Test the numerical stability on all platforms, by comparing with exact rational arithmetic
   instead of 128-bit floats.
 * Update the figures of the numerical benchmarks in the documentation. They are reproducible now.
 * Test properties which every factorisation must fulfil, independent of the heuristic in use.
 * Represent factorisations with immutable data classes and process them with functions.
-* Replace the A* search for optimal factorisations with a branch-and-bound method, which solves
-  identical sub problems only once. Cached instructions of optimal factorisations are not
-  reused, but computed again once.
+* Replace the A* search for optimal factorisations with a branch-and-bound method.
 
 
 3.3.0 (2026-12-28)
