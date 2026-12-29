@@ -129,7 +129,8 @@ def test_c_functions_of_other_libraries_are_not_called(tmp_path):
     source = tmp_path / "foreign.c"
     source.write_text(
         "double eval(double *x, double *c) {return 42.0;}\n"
-        "double eval_point(double *x, double *c) {return 42.0;}\n"
+        "void eval_factors(const double *x, double *f) {}\n"
+        "double eval_tree(const double *f, double *c) {return 42.0;}\n"
     )
     library = tmp_path / f"foreign{COMPILED_C_ENDING}"
     compile_c_file(get_compiler(), source, library)
