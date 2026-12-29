@@ -9,7 +9,7 @@ import numpy as np
 import pytest
 
 from multivar_horner import HornerMultivarPolynomial, MultivarPolynomial
-from multivar_horner.global_settings import FLOAT_DTYPE
+from multivar_horner.constants import FLOAT_DTYPE
 from tests.helpers import (
     all_possible_exponents,
     check_numerical_errors,

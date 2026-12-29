@@ -2,7 +2,7 @@ from os.path import abspath, join, pardir
 
 from numpy import array as a
 
-from multivar_horner.global_settings import FLOAT_DTYPE, UINT_DTYPE
+from multivar_horner.constants import FLOAT_DTYPE, UINT_DTYPE
 
 EXPORT_RESOLUTION = 300  # dpi
 EXPORT_SIZE_X = 19.0  # inch

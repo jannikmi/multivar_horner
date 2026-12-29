@@ -14,7 +14,7 @@ from multivar_horner import (
     HornerMultivarPolynomialOpt,
     MultivarPolynomial,
 )
-from multivar_horner.global_settings import FLOAT_DTYPE
+from multivar_horner.constants import FLOAT_DTYPE
 
 SPECIAL_CASES = [
     [[0, 0]],  # constant

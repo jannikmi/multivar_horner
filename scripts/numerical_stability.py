@@ -29,7 +29,7 @@ import numpy as np
 
 from multivar_horner import HornerMultivarPolynomial, MultivarPolynomial
 from multivar_horner.cache import CACHE_DIR_ENV
-from multivar_horner.global_settings import FLOAT_DTYPE
+from multivar_horner.constants import FLOAT_DTYPE
 from tests.helpers import (
     NumericalResult,
     check_numerical_errors,

@@ -2,14 +2,8 @@ from typing import Type
 
 import numpy as np
 
-from .global_settings import (
-    COMPLEX_DTYPE,
-    FLOAT_DTYPE,
-    TYPE_EXPONENTS,
-    TYPE_COEFFICIENTS,
-    TYPE_COMPLEX_QUERY,
-    UINT_DTYPE,
-)
+from .constants import COMPLEX_DTYPE, FLOAT_DTYPE, UINT_DTYPE
+from .typing_aliases import Coefficients, ComplexQueryPoint, Exponents
 
 
 def to_numeric_array(
@@ -45,9 +39,7 @@ def to_numeric_array(
     return arr
 
 
-def rectify_coefficients(
-    coefficients: TYPE_COEFFICIENTS, num_monomials: int
-) -> np.ndarray:
+def rectify_coefficients(coefficients: Coefficients, num_monomials: int) -> np.ndarray:
     """
     convert the input into a coefficient array with one row per monomial and one column per polynomial
     :param coefficients: possibly a (nested) python list of coefficients to be converted
@@ -62,7 +54,7 @@ def rectify_coefficients(
 
 
 def rectify_construction_parameters(
-    coefficients: TYPE_COEFFICIENTS, exponents: TYPE_EXPONENTS
+    coefficients: Coefficients, exponents: Exponents
 ) -> tuple[np.ndarray, np.ndarray]:
     """
     convert the input into numpy arrays valid as input of AbstractPolynomial
@@ -96,7 +88,7 @@ def rectify_construction_parameters(
 
 
 def rectify_query_point(
-    x: TYPE_COMPLEX_QUERY, dtype: Type[np.generic] = FLOAT_DTYPE
+    x: ComplexQueryPoint, dtype: Type[np.generic] = FLOAT_DTYPE
 ) -> np.ndarray:
     """
     convert the input into numpy ndarray valid as input to AbstractPolynomial.eval() or eval_complex()

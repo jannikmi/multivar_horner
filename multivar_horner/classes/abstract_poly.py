@@ -6,16 +6,16 @@ from typing import Any, List, Self, Union
 
 import numpy as np
 
-from multivar_horner.global_settings import (
-    BOOL_DTYPE,
-    DEBUG,
+from multivar_horner.constants import (
     DEFAULT_COEFF_FMT_STR,
     DEFAULT_FACTOR_FMT_STR,
     DEFAULT_PICKLE_FILE_NAME,
-    TYPE_EXPONENTS,
-    TYPE_COEFFICIENTS,
-    TYPE_COMPLEX_QUERY,
-    TYPE_QUERY,
+)
+from multivar_horner.typing_aliases import (
+    Coefficients,
+    ComplexQueryPoint,
+    Exponents,
+    QueryPoint,
 )
 from multivar_horner.helper_fcts import (
     rectify_coefficients,
@@ -71,8 +71,8 @@ class AbstractPolynomial(ABC):
 
     def __init__(
         self,
-        coefficients: TYPE_COEFFICIENTS,
-        exponents: TYPE_EXPONENTS,
+        coefficients: Coefficients,
+        exponents: Exponents,
         rectify_input: bool = True,
         compute_representation: bool = False,
         verbose: bool = False,
@@ -95,9 +95,9 @@ class AbstractPolynomial(ABC):
         self.num_monomials = self.exponents.shape[0]
         self.dim = self.exponents.shape[1]
         # NOTE: exponents have the shape (monomials, dimensions)
-        self.unused_variables = np.where(
-            ~np.any(self.exponents.astype(BOOL_DTYPE), axis=0)
-        )[0]
+        self.unused_variables = np.where(~np.any(self.exponents.astype(bool), axis=0))[
+            0
+        ]
         self.total_degree = int(np.max(np.sum(self.exponents, axis=1)))
         self.euclidean_degree = np.max(np.linalg.norm(self.exponents, ord=2, axis=1))
         self.maximal_degree = int(np.max(self.exponents))
@@ -138,7 +138,7 @@ class AbstractPolynomial(ABC):
 
     def __call__(
         self,
-        x: TYPE_QUERY,
+        x: QueryPoint,
         *,
         rectify_input: bool = True,
     ) -> Union[float, np.ndarray]:
@@ -243,14 +243,6 @@ class AbstractPolynomial(ABC):
         new_coefficients = coefficients[active_rows]
         new_exponents = self.exponents[active_rows, :]
 
-        if DEBUG:  # TODO move to tests
-            assert new_coefficients.shape[0] == new_exponents.shape[0]
-            assert (
-                new_coefficients.shape[1] == num_polynomials
-                and len(new_coefficients.shape) == 2
-            )
-            assert new_exponents.shape[1] == self.dim and len(new_exponents.shape) == 2
-
         # multiply the coefficients with the exponent of the i-th coordinate
         # f(x) = a x^b
         # f'(x) = ab x^(b-1)
@@ -278,7 +270,7 @@ class AbstractPolynomial(ABC):
 
     def change_coefficients(
         self,
-        coefficients: TYPE_COEFFICIENTS,
+        coefficients: Coefficients,
         *,
         rectify_input: bool = True,
         compute_representation: bool = False,
@@ -332,7 +324,7 @@ class AbstractPolynomial(ABC):
     @abstractmethod
     def eval(
         self,
-        x: TYPE_QUERY,
+        x: QueryPoint,
         *,
         rectify_input: bool = True,
     ) -> Union[float, np.ndarray]:
@@ -340,7 +332,7 @@ class AbstractPolynomial(ABC):
 
     @abstractmethod
     def eval_complex(
-        self, x: TYPE_COMPLEX_QUERY, *, rectify_input: bool = True
+        self, x: ComplexQueryPoint, *, rectify_input: bool = True
     ) -> Union[complex, np.ndarray]:
         """computes the value of the polynomial at a complex query point x
 

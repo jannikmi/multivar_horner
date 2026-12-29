@@ -11,7 +11,7 @@ from multivar_horner import (
     HornerMultivarPolynomialOpt,
     MultivarPolynomial,
 )
-from multivar_horner.global_settings import COMPLEX_DTYPE, FLOAT_DTYPE, UINT_DTYPE
+from multivar_horner.constants import COMPLEX_DTYPE, FLOAT_DTYPE, UINT_DTYPE
 from tests.helpers import naive_eval_reference, proto_test_case, vectorize
 from tests.settings import (
     COEFF_CHANGE_DATA,

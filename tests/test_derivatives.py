@@ -36,6 +36,10 @@ def test_gradient_of_random_polynomials(poly_class):
         poly = poly_class(coefficients, exponents, rectify_input=True)
         gradient = poly.get_gradient()
         assert all(type(derivative) is poly_class for derivative in gradient)
+        for derivative in gradient:
+            num_monomials = derivative.num_monomials
+            assert derivative.coefficients.shape == (num_monomials, 1)
+            assert derivative.exponents.shape == (num_monomials, poly.dim)
         np.testing.assert_allclose(
             [derivative(x) for derivative in gradient],
             reference_gradient(coefficients, exponents, x),

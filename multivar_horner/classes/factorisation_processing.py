@@ -17,7 +17,7 @@ from multivar_horner.classes.factorisation_data import (
     PolynomialNode,
     ScalarFactor,
 )
-from multivar_horner.global_settings import ID_ADD, ID_MULT
+from multivar_horner.constants import ID_ADD, ID_MULT
 
 Addresses = Dict[Factor, int]
 # target address, source address, operation

@@ -6,6 +6,8 @@ __________
 
 breaking:
 
+* Rename the module ``global_settings`` to ``constants``. The type aliases are in the new module ``typing_aliases``
+  with new names, e.g. ``TYPE_COEFFICIENTS`` is now ``Coefficients``. ``DEBUG`` and ``BOOL_DTYPE`` have been removed.
 * Polynomials are only equal (``==``) if their coefficients are equal as well.
 * Unknown arguments raise a ``TypeError`` instead of being ignored.
 * All options of the polynomial classes and their methods must be given as keyword arguments,
