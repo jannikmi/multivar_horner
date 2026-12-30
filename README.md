@@ -73,8 +73,8 @@ and [multiple polynomials with the same exponents](https://multivar-horner.readt
 
 It is not a good fit for
 
-- only a few evaluations: the setup is not worth it. `MultivarPolynomial` evaluates
-  polynomials without factorising them,
+- only a few evaluations: the setup is not worth it. Use NumPy, or `MultivarPolynomial` with Numba installed,
+  which evaluates polynomials without factorising them,
 - evaluating small polynomials one point at a time: `sympy.horner()` with `lambdify()` is faster,
 - polynomials in a single variable: `numpy.polynomial` is usually sufficient, or
 - symbolic computations, e.g. expanding or solving polynomials: use a computer algebra system like SymPy.
