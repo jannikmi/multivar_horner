@@ -60,7 +60,7 @@ NUMS_MONOMIALS = [5, 10, 20, 50, 100, 200, 500]
 NUM_POLYNOMIALS = 3  # for every dimension and number of monomials
 NUMS_POINTS = [10**i for i in range(7)]
 # in seconds. For slower calls the evaluation of more points is not being measured
-MAX_DURATION = 0.1
+MAX_DURATION = 0.02
 NUM_MEASUREMENTS = 3
 
 
