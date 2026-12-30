@@ -6,7 +6,6 @@ import shutil
 import subprocess
 import tempfile
 from pathlib import Path
-from typing import Tuple
 
 from multivar_horner.classes.factorisation_data import Factors, Node
 from multivar_horner.classes.factorisation_processing import (
@@ -93,7 +92,7 @@ def get_exported_functions(nr_coeffs: int, nr_dims: int, nr_factors: int) -> str
     )
 
 
-def get_factor_instructions(factors: Factors, addresses: Addresses) -> Tuple[str, int]:
+def get_factor_instructions(factors: Factors, addresses: Addresses) -> tuple[str, int]:
     """
     Returns:
         the C instructions for computing the values of all factors and the amount of multiplications
@@ -118,7 +117,7 @@ def get_factor_instructions(factors: Factors, addresses: Addresses) -> Tuple[str
     return instr, num_ops
 
 
-def get_tree_instructions(tree: Node, addresses: Addresses) -> Tuple[str, int]:
+def get_tree_instructions(tree: Node, addresses: Addresses) -> tuple[str, int]:
     """
     Returns:
         the C instructions for evaluating the factorisation tree and the amount of multiplications
@@ -138,7 +137,7 @@ def write_c_file(
     nr_coeffs: int,
     nr_dims: int,
     path_out: Path,
-    factorisation: Tuple[Node, Factors],
+    factorisation: tuple[Node, Factors],
     verbose: bool = False,
     *,
     source_required: bool = True,

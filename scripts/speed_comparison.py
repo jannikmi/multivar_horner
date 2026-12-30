@@ -231,9 +231,11 @@ def export_tables(results: list[list[SpeedResult]], commit: str) -> None:
             pay_off.append([name, f"{num_points:,}", *cells])
 
     sections = [
-        f"Measured with ``multivar_horner`` at commit `{commit[:7]} <{COMMIT_URL}{commit}>`__, ``python {platform.python_version()}``, "
-        f"``numpy {np.__version__}`` and ``sympy {sympy.__version__}``\n"
-        f"on {get_cpu_name()} ({platform.system()}).\n",
+        (
+            f"Measured with ``multivar_horner`` at commit `{commit[:7]} <{COMMIT_URL}{commit}>`__, ``python {platform.python_version()}``, "
+            f"``numpy {np.__version__}`` and ``sympy {sympy.__version__}``\n"
+            f"on {get_cpu_name()} ({platform.system()}).\n"
+        ),
         table("evaluation time", times),
         table(
             "amount of evaluations until the setup of ``multivar_horner`` has paid off",

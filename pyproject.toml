@@ -87,7 +87,7 @@ twine = "*"
 pre-commit = "*"
 rstcheck = "*"
 #build = "^0.8.0"
-ruff = ">=0.3.2,<0.18.0"
+ruff = ">=0.17,<0.18.0"
 
 [build-system]
 requires = ["poetry-core>=2.2,<3"]
@@ -100,12 +100,12 @@ src = ["multivar_horner", "tests"]
 # the paper is a published record
 extend-exclude = ["paper"]
 
-[tool.ruff.lint]
-# Ruff's default rules before version 0.16, which enables many more
-select = ["E4", "E7", "E9", "F"]
+[tool.ruff.lint.per-file-ignores]
+# `type` statements would change what the public type aliases are at runtime
+"multivar_horner/typing_aliases.py" = ["UP040"]
 
 [tool.ruff.lint.isort]
-known-local-folder = ["multivar_horner", "tests"]
+known-local-folder = ["multivar_horner", "scripts", "tests"]
 
 [[tool.mypy.overrides]]
 module = ["numba", "numba.*"]

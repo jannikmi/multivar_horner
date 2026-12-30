@@ -1,7 +1,5 @@
 """heuristic (greedy) search for a good factorisation"""
 
-from typing import Optional, Tuple
-
 import numpy as np
 
 from multivar_horner.classes.factorisation_data import (
@@ -21,7 +19,7 @@ def find_heuristic_factorisation(exponents: np.ndarray) -> Node:
     return _factorise(exponents, np.arange(len(exponents)))
 
 
-def choose_most_common_factor(exponents: np.ndarray) -> Optional[Tuple[int, int]]:
+def choose_most_common_factor(exponents: np.ndarray) -> tuple[int, int] | None:
     """
     Returns:
         the dimension and the exponent of the scalar factor which is contained in the most monomials
