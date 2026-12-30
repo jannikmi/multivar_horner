@@ -18,7 +18,9 @@ from tests.references import (  # noqa: E402
     SYMPY,
     SYMPY_HORNER,
     get_reference_setups,
+    get_sympy_expression,
     setup_numpy,
+    setup_sympy,
 )
 
 NUM_POINTS = 10
@@ -54,6 +56,14 @@ def check_evaluation(poly, points: np.ndarray, imaginary_parts: np.ndarray) -> N
             assert np.all(np.abs(values - expected) <= tolerance), err_msg
             expected = np.array([reference(x_i) for x_i in x])
             assert np.all(np.abs(values_single - expected) <= tolerance), err_msg
+
+
+def test_sympy_with_exact_coefficients():
+    set_seed(0)
+    for coefficient in rnd_input_list(1, 100, MAX_COEFF_MAGNITUDE)[0]:
+        args = np.array([coefficient]), np.array([[1]])
+        evaluate = setup_sympy(*get_sympy_expression(*args, digits=17))
+        assert evaluate(np.array([1.0])) == coefficient
 
 
 def test_valid_test_data(backend):
