@@ -152,13 +152,13 @@ The script ``scripts/numerical_comparison.py`` describes how to reproduce the re
 Which method to use
 ^^^^^^^^^^^^^^^^^^^
 
-These recommendations follow from the :ref:`speed comparison <speed_comparison>` below.
+These recommendations follow from the :ref:`speed comparison <speed_comparison>` and the
+:ref:`time to the first result <time_to_first_result>` below.
 The limits are approximate and depend on the machine and the polynomial. They assume that a C compiler is available.
 
 **Many points at once:**
 
-* more than about 20 coefficients: ``multivar_horner``. It is usually the fastest,
-  and the setup pays off after a few evaluations of 10,000 points
+* more than about 20 coefficients: ``multivar_horner``. It is usually the fastest
 * fewer coefficients: no clear winner between ``multivar_horner``, ``sympy.horner()`` with ``lambdify()``
   and ``numpy.polynomial``
 
@@ -170,7 +170,12 @@ The limits are approximate and depend on the machine and the polynomial. They as
 
 **Special cases:**
 
-* only a few evaluations, e.g. less than 1000 single points: plain NumPy, because the setup of the other methods is not worth it
+* only a few evaluations: the setup of ``HornerMultivarPolynomial`` is not worth it, unless the instructions have been cached before.
+
+  * up to three variables: ``numpy.polynomial`` for less than about 100,000 points at once,
+    ``MultivarPolynomial`` for less than about 5000 single points
+  * more variables: ``MultivarPolynomial`` for less than about 5000 points
+
 * polynomials in a single variable: ``numpy.polynomial`` is usually sufficient
 
 If possible, pass all points at once instead of evaluating them one by one: this is usually much faster.
@@ -225,6 +230,43 @@ The script ``scripts/speed_comparison.py`` describes how to reproduce all result
 They have been measured on a virtual machine and vary between runs.
 
 .. include:: ./speed_comparison.inc
+
+
+.. _time_to_first_result:
+
+Time to the first result
+^^^^^^^^^^^^^^^^^^^^^^^^
+
+A fast evaluation only pays off if there are enough points to make up for the setup.
+The time to the first result includes both: the setup and the first evaluation.
+The following figure shows it for a single point, and which method is the fastest in total, i.e. including the setup, for more points.
+
+The methods are the same as above, with two differences:
+The coefficients in SymPy have 17 digits, because the evaluation is less accurate by default.
+``MultivarPolynomial``, the canonical form without a factorisation, has been added.
+NumPy has only been compared for three variables.
+
+
+.. figure:: _static/time_to_first_result.png
+
+    time to the first result and the fastest method including the setup, for random polynomials with three and five variables.
+    Within the dashed outline ``multivar_horner`` is the fastest if the instructions have already been cached.
+
+
+* **Setup:** the first result of ``multivar_horner`` takes about 50 milliseconds for small polynomials and
+  250 milliseconds for 500 coefficients, mostly for compiling the C code.
+  With :ref:`cached instructions <caching>` it is about 1 millisecond or less.
+* **Three variables, all points at once:** for more than about 20 coefficients the setup of ``multivar_horner`` pays off
+  after about 60,000 to 300,000 points. ``numpy.polynomial`` is faster for fewer points.
+* **Five variables, all points at once:** for more than about 100 coefficients the setup pays off after about 4000 to 7000 points.
+  ``MultivarPolynomial`` is faster for fewer points.
+* **One point at a time:** for more than about 100 coefficients the setup pays off after about 4000 to 15,000 points.
+  ``MultivarPolynomial`` or NumPy are faster for fewer points.
+  SymPy is faster for fewer coefficients, and with more than about 100,000 points for up to about 200 coefficients.
+
+Every value is the average of three random polynomials. The limits hence are approximate.
+For more points than measured, the same time per point has been assumed.
+The script ``scripts/time_to_first_result.py`` describes how to reproduce the results.
 
 
 Speed compared to the canonical form

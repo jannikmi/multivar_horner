@@ -40,7 +40,7 @@ def get_plot_name(file_name="plot"):
     )
 
 
-def export_plot(fig, plot_title, docs_figure=None):
+def export_plot(fig, plot_title, docs_figure=None, dpi=EXPORT_RESOLUTION):
     """
     :param docs_figure: the name of the figure in the documentation to replace.
         By default, a new file gets created in ``PLOTTING_DIR``
@@ -51,7 +51,7 @@ def export_plot(fig, plot_title, docs_figure=None):
     else:
         path = os.path.join(DOCS_FIGURE_DIR, docs_figure)
     print(f"saving plot in {path}")
-    plt.savefig(path, dpi=EXPORT_RESOLUTION)
+    plt.savefig(path, dpi=dpi)
     plt.clf()  # clear last figure
 
 
@@ -869,7 +869,7 @@ def get_total_times(df, num_points: np.ndarray, single_call: bool) -> pd.DataFra
 
 def plot_fastest_method(ax, df, palette, single_call: bool):
     """colors the area where a method has the lowest total time"""
-    num_points = np.logspace(0, 8, 401)
+    num_points = np.logspace(0, 7, 401)
     num_monomials = np.unique(df["num_monomials"])
     rows = np.geomspace(num_monomials[0], num_monomials[-1], 301)
 
@@ -938,7 +938,7 @@ def plot_time_to_first_result():
     markers = dict(zip(palette, "ooXsPD^"))
     dims = sorted(df["dim"].unique())
     fig, axes = plt.subplots(
-        len(dims), 3, figsize=(14, 4.2 * len(dims)), layout="constrained"
+        len(dims), 3, figsize=(12, 3.6 * len(dims)), layout="constrained"
     )
     for dim, row in zip(dims, axes):
         data = df[df["dim"] == dim]
@@ -982,7 +982,12 @@ def plot_time_to_first_result():
     label = "outline: multivar_horner (cached) is the fastest"
     handles.append(Line2D([], [], color="black", linestyle="--", label=label))
     fig.legend(handles=handles, loc="outside lower center", ncol=4)
-    export_plot(fig, "time to first result", docs_figure="time_to_first_result.png")
+    export_plot(
+        fig,
+        "time to first result",
+        docs_figure="time_to_first_result.png",
+        dpi=220,  # large figure: limit the file size
+    )
 
 
 if __name__ == "__main__":
