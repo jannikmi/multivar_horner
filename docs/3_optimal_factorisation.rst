@@ -28,7 +28,10 @@ A use case however is to compute and store a minimal representation of a polynom
 **NOTES:**
 
 * "minimal" refers to the amount of multiplications. The search does not consider that factors which occur more than once are only being computed once. In some cases the reported ``num_ops`` can hence be higher than with the default heuristic.
-* the gain compared to the default heuristic is usually small: for 3000 random polynomials with 3 variables, 2 to 6 monomials and exponents up to 3, the average ``num_ops`` was 17.4 in canonical form, 9.5 with the heuristic and 9.3 with the optimal factorisation. The optimal factorisation had a lower ``num_ops`` than the heuristic one in 16% and a higher one in 3% of the cases.
+* In a sample of 3000 polynomials the average ``num_ops`` was 18.0 in canonical form, 9.6 with the default heuristic and 9.5 with the optimal factorisation.
+  The optimal factorisation used fewer multiplications than the heuristic in 352 cases (11.7%) and more in 116 (3.9%).
+  For each size from 2 to 6 monomials, 600 polynomials were drawn with ``rng = np.random.default_rng(207)``.
+  Each draw used ``np.array(np.unravel_index(rng.choice(64, size, replace=False), (4, 4, 4))).T`` as the exponent matrix.
 * in some cases this approach currently is trying all possible factorisations, because the lower bound in use is too optimistic (= brute force, further analysis and improvements needed)
 * this requires MUCH more computational resources than just trying one factorisation (the number of possible factorisations is growing exponentially with the size of the polynomial!).
 * there are possibly many optimal Horner factorisations of a multivariate polynomial. one could easily adapt this approach to find all optimal Horner factorisations
