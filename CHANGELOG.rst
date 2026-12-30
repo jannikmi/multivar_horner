@@ -7,6 +7,7 @@ __________
 internal:
 
 * Test the evaluation results against SymPy and NumPy, with the same methods as in the speed comparison.
+* Compare the numerical error with the Horner schemes of SymPy and NumPy, see the documentation.
 
 4.0.1 (2026-12-29)
 __________________

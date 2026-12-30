@@ -119,6 +119,34 @@ This has also been visualised in the following figure:
     median numerical error of evaluating randomly generated polynomials in canonical form relative to the Horner factorisation.
 
 
+Numerical error compared to SymPy and NumPy
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+Other libraries evaluate polynomials with a Horner scheme as well. The following ones have been compared with ``HornerMultivarPolynomial`` (C evaluation):
+
+* SymPy horner + lambdify: ``sympy.lambdify(cse=True)`` of the factorisation found by ``sympy.horner()``
+* SymPy horner + lambdify (17 digits): the same, but with the coefficients converted by ``sympy.Float(coefficient, 17)``
+* numpy.polynomial: ``polyval()``, ``polyval2d()`` or ``polyval3d()``, which only support up to three variables
+
+The polynomials, coefficients and points have been drawn randomly as described above, but with the same coefficients for all 100 points of a polynomial.
+Polynomials with a single or more than 5000 coefficients have been left out, and SymPy for more than 1000 coefficients.
+
+
+.. figure:: _static/num_err_comparison.png
+
+    median numerical error of evaluating randomly generated polynomials with different Horner schemes.
+    Every plot only contains the polynomials which both methods have evaluated.
+
+
+* The errors of ``multivar_horner``, ``numpy.polynomial`` and SymPy with 17 digits are similar:
+  the higher accuracy compared to the canonical form is a property of the Horner scheme in general.
+* With its default settings the error of SymPy is typically about 5 times larger.
+  By default, SymPy only uses 15 decimal digits, which rounds the coefficients.
+  17 digits are required for representing every 64-bit floating point number.
+
+The script ``scripts/numerical_comparison.py`` describes how to reproduce the results.
+
+
 .. _which_method:
 
 Which method to use

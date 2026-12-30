@@ -248,6 +248,15 @@ class SpeedResult(NamedTuple):
     many_points: float
 
 
+class ErrorResult(NamedTuple):
+    """a single entry of the numerical comparison data: the error of one method for a polynomial"""
+
+    dim: int
+    num_monomials: int
+    method: str
+    error: float  # median of the errors relative to the exact values
+
+
 class NumericalResult(NamedTuple):
     """a single entry of the numerical benchmark data"""
 
