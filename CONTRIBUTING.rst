@@ -88,9 +88,14 @@ Maintainers only add it if all of the following apply, and remove it as soon as 
 * The change fits into a single pull request which can be reviewed easily.
 * Nobody is working on it, and a maintainer has the time to review it.
 
-The label "good first issue" has the same requirements. In addition, it must not require much knowledge of the code.
+It is fine if no issue has this label.
 
-It is fine if no issue has one of these labels.
+Other labels:
+
+* "open question": not ready to be implemented, see `Open Questions`_.
+* "blocked": cannot be started until something else is finished. The issue states what it is waiting for.
+* "maintenance": tooling, packaging, compatibility or benchmarks. The behaviour of the package does not change.
+* "enhancement" and "bug": changes to the package itself.
 
 
 Open Questions
