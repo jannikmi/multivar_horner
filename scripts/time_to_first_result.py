@@ -7,7 +7,7 @@ Reproduce the figure in the documentation (from the root directory of the reposi
     python -m tests.plotting
 
 The first script stores the results in ``TIME_TO_FIRST_RESULT_PICKLE``, the second one plots them.
-Run the first script on an otherwise idle machine. It takes a few minutes.
+Run the first script on an otherwise idle machine. It takes about five minutes.
 
 The polynomials, coefficients and query points are the same in every run.
 NOTE: The setup of SymPy does not include the time for creating the expression.
@@ -58,6 +58,7 @@ CANONICAL = "MultivarPolynomial"
 DIMENSIONS = [3, 5]
 NUMS_MONOMIALS = [5, 10, 20, 50, 100, 200, 500]
 NUM_POLYNOMIALS = 3  # for every dimension and number of monomials
+NUM_SINGLE_POINTS = 10
 NUMS_POINTS = [10**i for i in range(7)]
 # in seconds. For slower calls the evaluation of more points is not being measured
 MAX_DURATION = 0.02
@@ -86,6 +87,23 @@ def setup_horner_cached(cache, coefficients, exponents):
     poly = HornerMultivarPolynomial(coefficients, exponents)
     poly(np.zeros(poly.dim))  # load the compiled functions
     return poly
+
+
+def measure_single_point(functions: dict, points) -> dict[str, float]:
+    """:return: the average duration of evaluating different points one by one
+
+    NOTE: a single point is not representative. E.g. NumPy computes the powers of positive numbers much faster
+    """
+
+    def evaluate_separately(fct, x):
+        for x_i in x:
+            fct(x_i)
+
+    functions = {n: partial(evaluate_separately, f) for n, f in functions.items()}
+    durations = measure_evaluation(
+        functions, points[:NUM_SINGLE_POINTS], NUM_MEASUREMENTS
+    )
+    return {name: d / NUM_SINGLE_POINTS for name, d in durations.items()}
 
 
 def measure_many_points(functions: dict, points) -> dict[str, dict[int, float]]:
@@ -131,7 +149,7 @@ def compare(coefficients, exponents, points) -> list[TotalTimeResult]:
 
     # the results do not depend on whether the setup has been cached
     del functions[HORNER_CACHED]
-    single_point = measure_evaluation(functions, points[0], NUM_MEASUREMENTS)
+    single_point = measure_single_point(functions, points)
     many_points = measure_many_points(functions, points)
     single_point[HORNER_CACHED] = single_point[HORNER]
     many_points[HORNER_CACHED] = many_points[HORNER]
@@ -144,7 +162,7 @@ def compare(coefficients, exponents, points) -> list[TotalTimeResult]:
 def main():
     set_seed(0)
     # exclude costs which only occur once, e.g. of the first import
-    compare(np.ones(2), all_possible_exponents(1, 1), np.zeros((1, 1)))
+    compare(np.ones(2), all_possible_exponents(1, 1), np.zeros((NUM_SINGLE_POINTS, 1)))
 
     results = []
     for dim in DIMENSIONS:
