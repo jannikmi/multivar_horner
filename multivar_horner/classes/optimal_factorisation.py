@@ -10,8 +10,8 @@ from multivar_horner.classes.factorisation_data import (
     ScalarFactor,
 )
 from multivar_horner.classes.factorisation_processing import (
-    create_polynomial_node,
     count_tree_ops,
+    create_polynomial_node,
 )
 from multivar_horner.classes.heuristic_factorisation import find_heuristic_factorisation
 
@@ -52,7 +52,7 @@ def find_optimal_factorisation(exponents: np.ndarray) -> Node:
     return _build_tree(exponent_tuples, tuple(range(len(exponent_tuples))), solutions)
 
 
-def find_optimal_factorisation_with_reuse(exponents: np.ndarray) -> Node:
+def find_cheaper_factorisation(exponents: np.ndarray) -> Node:
     """keep the search result unless the default tree needs fewer actual multiplications"""
     optimal = find_optimal_factorisation(exponents)
     heuristic = find_heuristic_factorisation(exponents)

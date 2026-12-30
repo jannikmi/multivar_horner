@@ -66,16 +66,9 @@ def count_tree_ops(tree: Node) -> int:
         len(factor.scalar_factors) - 1 for factor in factors.monomial_factors
     )
 
-    def count_node_ops(node: Node) -> int:
-        if isinstance(node, PolynomialNode):
-            return sum(monomial.factor is not None for monomial in node.monomials)
-        return (
-            1
-            + count_node_ops(node.factorised)
-            + (count_node_ops(node.remainder) if node.remainder is not None else 0)
-        )
-
-    return scalar_ops + monomial_ops + count_node_ops(tree)
+    # Each occurrence of a factor requires one multiplication.
+    tree_ops = sum(1 for _ in _iterate_factors(tree))
+    return scalar_ops + monomial_ops + tree_ops
 
 
 def _iterate_factors(node: Node) -> Iterator[Factor]:

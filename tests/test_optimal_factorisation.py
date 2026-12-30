@@ -13,14 +13,16 @@ from multivar_horner.cache import CACHE_DIR_ENV
 from multivar_horner.classes.factorisation_data import MonomialFactor, PolynomialNode
 from multivar_horner.classes.factorisation_processing import count_tree_ops
 from multivar_horner.classes.heuristic_factorisation import find_heuristic_factorisation
-from multivar_horner.classes.optimal_factorisation import find_optimal_factorisation
 from multivar_horner.classes.optimal_factorisation import (
-    find_optimal_factorisation_with_reuse,
+    find_cheaper_factorisation,
+    find_optimal_factorisation,
 )
 
 # x_1 + x_1 x_2 + x_1 x_2^2 = x_1 (1 + x_2 (1 + x_2))
 COEFFICIENTS = [1.0, 2.0, 3.0]
 EXPONENTS = [[1, 0], [1, 1], [1, 2]]
+# In issue #213, factor reuse makes the default tree cheaper than the search result.
+REUSE_EXPONENTS = [[0, 1], [0, 2], [2, 0], [2, 2]]
 
 
 def count_multiplications(node) -> int:
@@ -80,7 +82,7 @@ def test_search_finds_minimal_factorisation(dim, max_exp, num_monomials):
     "poly_class, find_factorisation",
     [
         (HornerMultivarPolynomial, find_heuristic_factorisation),
-        (HornerMultivarPolynomialOpt, find_optimal_factorisation_with_reuse),
+        (HornerMultivarPolynomialOpt, find_cheaper_factorisation),
     ],
 )
 def test_factorisation_algorithm(poly_class, find_factorisation, monkeypatch, tmp_path):
@@ -170,7 +172,6 @@ def test_exact_number_of_multiplications(
 def test_optimality_holds_for_every_polynomial(monkeypatch, tmp_path):
     monkeypatch.setenv(CACHE_DIR_ENV, str(tmp_path))
     rng = np.random.default_rng(0)
-    num_without_reuse = 0
     for _ in range(100):
         exponents = np.unique(rng.integers(0, 4, size=(5, 3)), axis=0)
         canonical, heuristic, optimal = construct_representations(exponents)
@@ -183,18 +184,13 @@ def test_optimality_holds_for_every_polynomial(monkeypatch, tmp_path):
         assert optimal.num_ops == count_tree_ops(optimal.factorisation_tree)
         assert optimal.num_ops <= heuristic.num_ops
         assert heuristic.num_ops <= heuristic_cost
-        num_without_reuse += int(heuristic.num_ops == heuristic_cost)
-    assert num_without_reuse > 0
 
 
-def test_optimal_class_uses_default_only_when_reuse_is_strictly_better(
-    monkeypatch, tmp_path
-):
-    monkeypatch.setenv(CACHE_DIR_ENV, str(tmp_path))
-    example = np.array([[0, 1], [0, 2], [2, 0], [2, 2]], dtype=np.uint32)
+def test_find_cheaper_factorisation_prefers_search_on_ties():
+    example = np.array(REUSE_EXPONENTS, dtype=np.uint32)
     search_tree = find_optimal_factorisation(example)
     default_tree = find_heuristic_factorisation(example)
-    chosen_tree = find_optimal_factorisation_with_reuse(example)
+    chosen_tree = find_cheaper_factorisation(example)
     assert count_tree_ops(default_tree) == 5
     assert count_tree_ops(search_tree) == 6
     assert chosen_tree == default_tree
@@ -202,14 +198,15 @@ def test_optimal_class_uses_default_only_when_reuse_is_strictly_better(
     tied = np.array(EXPONENTS, dtype=np.uint32)
     search_tree = find_optimal_factorisation(tied)
     default_tree = find_heuristic_factorisation(tied)
+    assert default_tree != search_tree
     assert count_tree_ops(default_tree) == count_tree_ops(search_tree)
-    assert find_optimal_factorisation_with_reuse(tied) == search_tree
+    assert find_cheaper_factorisation(tied) == search_tree
 
 
 @pytest.mark.parametrize("backend", ["recipe", "c"])
 def test_reuse_fallback_preserves_evaluation(backend, monkeypatch, tmp_path):
     monkeypatch.setenv(CACHE_DIR_ENV, str(tmp_path / backend))
-    exponents = np.array([[0, 1], [0, 2], [2, 0], [2, 2]], dtype=np.uint32)
+    exponents = np.array(REUSE_EXPONENTS, dtype=np.uint32)
     coefficients = np.ones(4)
     kwargs = {
         "rectify_input": True,

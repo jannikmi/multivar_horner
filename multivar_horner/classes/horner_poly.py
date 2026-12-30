@@ -29,7 +29,7 @@ from multivar_horner.classes.factorisation_processing import (
 )
 from multivar_horner.classes.heuristic_factorisation import find_heuristic_factorisation
 from multivar_horner.classes.optimal_factorisation import (
-    find_optimal_factorisation_with_reuse,
+    find_cheaper_factorisation,
 )
 from multivar_horner.constants import (
     COMPLEX_DTYPE,
@@ -723,7 +723,7 @@ class HornerMultivarPolynomialOpt(HornerMultivarPolynomial):
     __slots__: list[str] = []
 
     find_factorisation: Callable[[np.ndarray], Node] = staticmethod(
-        find_optimal_factorisation_with_reuse
+        find_cheaper_factorisation
     )
     # NOTE: increase the version whenever the search may find different factorisations.
     # Otherwise `num_ops` of cached instructions does not match the factorisation tree

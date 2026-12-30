@@ -18,7 +18,7 @@ The search in use is a branch-and-bound method, similar to the one suggested in 
 
 Factoring out the same factors in a different order leads to identical smaller polynomials. Their optimal factorisation is only being computed once.
 
-This approach is guaranteed to yield a minimal Horner factorisation, but its performance highly depends on the lower bound in use: Irrelevant factorisations are only being ignored if the bound is not too optimistic in estimating the amount of operations. On the other hand the bound must be easy to compute, because it would otherwise be computationally cheaper to just try all different factorisations.
+The search minimises the number of multiplications when each occurrence of a factor is counted separately. Its performance depends on the lower bound in use: Irrelevant factorisations are only being ignored if the bound is not too optimistic in estimating the amount of operations. On the other hand the bound must be easy to compute, because it would otherwise be computationally cheaper to just try all different factorisations.
 
 
 Even with a good lower bound this method is only traceable for small polynomials because of its increased resource requirements.
@@ -27,7 +27,17 @@ A use case however is to compute and store a minimal representation of a polynom
 
 **NOTES:**
 
-* The search minimises factor occurrences, while evaluation computes equal factors only once. ``HornerMultivarPolynomialOpt`` compares actual operation counts and uses the default only when it is strictly cheaper; ties keep the search result. With NumPy ``default_rng(0)``, draw 3,000 candidate polynomials with 2–6 monomials and three exponents sampled from 0–3; remove duplicate monomials and discard samples with fewer than two distinct terms. Of the 2,985 retained samples, mean ``num_ops`` was 17.42 in canonical form, 9.50 with the heuristic and 9.29 with ``HornerMultivarPolynomialOpt``. The raw search used more operations than the default in 2.8% of samples, fewer in 15.7%, and tied in 81.5%. The selected factorisation used fewer operations than the default in 15.7%, tied in 84.3%, and was never more expensive.
+* Evaluation computes equal factors only once. ``HornerMultivarPolynomialOpt`` uses the default
+  factorisation if its ``num_ops`` is lower than that of the search result. On a tie it keeps the
+  search result. Another factorisation may have an even lower ``num_ops`` (see
+  `issue #148 <https://github.com/jannikmi/multivar_horner/issues/148>`_).
+* Across 2,985 polynomials, the mean ``num_ops`` was 17.42 for the canonical form, 9.50 for
+  the default heuristic and 9.29 for ``HornerMultivarPolynomialOpt``. The selected factorisation
+  beat the default in 15.7% of cases and tied in 84.3%. The search result alone would have used
+  more multiplications than the default in 2.8% of cases.
+* To reproduce the sample, use NumPy ``default_rng(0)`` to draw 3,000 polynomials with 2–6 monomials
+  and three exponents per monomial, each from 0–3. Remove duplicate monomials and discard
+  polynomials with fewer than two distinct terms.
 * in some cases this approach currently is trying all possible factorisations, because the lower bound in use is too optimistic (= brute force, further analysis and improvements needed)
 * this requires MUCH more computational resources than just trying one factorisation (the number of possible factorisations is growing exponentially with the size of the polynomial!).
 * there are possibly many optimal Horner factorisations of a multivariate polynomial. one could easily adapt this approach to find all optimal Horner factorisations
