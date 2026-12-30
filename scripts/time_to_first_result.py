@@ -11,13 +11,17 @@ Run the first script on an otherwise idle machine. It takes about five minutes.
 
 The polynomials, coefficients and query points are the same in every run.
 NOTE: The setup of SymPy does not include the time for creating the expression.
+NOTE: The classes of this package validate their input, the other methods do not.
+For a fair comparison the validation is being skipped, cf. ``skip_validation()``.
 """
 
 import os
 import pickle
 import tempfile
 import time
+from contextlib import contextmanager
 from functools import partial
+from unittest import mock
 
 import numpy as np
 import sympy
@@ -25,11 +29,12 @@ from sympy.core.cache import clear_cache
 
 from multivar_horner import HornerMultivarPolynomial, MultivarPolynomial
 from multivar_horner.cache import CACHE_DIR_ENV
+from multivar_horner.classes import abstract_poly, horner_poly, regular_poly
+from multivar_horner.constants import FLOAT_DTYPE, UINT_DTYPE
 from scripts.speed_comparison import (
     HORNER,
     measure_all,
     measure_evaluation,
-    setup_horner,
 )
 from tests.helpers import (
     TotalTimeResult,
@@ -77,16 +82,41 @@ def rnd_polynomial(dim: int, num_monomials: int) -> tuple[np.ndarray, np.ndarray
     )
 
 
+@contextmanager
+def skip_validation():
+    """the classes of this package neither validate the polynomials nor the query points
+
+    IMPORTANT: only for measuring. The input must be valid and already have the required data types and shapes
+    """
+    with (
+        mock.patch.object(
+            abstract_poly, "validate_construction_parameters", lambda c, e: (c, e)
+        ),
+        mock.patch.object(horner_poly, "validate_query_point", lambda x, dim: x),
+        mock.patch.object(regular_poly, "validate_query_point", lambda x, dim: x),
+    ):
+        yield
+
+
 def setup_canonical(coefficients, exponents):
-    return MultivarPolynomial(coefficients.reshape(-1, 1), exponents)
+    poly = MultivarPolynomial(coefficients, exponents, rectify_input=False)
+    return partial(poly.eval, rectify_input=False)
 
 
 def setup_horner_cached(cache, coefficients, exponents):
     """NOTE: has to be called once before measuring, in order to fill the cache"""
     os.environ[CACHE_DIR_ENV] = cache
-    poly = HornerMultivarPolynomial(coefficients, exponents)
-    poly(np.zeros(poly.dim))  # load the compiled functions
-    return poly
+    poly = HornerMultivarPolynomial(coefficients, exponents, rectify_input=False)
+    evaluate = partial(poly.eval, rectify_input=False)
+    evaluate(np.zeros(poly.dim))  # load the compiled functions
+    assert poly._use_c_eval, "a C compiler is required"
+    return evaluate
+
+
+def setup_horner(coefficients, exponents):
+    # an empty cache: the setup includes the factorisation and the compilation
+    with tempfile.TemporaryDirectory() as cache:
+        return setup_horner_cached(cache, coefficients, exponents)
 
 
 def measure_single_point(functions: dict, points) -> dict[str, float]:
@@ -121,11 +151,13 @@ def compare(coefficients, exponents, points) -> list[TotalTimeResult]:
     """:return: the results of all methods"""
     num_monomials, dim = exponents.shape
     expression, symbols = get_sympy_expression(coefficients, exponents, digits=17)
+    # the input required by the classes of this package
+    arrays = coefficients.astype(FLOAT_DTYPE)[:, None], exponents.astype(UINT_DTYPE)
     setups = {
-        HORNER: partial(setup_horner, coefficients, exponents),
+        HORNER: partial(setup_horner, *arrays),
         SYMPY_EXACT: partial(setup_sympy, expression, symbols),
         SYMPY_HORNER_EXACT: partial(setup_sympy, expression, symbols, sympy.horner),
-        CANONICAL: partial(setup_canonical, coefficients, exponents),
+        CANONICAL: partial(setup_canonical, *arrays),
     }
     if dim <= 3:
         setups[NUMPY] = partial(setup_numpy, coefficients, exponents)
@@ -141,7 +173,7 @@ def compare(coefficients, exponents, points) -> list[TotalTimeResult]:
         return time.perf_counter() - start
 
     with tempfile.TemporaryDirectory() as cache:
-        setup_cached = partial(setup_horner_cached, cache, coefficients, exponents)
+        setup_cached = partial(setup_horner_cached, cache, *arrays)
         setup_cached()
         setup_times = measure_all(
             {**setups, HORNER_CACHED: setup_cached}, measure_setup, NUM_MEASUREMENTS
@@ -179,4 +211,5 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    with skip_validation():
+        main()
