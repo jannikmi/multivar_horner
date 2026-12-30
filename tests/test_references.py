@@ -12,7 +12,7 @@ from tests.settings import (
 )
 
 pytest.importorskip("sympy")
-from tests.references import (  # noqa: E402
+from tests.references import (
     NUMPY,
     NUMPY_POLYNOMIAL,
     SYMPY,

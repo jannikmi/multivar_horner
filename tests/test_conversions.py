@@ -21,7 +21,7 @@ def run_documented_conversion(library: str) -> dict:
     section = re.split(r"\n\^\^\^|\n\.\. _", DOCS_PATH.read_text().split(heading)[1])[0]
     (block,) = CODE_BLOCK.findall(section)
     namespace: dict = {}
-    exec("\n".join(line[4:] for line in block.splitlines()), namespace)
+    exec("\n".join(line[4:] for line in block.splitlines()), namespace)  # noqa: S102 runs the example of the documentation
     return namespace
 
 

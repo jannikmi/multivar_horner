@@ -7,7 +7,7 @@ mypy only checks functions with type annotations.
 
 from fractions import Fraction
 from pathlib import Path
-from typing import List, Union, assert_type
+from typing import assert_type
 
 import numpy as np
 import pytest
@@ -21,7 +21,7 @@ from multivar_horner import (
 # NOTE: the inferred types are `list[int]` and `list[list[int]]`
 COEFFICIENTS = [5, 1]
 EXPONENTS = [[0, 0], [3, 1]]
-MIXED_NUMBERS: List[Union[float, Fraction]] = [Fraction(5), 1.0]
+MIXED_NUMBERS: list[float | Fraction] = [Fraction(5), 1.0]
 
 
 def test_accepted_construction_input() -> None:
@@ -89,8 +89,8 @@ def test_rejected_input() -> None:
 
 def test_return_types() -> None:
     polynomial = HornerMultivarPolynomialOpt(COEFFICIENTS, EXPONENTS)
-    assert_type(polynomial([2, 1]), Union[float, np.ndarray])
-    assert_type(polynomial.eval_complex([2, 1]), Union[complex, np.ndarray])
+    assert_type(polynomial([2, 1]), float | np.ndarray)
+    assert_type(polynomial.eval_complex([2, 1]), complex | np.ndarray)
     assert_type(polynomial.c_file_compiled, Path)
 
     # the class of the polynomial is preserved
@@ -99,7 +99,7 @@ def test_return_types() -> None:
     gradient = polynomial.get_gradient()
     assert_type(changed, HornerMultivarPolynomialOpt)
     assert_type(derivative, HornerMultivarPolynomialOpt)
-    assert_type(gradient, List[HornerMultivarPolynomialOpt])
+    assert_type(gradient, list[HornerMultivarPolynomialOpt])
     for new_polynomial in [changed, derivative, *gradient]:
         assert type(new_polynomial) is HornerMultivarPolynomialOpt
 

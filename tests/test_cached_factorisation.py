@@ -40,7 +40,7 @@ def build(request, monkeypatch, tmp_path):
             assert poly.recipe_file.exists() and not poly.c_file_compiled.exists()
         if backend == "c_source":
             # only the C source remains cached
-            poly._eval_fct  # load the library before deleting it
+            poly._eval_fct  # noqa: B018 load the library before deleting it
             poly.c_file_compiled.unlink()
         return poly
 

@@ -7,7 +7,7 @@ from multivar_horner.classes.regular_poly import MultivarPolynomial
 
 __all__ = [
     "HornerMultivarPolynomial",
-    "MultivarPolynomial",
     "HornerMultivarPolynomialOpt",
+    "MultivarPolynomial",
     "load_pickle",
 ]

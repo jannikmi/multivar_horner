@@ -4,8 +4,8 @@ Used for testing the evaluation results and for comparing the speed and the nume
 cf. ``scripts/speed_comparison.py`` and ``scripts/numerical_comparison.py``.
 """
 
+from collections.abc import Callable
 from functools import partial
-from typing import Callable
 
 import numpy as np
 import sympy

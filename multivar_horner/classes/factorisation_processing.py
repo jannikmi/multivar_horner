@@ -3,7 +3,7 @@
 find a factorisation -> collect the factors -> assign the addresses -> generate the instructions (C or recipe)
 """
 
-from typing import Dict, Iterator, List, Tuple
+from collections.abc import Iterator
 
 import numpy as np
 
@@ -19,11 +19,11 @@ from multivar_horner.classes.factorisation_data import (
 )
 from multivar_horner.constants import ID_ADD, ID_MULT
 
-Addresses = Dict[Factor, int]
+Addresses = dict[Factor, int]
 # target address, source address, operation
 # ID_MULT: coefficients[target] *= factors[source]
 # ID_ADD: coefficients[target] += coefficients[source]
-TreeInstruction = Tuple[int, int, bool]
+TreeInstruction = tuple[int, int, bool]
 
 
 def create_polynomial_node(
@@ -47,8 +47,8 @@ def create_polynomial_node(
 def collect_factors(tree: Node) -> Factors:
     """collects all unique factors in the order of their first appearance"""
     # NOTE: dictionaries retain the insertion order, in contrast to sets
-    scalar_factors: Dict[ScalarFactor, None] = {}
-    monomial_factors: Dict[MonomialFactor, None] = {}
+    scalar_factors: dict[ScalarFactor, None] = {}
+    monomial_factors: dict[MonomialFactor, None] = {}
     for factor in _iterate_factors(tree):
         if isinstance(factor, MonomialFactor):
             scalar_factors.update(dict.fromkeys(factor.scalar_factors))
@@ -72,7 +72,7 @@ def _iterate_factors(node: Node) -> Iterator[Factor]:
 
 def assign_addresses(factors: Factors, first_address: int) -> Addresses:
     """assigns consecutive addresses for storing the values of the factors, beginning with the scalar factors"""
-    all_factors: List[Factor] = [*factors.scalar_factors, *factors.monomial_factors]
+    all_factors: list[Factor] = [*factors.scalar_factors, *factors.monomial_factors]
     return {factor: first_address + i for i, factor in enumerate(all_factors)}
 
 
@@ -85,8 +85,8 @@ def get_root_address(node: Node) -> int:
 
 def compile_factors(
     factors: Factors, addresses: Addresses
-) -> Tuple[
-    List[Tuple[int, int]], List[Tuple[int, int, int]], List[Tuple[int, int, int]]
+) -> tuple[
+    list[tuple[int, int]], list[tuple[int, int, int]], list[tuple[int, int, int]]
 ]:
     """generates the recipes for computing the values of all factors
 
@@ -113,19 +113,19 @@ def compile_factors(
     return copy_recipe, scalar_recipe, monomial_recipe
 
 
-def compile_tree(tree: Node, addresses: Addresses) -> List[TreeInstruction]:
+def compile_tree(tree: Node, addresses: Addresses) -> list[TreeInstruction]:
     """generates the instructions for evaluating the tree, based on the computed values of all factors
 
     The value of every coefficient is only being used once.
     -> its address can be reused for storing intermediary results
     """
-    instructions: List[TreeInstruction] = []
+    instructions: list[TreeInstruction] = []
     _compile_node(tree, addresses, instructions)
     return instructions
 
 
 def _compile_node(
-    node: Node, addresses: Addresses, instructions: List[TreeInstruction]
+    node: Node, addresses: Addresses, instructions: list[TreeInstruction]
 ) -> int:
     """appends the instructions of the node and returns the address of its value"""
     if isinstance(node, FactorisedNode):
@@ -147,7 +147,7 @@ def _compile_node(
     return target
 
 
-def get_representation(tree: Node, coefficients: List[str], factor_fmt_str: str) -> str:
+def get_representation(tree: Node, coefficients: list[str], factor_fmt_str: str) -> str:
     """
     Args:
         tree: the factorisation to represent
@@ -162,7 +162,7 @@ def get_representation(tree: Node, coefficients: List[str], factor_fmt_str: str)
     def represent_monomial(monomial: Monomial) -> str:
         factor = monomial.factor
         if factor is None:
-            scalars: Tuple[ScalarFactor, ...] = ()
+            scalars: tuple[ScalarFactor, ...] = ()
         elif isinstance(factor, MonomialFactor):
             scalars = factor.scalar_factors
         else:

@@ -167,7 +167,7 @@ class PerClassTestRegular(unittest.TestCase):
 
         def construction_should_raise(data, expected_error):
             for inp, _ in data:
-                coeff, exp, x = inp
+                coeff, exp, _ = inp
                 construction_test(coeff, exp, expected_error)
 
         construction_should_raise(INPUT_DATA_INVALID_TYPES_CONSTRUCTION, TypeError)

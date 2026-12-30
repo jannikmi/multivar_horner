@@ -1,6 +1,6 @@
 """search for a factorisation with the minimal amount of multiplications"""
 
-from typing import Dict, List, NamedTuple, Optional, Tuple
+from typing import NamedTuple
 
 import numpy as np
 
@@ -13,7 +13,7 @@ from multivar_horner.classes.factorisation_processing import create_polynomial_n
 
 # the exponent vectors of all monomials of a polynomial
 # NOTE: hashable, in contrast to numpy arrays, and faster for the small polynomials this search is feasible for
-Exponents = Tuple[Tuple[int, ...], ...]
+Exponents = tuple[tuple[int, ...], ...]
 
 
 class Solution(NamedTuple):
@@ -25,12 +25,12 @@ class Solution(NamedTuple):
     """
 
     num_multiplications: int
-    factor: Optional[ScalarFactor]
+    factor: ScalarFactor | None
 
 
 # NOTE: the optimal factorisation of a polynomial does not depend on the polynomial it is a part of.
 # Factoring out the same factors in a different order leads to identical polynomials -> solve them only once
-Solutions = Dict[Exponents, Solution]
+Solutions = dict[Exponents, Solution]
 
 
 def find_optimal_factorisation(exponents: np.ndarray) -> Node:
@@ -56,7 +56,7 @@ def _solve(exponents: Exponents, solutions: Solutions) -> int:
     # multiplying every coefficient with all of its variables
     best = Solution(sum(map(sum, exponents)), None)
     # the most promising options first in order to be able to skip as many of the others as possible
-    options: List[Tuple[int, int, ScalarFactor, Exponents, Exponents]] = []
+    options: list[tuple[int, int, ScalarFactor, Exponents, Exponents]] = []
     for factor in _get_options(exponents):
         factorised, remainder = _factor_out(factor, exponents)
         bound = _get_lower_bound(factorised) + _get_lower_bound(remainder)
@@ -79,7 +79,7 @@ def _solve(exponents: Exponents, solutions: Solutions) -> int:
     return best.num_multiplications
 
 
-def _get_options(exponents: Exponents) -> List[ScalarFactor]:
+def _get_options(exponents: Exponents) -> list[ScalarFactor]:
     """
     Returns:
         all scalar factors contained in at least two monomials
@@ -99,7 +99,7 @@ def _get_options(exponents: Exponents) -> List[ScalarFactor]:
 
 def _factor_out(
     factor: ScalarFactor, exponents: Exponents
-) -> Tuple[Exponents, Exponents]:
+) -> tuple[Exponents, Exponents]:
     """
     Returns:
         the monomials containing the factor after factoring it out and the remaining monomials
@@ -124,7 +124,7 @@ def _get_lower_bound(exponents: Exponents) -> int:
 
 
 def _build_tree(
-    exponents: Exponents, coefficient_idxs: Tuple[int, ...], solutions: Solutions
+    exponents: Exponents, coefficient_idxs: tuple[int, ...], solutions: Solutions
 ) -> Node:
     factor = solutions[exponents].factor
     if factor is None:

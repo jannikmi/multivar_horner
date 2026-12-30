@@ -1,5 +1,3 @@
-from typing import Type
-
 import numpy as np
 
 from .constants import COMPLEX_DTYPE, FLOAT_DTYPE, UINT_DTYPE
@@ -7,7 +5,7 @@ from .typing_aliases import Coefficients, ComplexQueryPoint, Exponents
 
 
 def to_numeric_array(
-    values: object, name: str, dtype: Type[np.generic] = FLOAT_DTYPE
+    values: object, name: str, dtype: type[np.generic] = FLOAT_DTYPE
 ) -> np.ndarray:
     """
     convert the input into a numeric array, but reject input which numpy would silently change (e.g. complex -> real)
@@ -19,9 +17,9 @@ def to_numeric_array(
     arr = np.asarray(values)
     if arr.dtype.kind == "O":
         # e.g. fractions or SymPy numbers. NOTE: numpy would convert None to NaN
-        convert: Type = float
+        convert: type = float
         # NOTE: float() would parse strings and drop the imaginary part of numpy numbers
-        rejected: tuple[Type, ...] = (str, bytes, complex, np.complexfloating)
+        rejected: tuple[type, ...] = (str, bytes, complex, np.complexfloating)
         if dtype is COMPLEX_DTYPE:
             convert, rejected = complex, (str, bytes)
         for value in arr.flat:
@@ -88,7 +86,7 @@ def rectify_construction_parameters(
 
 
 def rectify_query_point(
-    x: ComplexQueryPoint, dtype: Type[np.generic] = FLOAT_DTYPE
+    x: ComplexQueryPoint, dtype: type[np.generic] = FLOAT_DTYPE
 ) -> np.ndarray:
     """
     convert the input into numpy ndarray valid as input to AbstractPolynomial.eval() or eval_complex()
@@ -155,7 +153,7 @@ def validate_construction_parameters(
 
 
 def validate_query_point(
-    x: object, dim: int, dtype: Type[np.generic] = FLOAT_DTYPE
+    x: object, dim: int, dtype: type[np.generic] = FLOAT_DTYPE
 ) -> np.ndarray:
     """validates a single query point or multiple query points (= rows of x)"""
     if not isinstance(x, np.ndarray):
