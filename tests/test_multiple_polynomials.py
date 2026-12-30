@@ -7,7 +7,6 @@ import pytest
 
 from multivar_horner import (
     HornerMultivarPolynomial,
-    HornerMultivarPolynomialOpt,
     MultivarPolynomial,
 )
 from multivar_horner.c_evaluation import get_compiler
@@ -39,18 +38,6 @@ def random_points(num_points, dtype=np.float64):
     if dtype is np.complex128:
         x += 1j * rng.uniform(-2, 2, size=x.shape)
     return x
-
-
-@pytest.fixture(params=["canonical", "c", "recipe", "optimal"])
-def backend(request, monkeypatch, tmp_path):
-    monkeypatch.setenv(CACHE_DIR_ENV, str(tmp_path))
-    if request.param == "recipe":
-        monkeypatch.setenv("PATH", str(tmp_path))
-    poly_class = {
-        "canonical": MultivarPolynomial,
-        "optimal": HornerMultivarPolynomialOpt,
-    }.get(request.param, HornerMultivarPolynomial)
-    return request.param, poly_class
 
 
 def test_single_column_stays_scalar_and_1d(backend):

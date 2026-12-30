@@ -79,8 +79,9 @@ pytest = ">=7,<10"
 pytest-cov = "*"
 tox = "*"
 hypothesis = "^6.68.1"
-# only for testing the conversions described in the documentation
+# for testing the evaluation results and the conversions described in the documentation
 sympy = "*"
+# only for testing the conversions described in the documentation
 scikit-learn = "*"
 twine = "*"
 pre-commit = "*"

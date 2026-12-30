@@ -124,6 +124,12 @@ def rnd_settings_list(length, dim, degree, *args, **kwargs):
     return settings_list
 
 
+def set_seed(seed: int) -> None:
+    """makes the random settings and inputs reproducible"""
+    random.seed(seed)
+    np.random.seed(seed)
+
+
 def rnd_input_list(length, dim, max_abs_val):
     return [(np.random.rand(dim) - 0.5) * (2 * max_abs_val) for i in range(length)]
 

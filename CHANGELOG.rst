@@ -1,6 +1,13 @@
 Changelog
 =========
 
+Unreleased
+__________
+
+internal:
+
+* Test the evaluation results against SymPy and NumPy, with the same methods as in the speed comparison.
+
 4.0.1 (2026-12-29)
 __________________
 

@@ -19,7 +19,6 @@ NOTE: The setup of SymPy does not include the time for creating the expression.
 import os
 import pickle
 import platform
-import random
 import re
 import subprocess
 import tempfile
@@ -41,8 +40,16 @@ from tests.helpers import (
     all_possible_exponents,
     rnd_input_list,
     rnd_settings_list,
+    set_seed,
 )
 from tests.plotting import compute_lucrativity
+from tests.references import (
+    NUMPY,
+    NUMPY_POLYNOMIAL,
+    SYMPY,
+    SYMPY_HORNER,
+    get_reference_setups,
+)
 from tests.settings import (
     DEGREE_RANGE,
     DIM_RANGE,
@@ -60,17 +67,11 @@ COMMIT_URL = "https://github.com/jannikmi/multivar_horner/commit/"
 TABLE_POLYNOMIALS = [(3, 5), (6, 6)]
 # of the polynomials in the sweep
 MIN_NUM_MONOMIALS, MAX_NUM_MONOMIALS = 2, 5000
-# leave out SymPy for larger polynomials: the setup with sympy.horner() would take up to a minute
-MAX_NUM_MONOMIALS_SYMPY = 1000
 NUM_POINTS = 10_000
 MIN_DURATION = 0.01  # in seconds, per measurement
 NUM_MEASUREMENTS = 5
 
 HORNER = "multivar_horner"
-SYMPY = "SymPy lambdify"
-SYMPY_HORNER = "SymPy horner + lambdify"
-NUMPY = "NumPy"
-NUMPY_POLYNOMIAL = "numpy.polynomial"
 METHODS = [HORNER, SYMPY, SYMPY_HORNER, NUMPY, NUMPY_POLYNOMIAL]
 
 
@@ -82,43 +83,6 @@ def setup_horner(coefficients, exponents):
         poly(np.zeros(poly.dim))  # load the compiled functions
         assert poly._use_c_eval, "a C compiler is required"
     return poly
-
-
-def setup_sympy(expression, symbols, transform=None):
-    if transform is not None:
-        expression = transform(expression, wrt=symbols)
-    fct = sympy.lambdify(symbols, expression, modules="numpy", cse=True)
-
-    def evaluate(x):
-        # NOTE: python floats are much faster than numpy scalars
-        return fct(*(x.tolist() if x.ndim == 1 else x.T))
-
-    return evaluate
-
-
-def setup_numpy(coefficients, exponents):
-    """a vectorised evaluation which computes every power of a variable only once"""
-    exponents = exponents.astype(np.intp)
-    degrees = np.arange(exponents.max() + 1)
-
-    def evaluate(x):
-        if x.ndim == 1:
-            return np.prod(x**exponents, axis=1) @ coefficients
-        monomials = np.ones((len(x), len(exponents)))
-        for x_i, exponents_i in zip(x.T, exponents.T):
-            monomials *= (x_i[:, None] ** degrees)[:, exponents_i]
-        return monomials @ coefficients
-
-    return evaluate
-
-
-def setup_numpy_polynomial(coefficients, exponents):
-    dim = exponents.shape[1]
-    grid = np.zeros(exponents.max(axis=0) + 1)
-    grid[tuple(exponents.T)] = coefficients
-    module = np.polynomial.polynomial
-    fct = {1: module.polyval, 2: module.polyval2d, 3: module.polyval3d}[dim]
-    return lambda x: fct(*x.T, grid)
 
 
 def get_call_count(fct, x) -> int:
@@ -156,18 +120,10 @@ def compare(coefficients: np.ndarray, exponents: np.ndarray) -> list[SpeedResult
     coefficients = coefficients.flatten()
     points = np.array(rnd_input_list(NUM_POINTS, dim, MAX_INP_MAGNITUDE))
 
-    setups = {HORNER: partial(setup_horner, coefficients, exponents)}
-    if len(exponents) <= MAX_NUM_MONOMIALS_SYMPY:
-        symbols = sympy.symbols(f"x:{dim}")
-        terms = {tuple(map(int, e)): float(c) for e, c in zip(exponents, coefficients)}
-        expression = sympy.Poly.from_dict(terms, *symbols).as_expr()
-        setups[SYMPY] = partial(setup_sympy, expression, symbols)
-        setups[SYMPY_HORNER] = partial(setup_sympy, expression, symbols, sympy.horner)
-    setups[NUMPY] = partial(setup_numpy, coefficients, exponents)
-    if dim <= 3:
-        setups[NUMPY_POLYNOMIAL] = partial(
-            setup_numpy_polynomial, coefficients, exponents
-        )
+    setups = {
+        HORNER: partial(setup_horner, coefficients, exponents),
+        **get_reference_setups(coefficients, exponents),
+    }
     functions = {}
 
     def measure_setup(name, setup) -> float:
@@ -191,11 +147,6 @@ def compare(coefficients: np.ndarray, exponents: np.ndarray) -> list[SpeedResult
         )
         for m in functions
     ]
-
-
-def set_seed(seed: int) -> None:
-    random.seed(seed)
-    np.random.seed(seed)
 
 
 def run_sweep() -> list[SpeedResult]:
