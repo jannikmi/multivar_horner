@@ -986,7 +986,7 @@ def plot_time_to_first_result():
         )
         for method, color in palette.items()
     ]
-    label = "right of it: multivar_horner (cached) is the fastest"
+    label = "outline: multivar_horner (cached) is the fastest"
     handles.append(Line2D([], [], color="black", linestyle="--", label=label))
     fig.legend(handles=handles, loc="outside lower center", ncol=4)
     export_plot(fig, "time to first result", docs_figure="time_to_first_result.png")
