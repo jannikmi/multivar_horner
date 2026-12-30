@@ -252,7 +252,7 @@ NumPy has only been compared for three variables.
 .. figure:: _static/time_to_first_result.png
 
     time to the first result and the fastest method including the setup, for random polynomials with three and five variables.
-    Within the dashed outline ``multivar_horner`` is the fastest if the instructions have already been cached.
+    The maps of the fastest method do not include cached instructions.
 
 
 * **Setup:** the first result of ``multivar_horner`` takes about 50 milliseconds for small polynomials and

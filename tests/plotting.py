@@ -887,8 +887,7 @@ def plot_fastest_method(ax, df, palette, single_call: bool):
         x, x_measured = np.log(rows), np.log(num_monomials)
         return np.array([np.interp(x, x_measured, c) for c in columns]).T
 
-    cached = "multivar_horner (cached)"
-    methods = [m for m in palette if m in set(df["method"]) and m != cached]
+    methods = [m for m in palette if m in set(df["method"]) and "cached" not in m]
     grids = np.array([get_grid(m) for m in methods])
     fastest = grids.argmin(axis=0)
     ax.pcolormesh(
@@ -899,16 +898,6 @@ def plot_fastest_method(ax, df, palette, single_call: bool):
         vmin=-0.5,
         vmax=len(methods) - 0.5,
         rasterized=True,
-    )
-    is_fastest_cached = get_grid(cached) <= grids.min(axis=0)
-    ax.contour(
-        num_points,
-        rows,
-        is_fastest_cached,
-        levels=[0.5],
-        colors="black",
-        linestyles="--",
-        linewidths=1.5,
     )
     ax.set(
         xscale="log",
@@ -986,8 +975,6 @@ def plot_time_to_first_result():
         )
         for method, color in palette.items()
     ]
-    label = "outline: multivar_horner (cached) is the fastest"
-    handles.append(Line2D([], [], color="black", linestyle="--", label=label))
     fig.legend(handles=handles, loc="outside lower center", ncol=4)
     export_plot(
         fig,
