@@ -33,7 +33,8 @@ Implement Features
 ~~~~~~~~~~~~~~~~~~
 
 Look through the GitHub issues for features. Every issue which is not assigned to anyone is open to whoever
-wants to implement it. Help is especially appreciated for issues tagged with "help wanted".
+wants to implement it. Issues labelled "help wanted" are ready to be implemented, see `Issue Labels`_.
+Other issues may still contain open questions. Clarify them in the issue first, see `Open Questions`_.
 `Claim the issue`_ before you start.
 
 You can also contribute to an issue by saying how you'd find the feature useful, linking to known prior art, or
@@ -73,6 +74,34 @@ Claiming an issue avoids duplicated work. This applies to everyone, including th
 * Open a draft pull request which links the issue as soon as you have something working,
   so that the tests run in GitHub Actions.
 * If you stop working on the issue, remove the assignment or say so in a comment.
+
+
+Issue Labels
+------------
+
+The label "help wanted" is a promise: a pull request which meets the criteria of the issue will be merged.
+Maintainers only add it if all of the following apply, and remove it as soon as one of them does not any more:
+
+* The benefit is established. It is not an open question whether the change is worth it.
+* The approach and changes to the public API are decided.
+* The issue states how to verify the result, with numbers for changes to the performance or the accuracy.
+* The change fits into a single pull request which can be reviewed easily.
+* Nobody is working on it, and a maintainer has the time to review it.
+
+The label "good first issue" has the same requirements. In addition, it must not require much knowledge of the code.
+
+It is fine if no issue has one of these labels.
+
+
+Open Questions
+--------------
+
+Some issues ask whether an idea is worth it, e.g. whether a different algorithm reduces the numerical error.
+They do not get the label "help wanted". Do not start with a complete implementation:
+
+* First post the measurements of a small prototype as a comment in the issue, not as a pull request.
+* Continue once a maintainer has confirmed in the issue that the results justify the change.
+* A negative result answers the question as well and is a valuable contribution.
 
 
 Get Started!
