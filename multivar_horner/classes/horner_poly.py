@@ -242,10 +242,16 @@ class HornerMultivarPolynomial(AbstractPolynomial):
             "_c_eval_many_fct",
         ):
             slots.pop(name, None)
+        slots["_cache_file_tag"] = self._cache_file_tag
         return instance_dict, slots
 
     def __setstate__(self, state: SlotState) -> None:
         instance_dict, slots = state
+        slots = dict(slots)
+        saved_tag = slots.pop("_cache_file_tag", None)
+        if saved_tag != self._cache_file_tag:
+            # do not compile a factorisation tree from another version into the current cache
+            slots.pop("factorisation", None)
         for name, value in {**(instance_dict or {}), **slots}.items():
             setattr(self, name, value)
         # NOTE: the C function is being loaded on demand
