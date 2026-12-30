@@ -72,15 +72,19 @@ def count_tree_ops(tree: Node) -> int:
 
 
 def _iterate_factors(node: Node) -> Iterator[Factor]:
-    if isinstance(node, PolynomialNode):
-        for monomial in node.monomials:
-            if monomial.factor is not None:
-                yield monomial.factor
-        return
-    yield node.factor
-    yield from _iterate_factors(node.factorised)
-    if node.remainder is not None:
-        yield from _iterate_factors(node.remainder)
+    # A chain of remainders may be deeper than the Python recursion limit.
+    stack = [node]
+    while stack:
+        current = stack.pop()
+        if isinstance(current, PolynomialNode):
+            for monomial in current.monomials:
+                if monomial.factor is not None:
+                    yield monomial.factor
+        else:
+            yield current.factor
+            if current.remainder is not None:
+                stack.append(current.remainder)
+            stack.append(current.factorised)
 
 
 def assign_addresses(factors: Factors, first_address: int) -> Addresses:
@@ -133,31 +137,31 @@ def compile_tree(tree: Node, addresses: Addresses) -> list[TreeInstruction]:
     -> its address can be reused for storing intermediary results
     """
     instructions: list[TreeInstruction] = []
-    _compile_node(tree, addresses, instructions)
+    # Evaluate each left subtree, multiply by its factor, then add the
+    # optional right subtree. A scalar schedules a multiplication, None an addition.
+    work: list[Node | ScalarFactor | None] = [tree]
+    results: list[int] = []
+    while work:
+        node = work.pop()
+        if node is None:
+            source = results.pop()
+            instructions.append((results[-1], source, ID_ADD))
+        elif isinstance(node, ScalarFactor):
+            instructions.append((results[-1], addresses[node], ID_MULT))
+        elif isinstance(node, FactorisedNode):
+            if node.remainder is not None:
+                work.extend((None, node.remainder))
+            work.extend((node.factor, node.factorised))
+        else:
+            target = node.monomials[0].coefficient_idx
+            for i, monomial in enumerate(node.monomials):
+                idx = monomial.coefficient_idx
+                if monomial.factor is not None:
+                    instructions.append((idx, addresses[monomial.factor], ID_MULT))
+                if i > 0:
+                    instructions.append((target, idx, ID_ADD))
+            results.append(target)
     return instructions
-
-
-def _compile_node(
-    node: Node, addresses: Addresses, instructions: list[TreeInstruction]
-) -> int:
-    """appends the instructions of the node and returns the address of its value"""
-    if isinstance(node, FactorisedNode):
-        # NOTE: sub trees have to be evaluated before their values can be used
-        target = _compile_node(node.factorised, addresses, instructions)
-        instructions.append((target, addresses[node.factor], ID_MULT))
-        if node.remainder is not None:
-            source = _compile_node(node.remainder, addresses, instructions)
-            instructions.append((target, source, ID_ADD))
-        return target
-
-    target = node.monomials[0].coefficient_idx
-    for i, monomial in enumerate(node.monomials):
-        idx = monomial.coefficient_idx
-        if monomial.factor is not None:
-            instructions.append((idx, addresses[monomial.factor], ID_MULT))
-        if i > 0:
-            instructions.append((target, idx, ID_ADD))
-    return target
 
 
 def get_representation(tree: Node, coefficients: list[str], factor_fmt_str: str) -> str:
@@ -186,14 +190,17 @@ def get_representation(tree: Node, coefficients: list[str], factor_fmt_str: str)
         ]
         return " ".join(parts)
 
-    def represent(node: Node) -> str:
-        if isinstance(node, PolynomialNode):
-            return " + ".join(map(represent_monomial, node.monomials))
-        representation = (
-            f"{represent_scalar(node.factor)} ({represent(node.factorised)})"
-        )
-        if node.remainder is not None:
-            representation += f" + {represent(node.remainder)}"
-        return representation
-
-    return represent(tree)
+    parts: list[str] = []
+    work: list[Node | str] = [tree]
+    while work:
+        node = work.pop()
+        if isinstance(node, str):
+            parts.append(node)
+        elif isinstance(node, PolynomialNode):
+            parts.append(" + ".join(map(represent_monomial, node.monomials)))
+        else:
+            parts.append(f"{represent_scalar(node.factor)} (")
+            if node.remainder is not None:
+                work.extend((node.remainder, " + "))
+            work.extend((")", node.factorised))
+    return "".join(parts)
