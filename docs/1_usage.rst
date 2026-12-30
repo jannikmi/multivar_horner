@@ -214,10 +214,12 @@ when its factorisation tree should be kept after the factorisation process
 
 .. note::
 
-    factorisations are being processed recursively. Polynomials which require close to 1000 nested factorisations
-    exceed the default recursion limit of Python and raise a ``RecursionError``, e.g. univariate polynomials with
-    monomials of all degrees up to 1000. Neither a high amount of monomials nor high exponents alone cause this.
+    The most-common-factor and optimal searches still use recursion. Close to 1000 nested factorisations
+    can exceed Python's default recursion limit, e.g. for a univariate polynomial containing all degrees up to 1000.
+    Neither a large number of monomials nor high exponents alone cause this.
     If required, increase the limit with ``sys.setrecursionlimit()`` before constructing the polynomial.
+    Pickling a deep tree retained with ``keep_tree=True`` can also raise a ``RecursionError`` even when evaluation works.
+    For export, construct the polynomial with the default ``keep_tree=False`` to omit the tree.
 
 
 .. _canonical_usage:

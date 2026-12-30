@@ -1,6 +1,6 @@
 """heuristic (greedy) search for a good factorisation"""
 
-from collections import Counter
+from collections import Counter, defaultdict
 from dataclasses import dataclass
 
 import numpy as np
@@ -15,14 +15,22 @@ from multivar_horner.classes.factorisation_data import (
 )
 from multivar_horner.classes.factorisation_processing import create_polynomial_node
 
-type _Exponents = tuple[tuple[int, ...], ...]
-type _Candidate = tuple[ScalarFactor, int, int]  # (factor, count, immediate_savings)
+# coefficient index -> {dimension: positive exponent}, in dimension order
+type _Terms = dict[int, dict[int, int]]
 
 
-@dataclass(frozen=True, slots=True)
+@dataclass(slots=True)
 class _ExpandTask:
-    exponents: _Exponents
-    idxs: tuple[int, ...]
+    """A subpolynomial indexed by both row and dimension.
+
+    Each column maps a coefficient index to a positive power. Cache the best
+    (savings, count, -dimension, power) per column until that column changes.
+    """
+
+    terms: _Terms
+    columns: dict[int, dict[int, int]]
+    ranks: dict[int, tuple[int, int, int, int]]
+    changed: set[int]
 
 
 @dataclass(frozen=True, slots=True)
@@ -53,20 +61,10 @@ def find_heuristic_factorisation(exponents: np.ndarray) -> Node:
     ):
         return best_tree
 
-    exp_tuples: _Exponents = tuple(map(tuple, exponents.tolist()))
-    root_candidates = _candidate_factors(exp_tuples)
-    if not root_candidates:
-        return best_tree
-
-    idxs = tuple(range(len(exp_tuples)))
+    terms = _sparse_terms(exponents)
     best_ops = count_tree_ops(best_tree)
     for reuse_aware in (False, True):
-        candidate_tree = _build_greedy(
-            exp_tuples,
-            idxs,
-            reuse_aware=reuse_aware,
-            root_candidates=root_candidates,
-        )
+        candidate_tree = _build_greedy(terms, reuse_aware=reuse_aware)
         candidate_ops = count_tree_ops(candidate_tree)
         if candidate_ops < best_ops:
             best_tree = candidate_tree
@@ -150,51 +148,90 @@ def _factorise(exponents: np.ndarray, coefficient_idxs: np.ndarray) -> Node:
     )
 
 
-def _candidate_factors(exponents: _Exponents) -> list[_Candidate]:
-    """Returns ``(factor, count, savings)`` for each scalar factor in at least two monomials."""
-    if len(exponents) <= 1:
-        return []
-    candidates: list[_Candidate] = []
-    num_dims = len(exponents[0])
-    for dim in range(num_dims):
-        counts = Counter(m[dim] for m in exponents if m[dim] > 0)
-        if not counts:
+def _sparse_terms(exponents: np.ndarray) -> _Terms:
+    """Keep the original coefficient and variable indices, including constant terms."""
+    terms: _Terms = {i: {} for i in range(len(exponents))}
+    # np.nonzero visits the entries in row-major order, including for strided inputs.
+    rows, dims = np.nonzero(exponents)
+    for row, dim, power in zip(
+        rows.tolist(), dims.tolist(), exponents[rows, dims].tolist()
+    ):
+        terms[row][dim] = power
+    return terms
+
+
+def _expand(terms: _Terms) -> _ExpandTask:
+    columns: dict[int, dict[int, int]] = defaultdict(dict)
+    for idx, term in terms.items():
+        for dim, power in term.items():
+            columns[dim][idx] = power
+    return _ExpandTask(terms, columns, {}, set(columns))
+
+
+def _best_factor(task: _ExpandTask, used: set[tuple[int, int]]) -> ScalarFactor | None:
+    """Rank factors by savings, then by number of occurrences and lowest dimension."""
+    for dim in task.changed:
+        powers = task.columns[dim]
+        if len(powers) < 2:
+            task.ranks.pop(dim, None)
             continue
-        running = 0
-        for exp in sorted(counts, reverse=True):
-            running += counts[exp]
-            if running >= 2:
-                candidates.append(
-                    (ScalarFactor(dim, exp), running, (running - 1) * exp)
-                )
-    return candidates
+        best = (0, 0, 0, 0)
+        counts = Counter(powers.values())
+        # In descending order the running count includes all monomials
+        # divisible by this power, without an array indexed by the exponent.
+        count = 0
+        for power in sorted(counts, reverse=True):
+            count += counts[power]
+            if count < 2:
+                continue
+            savings = (count - 1) * power
+            if (dim, power) in used:
+                savings += power - 1
+            score = (savings, count, -dim, power)
+            best = max(best, score)
+        task.ranks[dim] = best
+    task.changed.clear()
+    if not task.ranks:
+        return None
+    _, _, neg_dim, power = max(task.ranks.values())
+    return ScalarFactor(-neg_dim, power)
 
 
-def _factor_out(
-    factor: ScalarFactor, exponents: _Exponents, idxs: tuple[int, ...]
-) -> tuple[_Exponents, tuple[int, ...], _Exponents, tuple[int, ...]]:
+def _factor_out(task: _ExpandTask, factor: ScalarFactor) -> _ExpandTask:
+    """Remove divisible terms and track which columns of the remainder need new ranks.
+
+    Any factor used while processing the removed terms belongs to an affected
+    dimension too, so other ranks stay valid even with the reuse bonus.
+    """
     dim, exp = factor.dimension, factor.exponent
-    f_exp: list[tuple[int, ...]] = []
-    f_idx: list[int] = []
-    r_exp: list[tuple[int, ...]] = []
-    r_idx: list[int] = []
-    for monomial, idx in zip(exponents, idxs):
-        if monomial[dim] >= exp:
-            f_exp.append((*monomial[:dim], monomial[dim] - exp, *monomial[dim + 1 :]))
-            f_idx.append(idx)
+    selected = [i for i, p in task.columns[dim].items() if p >= exp]
+    # When every term is divisible there is no split. Only this column
+    # changes, even if the polynomial contains many other common factors.
+    if len(selected) == len(task.terms):
+        child = task
+    else:
+        child = _expand({idx: task.terms.pop(idx) for idx in selected})
+        for col, entries in child.columns.items():
+            for idx in entries:
+                del task.columns[col][idx]
+            task.changed.add(col)
+
+    child.changed.add(dim)
+    for idx in selected:
+        term = child.terms[idx]
+        if term[dim] == exp:
+            del term[dim]
+            del child.columns[dim][idx]
         else:
-            r_exp.append(monomial)
-            r_idx.append(idx)
-    return tuple(f_exp), tuple(f_idx), tuple(r_exp), tuple(r_idx)
+            term[dim] -= exp
+            child.columns[dim][idx] = term[dim]
+    return child
 
 
-def _make_leaf(exponents: _Exponents, idxs: tuple[int, ...]) -> PolynomialNode:
-    # Mirrors create_polynomial_node directly on tuples to avoid np.ndarray round-trips.
+def _make_leaf(terms: _Terms) -> PolynomialNode:
     monomials: list[Monomial] = []
-    for idx, exp_vec in zip(idxs, exponents):
-        scalars = tuple(
-            ScalarFactor(dim, exp) for dim, exp in enumerate(exp_vec) if exp > 0
-        )
+    for idx, term in terms.items():
+        scalars = tuple(ScalarFactor(dim, exp) for dim, exp in term.items())
         if not scalars:
             monomials.append(Monomial(idx, None))
         elif len(scalars) == 1:
@@ -204,61 +241,34 @@ def _make_leaf(exponents: _Exponents, idxs: tuple[int, ...]) -> PolynomialNode:
     return PolynomialNode(tuple(monomials))
 
 
-def _build_greedy(
-    exponents: _Exponents,
-    idxs: tuple[int, ...],
-    *,
-    reuse_aware: bool = False,
-    root_candidates: list[_Candidate] | None = None,
-) -> Node:
-    """Builds a factorisation tree iteratively by greedy multiplication savings."""
-    existing_scalars: set[ScalarFactor] = set()
-    work: list[_ExpandTask | _AssembleTask] = [_ExpandTask(exponents, idxs)]
+def _build_greedy(terms: _Terms, *, reuse_aware: bool) -> Node:
+    """Visit the factorised part before its remainder so reuse is deterministic."""
+    used: set[tuple[int, int]] = set()
+    # Each strategy has its own rows; the two children of a split are disjoint.
+    work: list[_ExpandTask | _AssembleTask] = [
+        _expand({idx: term.copy() for idx, term in terms.items()})
+    ]
     results: list[Node] = []
-    is_root = True
 
     while work:
         task = work.pop()
         if isinstance(task, _AssembleTask):
-            remainder = results.pop() if task.has_remainder else None
-            factorised = results.pop()
-            results.append(FactorisedNode(task.factor, factorised, remainder))
+            rest = results.pop() if task.has_remainder else None
+            results.append(FactorisedNode(task.factor, results.pop(), rest))
             continue
 
-        if is_root and root_candidates is not None:
-            candidates = root_candidates
-        else:
-            candidates = _candidate_factors(task.exponents)
-        is_root = False
-        if not candidates:
-            results.append(_make_leaf(task.exponents, task.idxs))
+        chosen = _best_factor(task, used)
+        if chosen is None:
+            results.append(_make_leaf(task.terms))
             continue
 
         if reuse_aware:
-            chosen = max(
-                candidates,
-                key=lambda c: (
-                    c[2] + ((c[0].exponent - 1) if c[0] in existing_scalars else 0),
-                    c[1],
-                    -c[0].dimension,
-                ),
-            )[0]
-            existing_scalars.add(chosen)
-        else:
-            chosen = max(candidates, key=lambda c: (c[2], c[1], -c[0].dimension))[0]
-
-        f_exp, f_idx, r_exp, r_idx = _factor_out(chosen, task.exponents, task.idxs)
-        work.append(_AssembleTask(chosen, bool(r_exp)))
-        if r_exp:
-            work.append(_ExpandTask(r_exp, r_idx))
-        work.append(_ExpandTask(f_exp, f_idx))
+            used.add((chosen.dimension, chosen.exponent))
+        factorised = _factor_out(task, chosen)
+        has_remainder = factorised is not task
+        work.append(_AssembleTask(chosen, has_remainder))
+        if has_remainder:
+            work.append(task)
+        work.append(factorised)
 
     return results[0]
-
-
-def _build_savings_greedy(exponents: _Exponents, idxs: tuple[int, ...]) -> Node:
-    return _build_greedy(exponents, idxs, reuse_aware=False)
-
-
-def _build_factor_aware_greedy(exponents: _Exponents, idxs: tuple[int, ...]) -> Node:
-    return _build_greedy(exponents, idxs, reuse_aware=True)

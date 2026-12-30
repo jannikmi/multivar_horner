@@ -11,9 +11,9 @@ from multivar_horner import (
 from multivar_horner.cache import CACHE_DIR_ENV
 from multivar_horner.classes.factorisation_processing import create_polynomial_node
 from multivar_horner.classes.heuristic_factorisation import (
-    _build_factor_aware_greedy,
-    _build_savings_greedy,
+    _build_greedy,
     _factorise,
+    _sparse_terms,
     count_tree_ops,
     find_heuristic_factorisation,
 )
@@ -92,26 +92,40 @@ def test_count_tree_ops_matches_random_polynomials(monkeypatch, tmp_path):
 
 
 def test_savings_greedy_strictly_beats_most_common():
-    exp_tuples = tuple(map(tuple, SAVINGS_WITNESS.tolist()))
-    idxs = tuple(range(len(exp_tuples)))
-    old_ops = count_tree_ops(_factorise(SAVINGS_WITNESS, np.arange(len(exp_tuples))))
-    savings_ops = count_tree_ops(_build_savings_greedy(exp_tuples, idxs))
+    terms = _sparse_terms(SAVINGS_WITNESS)
+    old_ops = count_tree_ops(_factorise(SAVINGS_WITNESS, np.arange(len(terms))))
+    savings_ops = count_tree_ops(_build_greedy(terms, reuse_aware=False))
     best_ops = count_tree_ops(find_heuristic_factorisation(SAVINGS_WITNESS))
     assert savings_ops == 23 < old_ops == 25
     assert best_ops <= savings_ops
 
 
 def test_factor_aware_greedy_strictly_beats_other_strategies():
-    exp_tuples = tuple(map(tuple, FACTOR_AWARE_WITNESS.tolist()))
-    idxs = tuple(range(len(exp_tuples)))
-    old_ops = count_tree_ops(
-        _factorise(FACTOR_AWARE_WITNESS, np.arange(len(exp_tuples)))
-    )
-    savings_ops = count_tree_ops(_build_savings_greedy(exp_tuples, idxs))
-    factor_aware_ops = count_tree_ops(_build_factor_aware_greedy(exp_tuples, idxs))
+    terms = _sparse_terms(FACTOR_AWARE_WITNESS)
+    old_ops = count_tree_ops(_factorise(FACTOR_AWARE_WITNESS, np.arange(len(terms))))
+    savings_ops = count_tree_ops(_build_greedy(terms, reuse_aware=False))
+    factor_aware_ops = count_tree_ops(_build_greedy(terms, reuse_aware=True))
     best_ops = count_tree_ops(find_heuristic_factorisation(FACTOR_AWARE_WITNESS))
     assert factor_aware_ops == 33 < min(old_ops, savings_ops) == 34
     assert best_ops <= factor_aware_ops
+
+
+@pytest.mark.parametrize("reuse_aware", [False, True])
+def test_greedy_ignores_unused_dimensions_without_renumbering(reuse_aware):
+    # Include a constant and leave a large gap between the active variables.
+    small = np.vstack((np.zeros_like(FACTOR_AWARE_WITNESS[:1]), FACTOR_AWARE_WITNESS))
+    sparse = np.zeros((len(small), 1000), dtype=np.uint32)[:, ::-1]
+    dims = [2, 501, 725, 999]
+    sparse[:, dims] = small
+    terms = _sparse_terms(sparse)
+    assert terms[0] == {}
+    assert sum(map(len, terms.values())) == np.count_nonzero(small)
+    sparse_tree = _build_greedy(terms, reuse_aware=reuse_aware)
+    compact_tree = _build_greedy(_sparse_terms(small), reuse_aware=reuse_aware)
+    assert count_tree_ops(sparse_tree) == count_tree_ops(compact_tree)
+    # Both strategies start from the same terms, not the previous one's remainder.
+    assert terms == _sparse_terms(sparse)
+    assert sparse_tree.factor.dimension == dims[compact_tree.factor.dimension]
 
 
 def test_best_of_three_never_exceeds_most_common_ops():
@@ -153,6 +167,41 @@ def test_evaluation_matches_exact_and_canonical(exp, monkeypatch, tmp_path):
         sum(coeffs[i, 0] * np.prod(xc ** exp[i]) for i in range(len(exp))),
         rel=1e-13,
     )
+
+
+def test_tie_keeps_most_common_factorisation():
+    exps = np.array([[1, 2], [1, 3]], dtype=np.uint32)
+    common = _factorise(exps, np.arange(len(exps)))
+    savings = _build_greedy(_sparse_terms(exps), reuse_aware=False)
+    assert savings != common
+    assert count_tree_ops(savings) == count_tree_ops(common)
+    assert find_heuristic_factorisation(exps) == common
+
+
+def test_savings_greedy_can_win_without_reuse_bonus():
+    exps = np.array([[1, 2, 2], [2, 4, 3], [4, 0, 3], [4, 3, 3]], dtype=np.uint32)
+    assert count_tree_ops(_factorise(exps, np.arange(len(exps)))) == 16
+    assert count_tree_ops(_build_greedy(_sparse_terms(exps), reuse_aware=True)) == 17
+    assert count_tree_ops(find_heuristic_factorisation(exps)) == 15
+
+
+def test_deep_sparse_winner_can_be_compiled_and_represented(monkeypatch, tmp_path):
+    monkeypatch.setenv(CACHE_DIR_ENV, str(tmp_path))
+    # The savings strategy pulls out a different high power for each pair.
+    # The old tree is shallow but the cheaper one has over 1000 remainders.
+    n = 1010
+    i = np.arange(n)
+    exps = np.zeros((2 * n, n + 40), dtype=np.uint32)
+    exps[2 * i, 2 * (i % 20)] = 1
+    exps[2 * i + 1, 2 * (i % 20) + 1] = 1
+    exps[2 * i, 40 + i] = 64
+    exps[2 * i + 1, 40 + i] = 65
+    poly = HornerMultivarPolynomial(
+        np.ones(2 * n), exps, store_numpy_recipe=True, compute_representation=True
+    )
+    assert poly.num_ops < count_tree_ops(_factorise(exps, np.arange(len(exps))))
+    assert poly(np.ones(exps.shape[1])) == 2 * n
+    assert str(poly).count("(") == str(poly).count(")")
 
 
 def test_factorisation_is_deterministic():
