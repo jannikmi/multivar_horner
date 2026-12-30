@@ -9,6 +9,8 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 import seaborn as sns
+from matplotlib.colors import ListedColormap
+from matplotlib.lines import Line2D
 from matplotlib.patches import Rectangle
 from scipy.special import binom
 
@@ -27,6 +29,7 @@ from tests.settings import (
     SPEED_COMPARISON_PICKLE,
     SPEED_RUN_PICKLE,
     TEST_RESULTS_PICKLE,
+    TIME_TO_FIRST_RESULT_PICKLE,
 )
 
 
@@ -844,6 +847,151 @@ def plot_speed_comparison():
     export_plot(fig, "speed setup", docs_figure="speed_setup.png")
 
 
+def interpolate_durations(durations: dict, num_points: np.ndarray) -> np.ndarray:
+    """:return: the duration of a call with the given numbers of points, on a logarithmic scale
+
+    more points than measured: extrapolate with the same time per point
+    """
+    measured, values = np.array(sorted(durations.items())).T
+    result = np.exp(np.interp(np.log(num_points), np.log(measured), np.log(values)))
+    return result * np.maximum(1, num_points / measured[-1])
+
+
+def get_total_times(df, num_points: np.ndarray, single_call: bool) -> pd.DataFrame:
+    """:return: the time for the setup and evaluating the points, for all numbers of coefficients (rows)
+
+    the geometric mean of all polynomials with the same amount of coefficients
+    """
+
+    def total_time(result):
+        if single_call:
+            evaluation = interpolate_durations(result.many_points, num_points)
+        else:
+            evaluation = num_points * result.single_point
+        return np.log(result.setup + evaluation)
+
+    times = pd.DataFrame([total_time(r) for r in df.itertuples()])
+    return np.exp(times.groupby(df["num_monomials"].to_numpy()).mean())
+
+
+def plot_fastest_method(ax, df, palette, single_call: bool):
+    """colors the area where a method has the lowest total time"""
+    num_points = np.logspace(0, 8, 401)
+    num_monomials = np.unique(df["num_monomials"])
+    rows = np.geomspace(num_monomials[0], num_monomials[-1], 301)
+
+    def get_grid(method):
+        times = get_total_times(df[df["method"] == method], num_points, single_call)
+        # interpolate between the numbers of coefficients, on a logarithmic scale
+        columns = np.log(times.to_numpy()).T
+        x, x_measured = np.log(rows), np.log(num_monomials)
+        return np.array([np.interp(x, x_measured, c) for c in columns]).T
+
+    cached = "multivar_horner (cached)"
+    methods = [m for m in palette if m in set(df["method"]) and m != cached]
+    grids = np.array([get_grid(m) for m in methods])
+    fastest = grids.argmin(axis=0)
+    ax.pcolormesh(
+        num_points,
+        rows,
+        fastest,
+        cmap=ListedColormap([palette[m] for m in methods]),
+        vmin=-0.5,
+        vmax=len(methods) - 0.5,
+        rasterized=True,
+    )
+    is_fastest_cached = get_grid(cached) <= grids.min(axis=0)
+    ax.contour(
+        num_points,
+        rows,
+        is_fastest_cached,
+        levels=[0.5],
+        colors="black",
+        linestyles="--",
+        linewidths=1.5,
+    )
+    ax.set(
+        xscale="log",
+        yscale="log",
+        xlabel="number of points",
+        ylabel="number of coefficients",
+    )
+
+
+def plot_time_to_first_result():
+    print(
+        f"generating plot of the time to the first result. reading data from {TIME_TO_FIRST_RESULT_PICKLE}..."
+    )
+    try:
+        with open(TIME_TO_FIRST_RESULT_PICKLE, "rb") as f:
+            df = pd.DataFrame(pickle.load(f))
+    except FileNotFoundError:
+        print(
+            "no data of the time to the first result found. "
+            "run `python -m scripts.time_to_first_result` first"
+        )
+        return
+
+    # NOTE: the same colors as in the speed comparison
+    palette = {
+        "multivar_horner": "#f47230",
+        "multivar_horner (cached)": "#f47230",
+        "SymPy lambdify (17 digits)": "#257de0",
+        "SymPy horner + lambdify (17 digits)": "#00b894",
+        "NumPy": "#6a4ce2",
+        "numpy.polynomial": "#ee7fac",
+        "MultivarPolynomial": "#c9ced6",
+    }
+    markers = dict(zip(palette, "ooXsPD^"))
+    dims = sorted(df["dim"].unique())
+    fig, axes = plt.subplots(
+        len(dims), 3, figsize=(14, 4.2 * len(dims)), layout="constrained"
+    )
+    for dim, row in zip(dims, axes):
+        data = df[df["dim"] == dim]
+        for method, color in palette.items():
+            selected = data[data["method"] == method]
+            if selected.empty:
+                continue
+            times = get_total_times(selected, np.ones(1), single_call=False)
+            row[0].plot(
+                times.index,
+                times[0],
+                color=color,
+                marker=markers[method],
+                linestyle="--" if "cached" in method else "-",
+            )
+        row[0].set(
+            xscale="log",
+            yscale="log",
+            xlabel="number of coefficients",
+            ylabel="time [s]",
+            title=f"{dim} variables: time to the first result (one point)",
+        )
+        row[0].grid(True)
+        row[0].set_axisbelow(True)
+        plot_fastest_method(row[1], data, palette, single_call=False)
+        row[1].set_title(f"{dim} variables: fastest method, one point at a time")
+        plot_fastest_method(row[2], data, palette, single_call=True)
+        row[2].set_title(f"{dim} variables: fastest method, all points at once")
+
+    handles = [
+        Line2D(
+            [],
+            [],
+            color=color,
+            marker=markers[method],
+            linestyle="--" if "cached" in method else "-",
+            label=method,
+        )
+        for method, color in palette.items()
+    ]
+    label = "right of it: multivar_horner (cached) is the fastest"
+    handles.append(Line2D([], [], color="black", linestyle="--", label=label))
+    fig.legend(handles=handles, loc="outside lower center", ncol=4)
+    export_plot(fig, "time to first result", docs_figure="time_to_first_result.png")
+
+
 if __name__ == "__main__":
     # TODO plot "lucrative after"
 
@@ -861,3 +1009,4 @@ if __name__ == "__main__":
     plot_numerical_error()  # create plots with numerical test data
     plot_numerical_comparison()
     plot_speed_comparison()
+    plot_time_to_first_result()
