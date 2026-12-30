@@ -915,17 +915,17 @@ def plot_time_to_first_result():
         )
         return
 
-    # NOTE: the same colors as in the speed comparison
+    # similar colors for the classes of this package, in contrast to the other options
     palette = {
         "multivar_horner": "#f47230",
         "multivar_horner (cached)": "#f47230",
+        "MultivarPolynomial": "#ffb866",
         SYMPY_EXACT: "#257de0",
         SYMPY_HORNER_EXACT: "#00b894",
-        NUMPY: "#6a4ce2",
-        NUMPY_POLYNOMIAL: "#ee7fac",
-        "MultivarPolynomial": "#c9ced6",
+        NUMPY: "#4a2db0",
+        NUMPY_POLYNOMIAL: "#b9a6f5",
     }
-    markers = dict(zip(palette, "ooXsPD^"))
+    markers = dict(zip(palette, "oo^XsPD"))
     # the rows: the number of variables and whether the polynomials are sparse
     kinds = sorted(set(zip(df["dim"], df["sparse"])))
     fig, axes = plt.subplots(
