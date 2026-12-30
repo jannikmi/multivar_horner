@@ -252,12 +252,23 @@ class TotalTimeResult(NamedTuple):
     """the durations in seconds for computing the total time of one method, including the setup"""
 
     dim: int
+    sparse: bool
     num_monomials: int
     method: str
     setup: float
     single_point: float
     # the duration of a single call by the number of points
     many_points: dict[int, float]
+
+
+def interpolate_durations(durations: dict, num_points: np.ndarray) -> np.ndarray:
+    """:return: the duration of a call with the given numbers of points, on a logarithmic scale
+
+    more points than measured: extrapolate with the same time per point
+    """
+    measured, values = np.array(sorted(durations.items())).T
+    result = np.exp(np.interp(np.log(num_points), np.log(measured), np.log(values)))
+    return result * np.maximum(1, num_points / measured[-1])
 
 
 class ErrorResult(NamedTuple):
