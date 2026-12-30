@@ -9,7 +9,11 @@ from multivar_horner.classes.factorisation_data import (
     Node,
     ScalarFactor,
 )
-from multivar_horner.classes.factorisation_processing import create_polynomial_node
+from multivar_horner.classes.factorisation_processing import (
+    create_polynomial_node,
+    count_tree_ops,
+)
+from multivar_horner.classes.heuristic_factorisation import find_heuristic_factorisation
 
 # the exponent vectors of all monomials of a polynomial
 # NOTE: hashable, in contrast to numpy arrays, and faster for the small polynomials this search is feasible for
@@ -46,6 +50,15 @@ def find_optimal_factorisation(exponents: np.ndarray) -> Node:
     solutions: Solutions = {}
     _solve(exponent_tuples, solutions)
     return _build_tree(exponent_tuples, tuple(range(len(exponent_tuples))), solutions)
+
+
+def find_optimal_factorisation_with_reuse(exponents: np.ndarray) -> Node:
+    """keep the search result unless the default tree needs fewer actual multiplications"""
+    optimal = find_optimal_factorisation(exponents)
+    heuristic = find_heuristic_factorisation(exponents)
+    if count_tree_ops(heuristic) < count_tree_ops(optimal):
+        return heuristic
+    return optimal
 
 
 def _solve(exponents: Exponents, solutions: Solutions) -> int:

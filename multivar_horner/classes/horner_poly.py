@@ -27,7 +27,9 @@ from multivar_horner.classes.factorisation_processing import (
     get_root_address,
 )
 from multivar_horner.classes.heuristic_factorisation import find_heuristic_factorisation
-from multivar_horner.classes.optimal_factorisation import find_optimal_factorisation
+from multivar_horner.classes.optimal_factorisation import (
+    find_optimal_factorisation_with_reuse,
+)
 from multivar_horner.constants import (
     COMPLEX_DTYPE,
     DEFAULT_COEFF_FMT_STR,
@@ -690,10 +692,10 @@ class HornerMultivarPolynomial(AbstractPolynomial):
 
 
 class HornerMultivarPolynomialOpt(HornerMultivarPolynomial):
-    """a Horner factorised polynomial with an optimal factorisation found by searching all possible factorisations
+    """a Horner polynomial using the cheaper of the searched and default factorisations
 
-    Optimality in this context refers to the minimal amount of multiplications needed for evaluation
-    in comparison to other Horner factorisations (not other factorisation/optimisation techniques).
+    The search minimises multiplications without considering repeated-factor reuse. The default
+    factorisation is used when it needs fewer actual multiplications; ties keep the search result.
     It is used like ``HornerMultivarPolynomial``.
 
     Example:
@@ -718,17 +720,14 @@ class HornerMultivarPolynomialOpt(HornerMultivarPolynomial):
 
     * this requires MUCH more computational resources than just trying one factorisation
         (the number of possible factorisations is growing exponentially with the size of the polynomial!).
-
-    * the search does not consider that factors which occur more than once are only being computed once.
-        ``num_ops`` can hence be higher than with the default approach in some cases.
     """
 
     # NOTE: without this, unknown attributes could be set, e.g. when loading exports of incompatible versions
     __slots__: list[str] = []
 
     find_factorisation: Callable[[np.ndarray], Node] = staticmethod(
-        find_optimal_factorisation
+        find_optimal_factorisation_with_reuse
     )
     # NOTE: increase the version whenever the search may find different factorisations.
     # Otherwise `num_ops` of cached instructions does not match the factorisation tree
-    _cache_file_tag = "_opt_v2"
+    _cache_file_tag = "_opt_v3"
