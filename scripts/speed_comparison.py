@@ -93,25 +93,29 @@ def get_call_count(fct, x) -> int:
     return number
 
 
-def measure_all(functions: dict, measure) -> dict[str, float]:
+def measure_all(
+    functions: dict, measure, num_measurements: int = NUM_MEASUREMENTS
+) -> dict[str, float]:
     """:return: the fastest of several measurements for every function
 
     NOTE: alternates between the functions. Otherwise a temporarily slower machine only affects some of them
     """
     fastest = dict.fromkeys(functions, inf)
-    for _ in range(NUM_MEASUREMENTS):
+    for _ in range(num_measurements):
         for name, fct in functions.items():
             fastest[name] = min(fastest[name], measure(name, fct))
     return fastest
 
 
-def measure_evaluation(functions: dict, x: np.ndarray) -> dict[str, float]:
+def measure_evaluation(
+    functions: dict, x: np.ndarray, num_measurements: int = NUM_MEASUREMENTS
+) -> dict[str, float]:
     numbers = {name: get_call_count(fct, x) for name, fct in functions.items()}
 
     def measure(name, fct) -> float:
         return timeit.timeit(partial(fct, x), number=numbers[name]) / numbers[name]
 
-    return measure_all(functions, measure)
+    return measure_all(functions, measure, num_measurements)
 
 
 def compare(coefficients: np.ndarray, exponents: np.ndarray) -> list[SpeedResult]:

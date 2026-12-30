@@ -248,6 +248,18 @@ class SpeedResult(NamedTuple):
     many_points: float
 
 
+class TotalTimeResult(NamedTuple):
+    """the durations in seconds for computing the total time of one method, including the setup"""
+
+    dim: int
+    num_monomials: int
+    method: str
+    setup: float
+    single_point: float
+    # the duration of a single call by the number of points
+    many_points: dict[int, float]
+
+
 class ErrorResult(NamedTuple):
     """a single entry of the numerical comparison data: the error of one method for a polynomial"""
 
