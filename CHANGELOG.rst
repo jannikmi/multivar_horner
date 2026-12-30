@@ -6,6 +6,10 @@ __________
 
 API:
 
+* ``HornerMultivarPolynomial`` now tries three deterministic greedy factorisation strategies
+  (most-common factor, highest immediate multiplication savings, and factor-reuse-aware) and keeps
+  the tree with the fewest multiplications (counting each unique factor once). Cached instructions
+  use a new version tag (``_heuristic_v2``), so previously cached files are not reused.
 * ``HornerMultivarPolynomialOpt`` now uses the default Horner factorisation when repeated-factor reuse makes it strictly cheaper; ties keep the searched factorisation.
 
 bugfixes:
