@@ -126,3 +126,84 @@ def test_load_unknown_attribute(poly_class, monkeypatch, tmp_path):
         poly.export_pickle(str(tmp_path / "poly.pickle"))
     with pytest.raises(ValueError, match="incompatible version"):
         load_pickle(str(tmp_path / "poly.pickle"))
+
+
+@pytest.mark.parametrize("backend", ["c", "recipe"])
+@pytest.mark.parametrize("old_tag", ["_old_v1", None])
+def test_load_old_tag_does_not_poison_cache(
+    backend, old_tag, cache, monkeypatch, tmp_path
+):
+    """loading a keep_tree=True export with an earlier or missing tag must not cache its tree"""
+    from multivar_horner.classes.factorisation_processing import create_polynomial_node
+
+    def unfactorised(exponents):
+        return create_polynomial_node(exponents, np.arange(len(exponents)))
+
+    # Build the current optimal factorisation once to know the expected op count
+    expected_num_ops = HornerMultivarPolynomialOpt(*ARGS, rectify_input=True).num_ops
+    shutil.rmtree(cache)
+    cache.mkdir()
+
+    # Export a polynomial with a strictly worse factorisation and an earlier (or missing) tag
+    with monkeypatch.context() as patch:
+        patch.setattr(
+            HornerMultivarPolynomialOpt,
+            "find_factorisation",
+            staticmethod(unfactorised),
+        )
+        old_poly = HornerMultivarPolynomialOpt(
+            *ARGS,
+            rectify_input=True,
+            keep_tree=True,
+            compute_representation=True,
+            store_numpy_recipe=(backend == "recipe"),
+        )
+        assert old_poly.num_ops > expected_num_ops
+        old_repr = str(old_poly)
+        old_num_ops = old_poly.num_ops
+        path = str(tmp_path / "old_poly.pickle")
+        instance_dict, slots = old_poly.__getstate__()
+        if old_tag is None:
+            slots.pop("_cache_file_tag", None)
+        else:
+            slots["_cache_file_tag"] = old_tag
+        patch.setattr(
+            HornerMultivarPolynomialOpt,
+            "__getstate__",
+            lambda self: (instance_dict, slots),
+        )
+        old_poly.export_pickle(path)
+
+    shutil.rmtree(cache)
+    cache.mkdir()
+    if backend == "recipe":
+        monkeypatch.setenv("PATH", str(tmp_path))
+
+    loaded = load_pickle(path)
+    assert not hasattr(loaded, "factorisation")
+    assert loaded.num_ops == old_num_ops
+    assert str(loaded) == old_repr
+    assert loaded(X) == VALUE
+
+    fresh = HornerMultivarPolynomialOpt(
+        *ARGS,
+        rectify_input=True,
+        store_numpy_recipe=(backend == "recipe"),
+    )
+    if backend == "c":
+        from multivar_horner.c_evaluation import read_c_num_ops
+
+        assert fresh.c_file.exists()
+        assert read_c_num_ops(fresh.c_file) == expected_num_ops
+    else:
+        assert fresh.recipe_file.exists()
+        assert not fresh.c_file.exists()
+    assert fresh.num_ops == expected_num_ops
+    assert fresh(X) == VALUE
+
+
+def test_export_current_tag_keeps_factorisation_tree(tmp_path):
+    poly = HornerMultivarPolynomialOpt(*ARGS, rectify_input=True, keep_tree=True)
+    loaded = export_and_load(poly, tmp_path)
+    assert hasattr(loaded, "factorisation")
+    assert loaded.factorisation_tree == poly.factorisation_tree
