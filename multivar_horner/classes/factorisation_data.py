@@ -29,7 +29,6 @@ because they differ between the evaluation methods (C or recipe).
 """
 
 from dataclasses import dataclass
-from typing import Optional, Tuple, Union
 
 
 @dataclass(frozen=True, slots=True)
@@ -54,10 +53,10 @@ class MonomialFactor:
             Without a unique order equal products would not be recognised as equal.
     """
 
-    scalar_factors: Tuple[ScalarFactor, ...]
+    scalar_factors: tuple[ScalarFactor, ...]
 
 
-Factor = Union[ScalarFactor, MonomialFactor]
+Factor = ScalarFactor | MonomialFactor
 
 
 @dataclass(frozen=True, slots=True)
@@ -69,8 +68,8 @@ class Factors:
         monomial_factors: the products of multiple scalar factors
     """
 
-    scalar_factors: Tuple[ScalarFactor, ...]
-    monomial_factors: Tuple[MonomialFactor, ...]
+    scalar_factors: tuple[ScalarFactor, ...]
+    monomial_factors: tuple[MonomialFactor, ...]
 
 
 @dataclass(frozen=True, slots=True)
@@ -83,7 +82,7 @@ class Monomial:
     """
 
     coefficient_idx: int
-    factor: Optional[Factor]
+    factor: Factor | None
 
 
 @dataclass(frozen=True, slots=True)
@@ -94,7 +93,7 @@ class PolynomialNode:
         monomials: at least one monomial
     """
 
-    monomials: Tuple[Monomial, ...]
+    monomials: tuple[Monomial, ...]
 
 
 @dataclass(frozen=True, slots=True)
@@ -109,7 +108,7 @@ class FactorisedNode:
 
     factor: ScalarFactor
     factorised: "Node"
-    remainder: Optional["Node"]
+    remainder: "Node | None"
 
 
-Node = Union[PolynomialNode, FactorisedNode]
+Node = PolynomialNode | FactorisedNode

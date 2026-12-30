@@ -3,7 +3,6 @@ import pickle
 import time
 import timeit
 from pathlib import Path
-from typing import List
 
 import matplotlib.pyplot as plt
 import numpy as np
@@ -55,12 +54,12 @@ def export_plot(fig, plot_title, docs_figure=None):
 
 poly_settings_list = []
 input_list = []
-poly_class_instances: List[AbstractPolynomial] = []
+poly_class_instances: list[AbstractPolynomial] = []
 
 
 def setup_time_fct(poly_class):
     # store instances globally to directly use them for eval time test
-    global poly_settings_list, poly_class_instances
+    global poly_class_instances
 
     poly_class_instances = []
     for settings in poly_settings_list:
@@ -68,8 +67,6 @@ def setup_time_fct(poly_class):
 
 
 def eval_time_fct():
-    global poly_class_instances, input_list
-
     for instance, input in zip(poly_class_instances, input_list):
         instance.eval(input)
 
@@ -83,8 +80,6 @@ def test_setup_time_horner():
 
 
 def get_avg_num_ops():
-    global poly_class_instances
-
     num_ops = 0
     for instance in poly_class_instances:
         num_ops += instance.num_ops
@@ -131,7 +126,7 @@ attr_name_num_coeff = "num_coeffs"
 
 
 def speed_test_run(dim, degree, nr_samples, template):
-    global poly_settings_list, input_list, poly_class_instances
+    global poly_settings_list, input_list
 
     # TODO take times
 
@@ -211,9 +206,7 @@ def run_speed_benchmark():
     # (many random polygons are being created and evaluated)
 
     print("\nSpeed test:")
-    print(
-        "testing {} evenly distributed random polynomials".format(NR_SAMPLES_SPEED_TEST)
-    )
+    print(f"testing {NR_SAMPLES_SPEED_TEST} evenly distributed random polynomials")
     print("average timings per polynomial:\n")
 
     print(
@@ -307,7 +300,7 @@ def plot_speed_results():
 
         return data
 
-    print('importing polynomial from file "{}"'.format(SPEED_RUN_PICKLE))
+    print(f'importing polynomial from file "{SPEED_RUN_PICKLE}"')
     with open(SPEED_RUN_PICKLE, "rb") as f:
         all_results = pickle.load(f)
 
@@ -327,7 +320,7 @@ def plot_speed_results():
 
         label = labels[run_idx]
 
-        fig, ax = plt.subplots()
+        fig, _ = plt.subplots()
 
         obj_handles = []
         extra = Rectangle(

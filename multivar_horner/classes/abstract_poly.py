@@ -2,7 +2,7 @@ import abc
 import pickle
 from abc import ABC, abstractmethod
 from copy import copy
-from typing import Any, List, Self, Union
+from typing import Any, Self
 
 import numpy as np
 
@@ -11,12 +11,6 @@ from multivar_horner.constants import (
     DEFAULT_FACTOR_FMT_STR,
     DEFAULT_PICKLE_FILE_NAME,
 )
-from multivar_horner.typing_aliases import (
-    Coefficients,
-    ComplexQueryPoint,
-    Exponents,
-    QueryPoint,
-)
 from multivar_horner.helper_fcts import (
     rectify_coefficients,
     rectify_construction_parameters,
@@ -24,7 +18,12 @@ from multivar_horner.helper_fcts import (
     validate_construction_parameters,
     validate_num_coefficients,
 )
-
+from multivar_horner.typing_aliases import (
+    Coefficients,
+    ComplexQueryPoint,
+    Exponents,
+    QueryPoint,
+)
 
 URL_CONVERSION_GUIDE = (
     "https://multivar-horner.readthedocs.io/en/latest/1_usage.html"
@@ -40,19 +39,19 @@ class AbstractPolynomial(ABC):
     # prevent dynamic attribute assignment (-> safe memory)
     # FIXME: creates duplicate entries in Sphinx autodoc
     __slots__ = [
-        "compute_representation",
+        "_hash_val",
         "coefficients",
+        "compute_representation",
+        "dim",
         "euclidean_degree",
         "exponents",
+        "maximal_degree",
         "num_monomials",
         "num_ops",
-        "dim",
-        "maximal_degree",
+        "representation",
         "total_degree",
         "unused_variables",
-        "representation",
         "verbose",
-        "_hash_val",
     ]
 
     compute_representation: bool
@@ -141,7 +140,7 @@ class AbstractPolynomial(ABC):
         x: QueryPoint,
         *,
         rectify_input: bool = True,
-    ) -> Union[float, np.ndarray]:
+    ) -> float | np.ndarray:
         """evaluates the polynomial at query point(s) x (alias for :meth:`eval`)"""
         return self.eval(x, rectify_input=rectify_input)
 
@@ -256,7 +255,7 @@ class AbstractPolynomial(ABC):
         # must call the proper constructor method also for inherited classes
         return self.__class__(new_coefficients, new_exponents, **kwargs)
 
-    def get_gradient(self, **kwargs: Any) -> List[Self]:
+    def get_gradient(self, **kwargs: Any) -> list[Self]:
         """
         Note:
             all keyword arguments will be passed to the constructor of the derivative polynomials
@@ -327,13 +326,13 @@ class AbstractPolynomial(ABC):
         x: QueryPoint,
         *,
         rectify_input: bool = True,
-    ) -> Union[float, np.ndarray]:
+    ) -> float | np.ndarray:
         pass
 
     @abstractmethod
     def eval_complex(
         self, x: ComplexQueryPoint, *, rectify_input: bool = True
-    ) -> Union[complex, np.ndarray]:
+    ) -> complex | np.ndarray:
         """computes the value of the polynomial at a complex query point x
 
         Args:
@@ -352,7 +351,6 @@ class AbstractPolynomial(ABC):
             TypeError: if x does not consist of numbers
             ValueError: if x does not have the shape ``[self.dim]`` or ``[num_points, self.dim]``
         """
-        pass
 
 
 def load_pickle(path: str = DEFAULT_PICKLE_FILE_NAME) -> AbstractPolynomial:
@@ -363,7 +361,7 @@ def load_pickle(path: str = DEFAULT_PICKLE_FILE_NAME) -> AbstractPolynomial:
     Raises:
         ValueError: if the polynomial has been exported by an incompatible version
     """
-    print('importing polynomial from file "{}"'.format(path))
+    print(f'importing polynomial from file "{path}"')
     with open(path, "rb") as f:
         try:
             return pickle.load(f)

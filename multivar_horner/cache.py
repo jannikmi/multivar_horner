@@ -5,13 +5,12 @@ import shutil
 import sys
 import tempfile
 from pathlib import Path
-from typing import Dict, Tuple
 
 CACHE_DIR_ENV = "MULTIVAR_HORNER_CACHE_DIR"
 APP_NAME = "multivar_horner"
 
 # process id -> path and owner of the temporary directory
-_temporary_dirs: Dict[int, Tuple[Path, int]] = {}
+_temporary_dirs: dict[int, tuple[Path, int]] = {}
 
 
 def _get_user_cache_dir() -> Path:
