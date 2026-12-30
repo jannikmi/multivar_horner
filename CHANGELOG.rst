@@ -4,6 +4,11 @@ Changelog
 Unreleased
 __________
 
+* ``HornerMultivarPolynomial`` now tries three deterministic greedy factorisation strategies
+  (most-common factor, highest immediate multiplication savings, and factor-reuse-aware) and keeps
+  the tree with the fewest multiplications (counting each unique factor once). Cached instructions
+  use a new version tag (``_heuristic_v2``), so previously cached files are not reused.
+
 internal:
 
 * Test the evaluation results against SymPy and NumPy, with the same methods as in the speed comparison.

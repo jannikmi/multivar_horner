@@ -181,7 +181,9 @@ class HornerMultivarPolynomial(AbstractPolynomial):
         find_heuristic_factorisation
     )
     # distinguishes the cache files of classes which find different factorisations
-    _cache_file_tag: str = ""
+    # NOTE: increase the version whenever the search may find different factorisations.
+    # Otherwise `num_ops` of cached instructions does not match the factorisation tree
+    _cache_file_tag: str = "_heuristic_v2"
 
     def __init_subclass__(cls, **kwargs: Any) -> None:
         super().__init_subclass__(**kwargs)
