@@ -186,7 +186,9 @@ class HornerMultivarPolynomial(AbstractPolynomial):
         find_heuristic_factorisation
     )
     # distinguishes the cache files of classes which find different factorisations
-    _cache_file_tag: str = ""
+    # NOTE: increase the version whenever the search may find different factorisations.
+    # Otherwise `num_ops` of cached instructions does not match the factorisation tree
+    _cache_file_tag: str = "_heuristic_v2"
     # NOTE: do not change. The tag in version 4.0.0 and 4.0.1, whose exports do not contain it
     _untagged_cache_file_tag: str = ""
 
