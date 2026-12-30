@@ -88,6 +88,9 @@ Maintainers only add it if all of the following apply, and remove it as soon as 
 * The change fits into a single pull request which can be reviewed easily.
 * Nobody is working on it, and a maintainer has the time to review it.
 
+End the description of these issues with the following line, since everyone who works on an issue reads it,
+including coding agents: "Before you start, read ``AGENTS.md`` and ``CONTRIBUTING.rst``, and claim this issue."
+
 It is fine if no issue has this label.
 
 Other labels:
