@@ -369,6 +369,8 @@ See :ref:`this chapter <optimal>` for further information.
 
 
 
+.. _caching:
+
 Caching
 -------------------
 
