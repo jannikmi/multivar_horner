@@ -8,8 +8,6 @@ import pytest
 
 from multivar_horner import (
     HornerMultivarPolynomial,
-    HornerMultivarPolynomialOpt,
-    MultivarPolynomial,
 )
 from multivar_horner.c_evaluation import (
     COMPILED_C_ENDING,
@@ -35,19 +33,12 @@ def random_points(num_points, dtype=np.float64):
     return x
 
 
-@pytest.fixture(params=["canonical", "c", "recipe", "optimal"])
-def poly(request, monkeypatch, tmp_path):
-    monkeypatch.setenv(CACHE_DIR_ENV, str(tmp_path))
-    if request.param == "recipe":
-        # no compiler available
-        monkeypatch.setenv("PATH", str(tmp_path))
-    poly_class = {
-        "canonical": MultivarPolynomial,
-        "optimal": HornerMultivarPolynomialOpt,
-    }.get(request.param, HornerMultivarPolynomial)
+@pytest.fixture
+def poly(backend):
+    mode, poly_class = backend
     poly = poly_class(COEFFICIENTS, EXPONENTS, rectify_input=True)
-    if request.param in ("c", "recipe"):
-        assert poly._use_c_eval == (request.param == "c")
+    if mode in ("c", "recipe"):
+        assert poly._use_c_eval == (mode == "c")
     return poly
 
 
