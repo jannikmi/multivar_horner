@@ -27,11 +27,16 @@ repos:
         args: [ --fix ]
       - id: ruff-format
 
-  - repo: https://github.com/asottile/blacken-docs
-    rev: 1.16.0
+  - repo: https://github.com/adamtheturtle/doccmd-pre-commit
+    rev: v2026.12.10
     hooks:
-      - id: blacken-docs
-        additional_dependencies: [ black==22.1 ]
+      # formats the Python code blocks in the documentation
+      - id: doccmd
+        args: [ --language=python, --no-pad-file, "--command=ruff format" ]
+        # keep in sync with the version of the ruff hook above
+        additional_dependencies: [ ruff==0.3.5 ]
+        # the paper is a published record
+        exclude: ^paper/
 
   - repo: https://github.com/pycqa/flake8
     rev: 7.0.0
