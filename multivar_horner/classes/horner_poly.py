@@ -3,8 +3,9 @@ import hashlib
 import pickle
 import re
 import tempfile
+from collections.abc import Callable
 from pathlib import Path
-from typing import Any, Callable, Dict, Literal, Optional, Tuple, Type, Union, cast
+from typing import Any, Literal, cast
 
 import numpy as np
 
@@ -37,12 +38,6 @@ from multivar_horner.constants import (
     FLOAT_DTYPE,
     UINT_DTYPE,
 )
-from multivar_horner.typing_aliases import (
-    Coefficients,
-    ComplexQueryPoint,
-    Exponents,
-    QueryPoint,
-)
 from multivar_horner.helper_fcts import (
     drop_single_axes,
     join_representations,
@@ -54,10 +49,15 @@ from multivar_horner.helpers_fcts_numba import (
     eval_recipe,
     eval_recipe_many,
 )
-
+from multivar_horner.typing_aliases import (
+    Coefficients,
+    ComplexQueryPoint,
+    Exponents,
+    QueryPoint,
+)
 
 # the state of objects with __slots__: (__dict__, slots)
-SlotState = Tuple[Optional[Dict[str, Any]], Dict[str, Any]]
+SlotState = tuple[dict[str, Any] | None, dict[str, Any]]
 
 
 class HornerMultivarPolynomial(AbstractPolynomial):
@@ -152,28 +152,28 @@ class HornerMultivarPolynomial(AbstractPolynomial):
     # __slots__ declared in parents are available in child classes. However, child subclasses will get a __dict__
     # and __weakref__ unless they also define __slots__ (which should only contain names of any additional slots).
     __slots__ = [
-        "factorisation",
-        "_root_value_idx",
-        "_value_array_length",
-        "keep_tree",
-        "_use_c_eval",
-        "_recipe",
         "_c_eval_fct",
         "_c_eval_many_fct",
-        "_ctype_x",
         "_ctype_coeff",
+        "_ctype_x",
+        "_recipe",
+        "_root_value_idx",
+        "_use_c_eval",
+        "_value_array_length",
+        "factorisation",
+        "keep_tree",
     ]
 
-    factorisation: Tuple[Node, Factors]
+    factorisation: tuple[Node, Factors]
     keep_tree: bool
     _root_value_idx: int
     _value_array_length: int
     _use_c_eval: bool
-    _recipe: Tuple[np.ndarray, ...]
+    _recipe: tuple[np.ndarray, ...]
     _c_eval_fct: Callable
     _c_eval_many_fct: Callable
-    _ctype_x: Type[ctypes.Array]
-    _ctype_coeff: Type[ctypes.Array]
+    _ctype_x: type[ctypes.Array]
+    _ctype_coeff: type[ctypes.Array]
     # declared in the parent class, but assigned here as well
     num_ops: int
     representation: str
@@ -280,7 +280,7 @@ class HornerMultivarPolynomial(AbstractPolynomial):
     def _compute_factorisation(self) -> None:
         # do not compute the factorisation when it is already present
         try:
-            self.factorisation
+            self.factorisation  # noqa: B018 raises if not computed yet
             self._print("factorisation already exists.")
             return
         except AttributeError:
@@ -369,7 +369,6 @@ class HornerMultivarPolynomial(AbstractPolynomial):
             return
         except ValueError:
             self._print("recipe does not exist yet.")
-            pass
 
         # for compiling the recipes the factorisation must be computed first
         self._compute_factorisation()
@@ -433,9 +432,7 @@ class HornerMultivarPolynomial(AbstractPolynomial):
             self._root_value_idx,
         ) = pickle_obj
 
-    def eval(
-        self, x: QueryPoint, *, rectify_input: bool = True
-    ) -> Union[float, np.ndarray]:
+    def eval(self, x: QueryPoint, *, rectify_input: bool = True) -> float | np.ndarray:
         """computes the value of the polynomial at query point x
 
         either uses C  or numpy+Numba evaluation
@@ -477,7 +474,7 @@ class HornerMultivarPolynomial(AbstractPolynomial):
 
     def eval_complex(
         self, x: ComplexQueryPoint, *, rectify_input: bool = True
-    ) -> Union[complex, np.ndarray]:
+    ) -> complex | np.ndarray:
         """computes the value of the polynomial at a complex query point x
 
         Args:
@@ -501,7 +498,7 @@ class HornerMultivarPolynomial(AbstractPolynomial):
         x_arr = validate_query_point(x, self.dim, dtype=COMPLEX_DTYPE)
         return self._eval_recipe(x_arr, dtype=COMPLEX_DTYPE)
 
-    def _eval_recipe(self, x: np.ndarray, dtype: Type[np.generic]) -> Any:
+    def _eval_recipe(self, x: np.ndarray, dtype: type[np.generic]) -> Any:
         """computes the value of the polynomial at one or multiple query points x
 
         makes use of fast ``Numba`` just in time compiled functions
@@ -577,7 +574,7 @@ class HornerMultivarPolynomial(AbstractPolynomial):
             self._load_c_functions()
         return self._c_eval_many_fct
 
-    def _eval_c(self, x: np.ndarray) -> Union[float, np.ndarray]:
+    def _eval_c(self, x: np.ndarray) -> float | np.ndarray:
         coefficients = self._get_coefficient_matrix()
         if x.ndim == 2 or coefficients.shape[1] > 1:
             values = self._eval_c_many(x.reshape(-1, self.dim), coefficients)
@@ -600,7 +597,7 @@ class HornerMultivarPolynomial(AbstractPolynomial):
         """computes the values of all polynomials at all query points (rows of x) with a single C call"""
         self._ensure_compiled()
         # the C function requires plain, gapless arrays (e.g. no transposed or sliced views)
-        requirements: Tuple[Literal["C_CONTIGUOUS"], Literal["ALIGNED"]] = (
+        requirements: tuple[Literal["C_CONTIGUOUS"], Literal["ALIGNED"]] = (
             "C_CONTIGUOUS",
             "ALIGNED",
         )

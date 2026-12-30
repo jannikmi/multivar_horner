@@ -87,7 +87,7 @@ twine = "*"
 pre-commit = "*"
 rstcheck = "*"
 #build = "^0.8.0"
-ruff = ">=0.3.2,<0.18.0"
+ruff = ">=0.17,<0.18.0"
 
 [build-system]
 requires = ["poetry-core>=2.2,<3"]
@@ -97,9 +97,15 @@ build-backend = "poetry.core.masonry.api"
 [tool.ruff]
 target-version = "py312"
 src = ["multivar_horner", "tests"]
+# the paper is a published record
+extend-exclude = ["paper"]
+
+[tool.ruff.lint.per-file-ignores]
+# `type` statements would change what the public type aliases are at runtime
+"multivar_horner/typing_aliases.py" = ["UP040"]
 
 [tool.ruff.lint.isort]
-known-local-folder = ["multivar_horner", "tests"]
+known-local-folder = ["multivar_horner", "scripts", "tests"]
 
 [[tool.mypy.overrides]]
 module = ["numba", "numba.*"]

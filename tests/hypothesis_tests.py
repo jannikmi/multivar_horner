@@ -1,5 +1,3 @@
-from typing import Tuple
-
 import hypothesis as h
 import numpy as np
 import numpy.testing
@@ -51,7 +49,7 @@ def query_point_sampling_complex(draw) -> complex:
 
 
 @s.composite
-def poly_param_sampling(draw) -> Tuple[np.ndarray, np.ndarray]:
+def poly_param_sampling(draw) -> tuple[np.ndarray, np.ndarray]:
     # NOTE: obtain internal events via conversion of incoming events (more realistic)
     # rather than sampling internal event types directly
     dimension = draw(dimensions)
@@ -74,7 +72,7 @@ def poly_param_sampling(draw) -> Tuple[np.ndarray, np.ndarray]:
 
 
 @s.composite
-def poly_sampling(draw) -> Tuple[MultivarPolynomial, HornerMultivarPolynomial]:
+def poly_sampling(draw) -> tuple[MultivarPolynomial, HornerMultivarPolynomial]:
     coefficients, exponents = draw(poly_param_sampling())
     poly = MultivarPolynomial(
         coefficients,
@@ -96,7 +94,7 @@ def poly_sampling(draw) -> Tuple[MultivarPolynomial, HornerMultivarPolynomial]:
 @s.composite
 def example_case_sampling(
     draw,
-) -> Tuple[MultivarPolynomial, HornerMultivarPolynomial, np.ndarray]:
+) -> tuple[MultivarPolynomial, HornerMultivarPolynomial, np.ndarray]:
     poly, poly_h = draw(poly_sampling())
     nr_dims = poly.dim
     x = draw(s.lists(float_sampling(), min_size=nr_dims, max_size=nr_dims))
@@ -107,7 +105,7 @@ def example_case_sampling(
 @s.composite
 def example_case_sampling_complex(
     draw,
-) -> Tuple[MultivarPolynomial, HornerMultivarPolynomial, np.ndarray]:
+) -> tuple[MultivarPolynomial, HornerMultivarPolynomial, np.ndarray]:
     poly, poly_h = draw(poly_sampling())
     nr_dims = poly.dim
     x = draw(

@@ -1,4 +1,4 @@
-from typing import Any, Union
+from typing import Any
 
 import numpy as np
 
@@ -7,12 +7,6 @@ from multivar_horner.constants import (
     COMPLEX_DTYPE,
     DEFAULT_COEFF_FMT_STR,
     DEFAULT_FACTOR_FMT_STR,
-)
-from multivar_horner.typing_aliases import (
-    Coefficients,
-    ComplexQueryPoint,
-    Exponents,
-    QueryPoint,
 )
 from multivar_horner.helper_fcts import (
     drop_single_axes,
@@ -25,6 +19,12 @@ from multivar_horner.helpers_fcts_numba import (
     count_num_ops_naive,
     naive_eval,
     naive_eval_many,
+)
+from multivar_horner.typing_aliases import (
+    Coefficients,
+    ComplexQueryPoint,
+    Exponents,
+    QueryPoint,
 )
 
 
@@ -116,7 +116,7 @@ class MultivarPolynomial(AbstractPolynomial):
         coeff_fmt_str: str = DEFAULT_COEFF_FMT_STR,
         factor_fmt_str: str = DEFAULT_FACTOR_FMT_STR,
     ) -> str:
-        representation = "[#ops={}] p(x)".format(self.num_ops)
+        representation = f"[#ops={self.num_ops}] p(x)"
         if self.compute_representation:
             parts = []
             for coefficients in self._get_coefficient_matrix().T:
@@ -125,9 +125,7 @@ class MultivarPolynomial(AbstractPolynomial):
                     monomial = [coeff_fmt_str.format(coefficient)]
                     for dim, exp in enumerate(exp_vect):
                         # show all operations, even 1 * x_i^0
-                        monomial.append(
-                            factor_fmt_str.format(**{"dim": dim + 1, "exp": exp})
-                        )
+                        monomial.append(factor_fmt_str.format(dim=dim + 1, exp=exp))
                     monomials.append(" ".join(monomial))
                 parts.append(" + ".join(monomials))
             representation += " = " + join_representations(parts)
@@ -135,9 +133,7 @@ class MultivarPolynomial(AbstractPolynomial):
         self.representation = representation
         return self.representation
 
-    def eval(
-        self, x: QueryPoint, *, rectify_input: bool = True
-    ) -> Union[float, np.ndarray]:
+    def eval(self, x: QueryPoint, *, rectify_input: bool = True) -> float | np.ndarray:
         """computes the value of the polynomial at query point x
 
         makes use of fast ``Numba`` just in time compiled functions
@@ -166,7 +162,7 @@ class MultivarPolynomial(AbstractPolynomial):
 
     def eval_complex(
         self, x: ComplexQueryPoint, *, rectify_input: bool = True
-    ) -> Union[complex, np.ndarray]:
+    ) -> complex | np.ndarray:
         """computes the value of the polynomial at a complex query point x
 
         Args:

@@ -15,7 +15,7 @@ The ground truth is computed with exact rational arithmetic.
 
 import pickle
 from concurrent.futures import ProcessPoolExecutor
-from itertools import product
+from itertools import chain, product
 
 import numpy as np
 import sympy
@@ -95,7 +95,11 @@ def main():
         product(DIM_RANGE, DEGREE_RANGE), key=lambda s: (s[1] + 1) ** s[0], reverse=True
     )
     with ProcessPoolExecutor() as executor:
-        results = sum(executor.map(compare_random_polynomials, *zip(*settings)), [])
+        results = list(
+            chain.from_iterable(
+                executor.map(compare_random_polynomials, *zip(*settings))
+            )
+        )
     with open(NUMERICAL_COMPARISON_PICKLE, "wb") as f:
         pickle.dump(results, f)
     print(f"exported the results to {NUMERICAL_COMPARISON_PICKLE}")

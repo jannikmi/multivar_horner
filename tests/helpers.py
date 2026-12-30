@@ -1,7 +1,7 @@
 import itertools
 import random
 from fractions import Fraction
-from typing import List, NamedTuple, Tuple
+from typing import NamedTuple
 
 import numpy as np
 import numpy.testing
@@ -145,7 +145,7 @@ def naive_eval_reference(X, exponents, coefficients):
     )
 
 
-def to_common_denominator(values: List[float]) -> Tuple[List[int], int]:
+def to_common_denominator(values: list[float]) -> tuple[list[int], int]:
     """:return: the integer numerators and the common denominator exactly representing the given floats"""
     ratios = [value.as_integer_ratio() for value in values]
     # all denominators are powers of 2
@@ -153,7 +153,7 @@ def to_common_denominator(values: List[float]) -> Tuple[List[int], int]:
     return [n * (denominator // d) for n, d in ratios], denominator
 
 
-def eval_exact(x, coefficients, exponents) -> Tuple[Fraction, Fraction]:
+def eval_exact(x, coefficients, exponents) -> tuple[Fraction, Fraction]:
     """evaluates a polynomial without any numerical error
 
     Every (finite) float is a rational number. Hence, the exact value can be computed with integers.

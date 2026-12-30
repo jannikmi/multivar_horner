@@ -1,5 +1,5 @@
 import itertools
-from functools import lru_cache
+from functools import cache
 
 import numpy as np
 import pytest
@@ -38,7 +38,7 @@ def count_multiplications(node) -> int:
     return cost
 
 
-@lru_cache(maxsize=None)
+@cache
 def min_multiplications(monomials) -> int:
     """brute force search over all possible factorisations"""
     minimum = sum(map(sum, monomials))
