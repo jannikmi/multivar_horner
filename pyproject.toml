@@ -1,11 +1,10 @@
-[tool.poetry]
+[project]
 name = "multivar_horner"
 version = "4.0.1"
 license = "MIT"
+license-files = ["LICENSE"]
 readme = "README.md"
-repository = "https://github.com/jannikmi/multivar_horner"
-homepage = "https://multivar-horner.readthedocs.io/en/latest/"
-documentation = "https://multivar-horner.readthedocs.io/en/latest/"
+requires-python = ">=3.12,<4"
 keywords = [
     "polynomial-evaluation",
     "multivariate-polynomials",
@@ -37,62 +36,56 @@ classifiers = [
     "Typing :: Typed",
 ]
 description = "Fast, numerically stable evaluation of multivariate polynomials using Horner factorisations"
-authors = ["jannikmi <github@michelfe.it>"]
-include = [
+authors = [{ name = "jannikmi", email = "github@michelfe.it" }]
+# Python and NumPy baselines follow SPEC 0 (reviewed September 2026).
+# Also adapt the `oldest` tox environments when changing the minimum.
+dependencies = ["numpy>=2.2,<2.7"]
+
+[project.urls]
+Repository = "https://github.com/jannikmi/multivar_horner"
+Homepage = "https://multivar-horner.readthedocs.io/en/latest/"
+Documentation = "https://multivar-horner.readthedocs.io/en/latest/"
+
+[project.optional-dependencies]
+# Numba declares its own upper bound on NumPy.
+numba = ["numba>=0.64,<1"]
+
+[dependency-groups]
+docs = [
+    "Sphinx>=5,<10",
+    "sphinx-rtd-theme>=2,<4",
+    "sphinxcontrib-bibtex",
+]
+dev = [
+    "pytest>=7,<10",
+    "pytest-cov",
+    "tox",
+    "tox-uv",
+    "hypothesis>=6.68.1,<7",
+    # Test evaluation results and conversions described in the documentation.
+    "sympy",
+    "scikit-learn",
+    "twine",
+    "pre-commit",
+    "rstcheck",
+    "ruff>=0.17,<0.18",
+]
+
+[build-system]
+requires = ["uv_build>=0.14.0,<0.15"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-root = ""
+source-include = [
     ".editorconfig",
     ".pre-commit-config.yaml",
     "CHANGELOG.rst",
     "CITATION.cff",
     "CONTRIBUTING.rst",
-    "LICENSE",
     "Makefile",
-    "README.md",
     "tests/*.py",
 ]
-#exclude = ["scripts/*.py"]
-
-
-[tool.poetry.dependencies]
-# Python and NumPy baselines follow SPEC 0 (reviewed September 2026):
-# https://scientific-python.org/specs/spec-0000/
-python = ">=3.12,<4"
-# NOTE: Numba can support fewer NumPy versions. It declares them itself -> do not restrict them here as well
-# also adapt the `oldest` tox environments when changing the minimum
-numpy = ">=2.2,<2.7"
-numba = { version = ">=0.64,<1", optional = true }
-
-
-[tool.poetry.extras]
-numba = ["numba"]
-
-
-[tool.poetry.group.docs]
-optional = true
-
-[tool.poetry.group.docs.dependencies]
-Sphinx = ">=5,<10"
-sphinx-rtd-theme = ">=2,<4"
-sphinxcontrib-bibtex = "*"
-
-[tool.poetry.group.dev.dependencies]
-pytest = ">=7,<10"
-pytest-cov = "*"
-tox = "*"
-hypothesis = "^6.68.1"
-# for testing the evaluation results and the conversions described in the documentation
-sympy = "*"
-# only for testing the conversions described in the documentation
-scikit-learn = "*"
-twine = "*"
-pre-commit = "*"
-rstcheck = "*"
-#build = "^0.8.0"
-ruff = ">=0.17,<0.18.0"
-
-[build-system]
-requires = ["poetry-core>=2.2,<3"]
-build-backend = "poetry.core.masonry.api"
-
 
 [tool.ruff]
 target-version = "py312"

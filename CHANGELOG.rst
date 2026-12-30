@@ -6,6 +6,7 @@ __________
 
 internal:
 
+* Use uv for development and building the package, and tox-uv for isolated test environments.
 * Test the evaluation results against SymPy and NumPy, with the same methods as in the speed comparison.
 * Compare the numerical error with the Horner schemes of SymPy and NumPy, see the documentation.
 
