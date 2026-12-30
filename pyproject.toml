@@ -97,6 +97,12 @@ build-backend = "poetry.core.masonry.api"
 [tool.ruff]
 target-version = "py312"
 src = ["multivar_horner", "tests"]
+# the paper is a published record
+extend-exclude = ["paper"]
+
+[tool.ruff.lint]
+# Ruff's default rules before version 0.16, which enables many more
+select = ["E4", "E7", "E9", "F"]
 
 [tool.ruff.lint.isort]
 known-local-folder = ["multivar_horner", "tests"]

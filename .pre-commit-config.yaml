@@ -3,7 +3,7 @@ default_language_version:
 
 repos:
   - repo: https://github.com/pre-commit/pre-commit-hooks
-    rev: v4.6.0
+    rev: v6.0.0
     hooks:
       - id: check-ast  # Is it valid Python?
       - id: debug-statements # no debugging statements used
@@ -20,10 +20,10 @@ repos:
   #      - id: check-executables-have-shebangs
 
   - repo: https://github.com/astral-sh/ruff-pre-commit
-    rev: v0.3.5
+    rev: v0.17.8
     hooks:
       # linter.
-      - id: ruff
+      - id: ruff-check
         args: [ --fix ]
       - id: ruff-format
 
@@ -34,12 +34,12 @@ repos:
       - id: doccmd
         args: [ --language=python, --no-pad-file, "--command=ruff format" ]
         # keep in sync with the version of the ruff hook above
-        additional_dependencies: [ ruff==0.3.5 ]
+        additional_dependencies: [ ruff==0.17.8 ]
         # the paper is a published record
         exclude: ^paper/
 
   - repo: https://github.com/pycqa/flake8
-    rev: 7.0.0
+    rev: 7.5.0
     hooks:
       - id: flake8
         exclude: (docs|tests)
@@ -65,7 +65,7 @@ repos:
   #        -   id: rstcheck
 
   - repo: https://github.com/asottile/pyupgrade
-    rev: v3.15.2
+    rev: v3.22.0
     hooks:
       - id: pyupgrade
 
