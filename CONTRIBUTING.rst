@@ -34,7 +34,7 @@ Implement Features
 
 Look through the GitHub issues for features. Every issue which is not assigned to anyone is open to whoever
 wants to implement it. Issues labelled "help wanted" are ready to be implemented, see `Issue Labels`_.
-Other issues may still contain open questions. Clarify them in the issue first, see `Open Questions`_.
+Issues labelled "open question" are not: clarify the question in the issue first, see `Open Questions`_.
 `Claim the issue`_ before you start.
 
 You can also contribute to an issue by saying how you'd find the feature useful, linking to known prior art, or
@@ -96,11 +96,15 @@ It is fine if no issue has one of these labels.
 Open Questions
 --------------
 
-Some issues ask whether an idea is worth it, e.g. whether a different algorithm reduces the numerical error.
-They do not get the label "help wanted". Do not start with a complete implementation:
+The label "open question" marks issues which are not ready to be implemented: even a correct and complete
+pull request could be rejected, because it is unclear whether the change is worth it or how it should work.
+An issue never has both this label and "help wanted". Do not start with a complete implementation:
 
-* First post the measurements of a small prototype as a comment in the issue, not as a pull request.
-* Continue once a maintainer has confirmed in the issue that the results justify the change.
+* If the issue asks whether somebody needs the change, describe your use case in a comment.
+* If the benefit or the approach is unclear, first post the measurements of a small prototype
+  as a comment in the issue, not as a pull request.
+* Continue once a maintainer has confirmed in the issue that the change is wanted.
+  The maintainer then removes the label.
 * A negative result answers the question as well and is a valuable contribution.
 
 
