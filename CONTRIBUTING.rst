@@ -88,6 +88,9 @@ Maintainers only add it if all of the following apply, and remove it as soon as 
 * The change fits into a single pull request which can be reviewed easily.
 * Nobody is working on it, and a maintainer has the time to review it.
 
+End the description of these issues with the following line, since everyone who works on an issue reads it,
+including coding agents: "Before you start, read ``AGENTS.md`` and ``CONTRIBUTING.rst``, and claim this issue."
+
 It is fine if no issue has this label.
 
 Other labels:
@@ -167,9 +170,29 @@ development dependencies do not.
 
 Before a pull request can be merged:
 
+* It must meet the `Pull Request Requirements`_.
 * All checks in GitHub Actions must pass.
 * Notable changes must be documented in the changelog, see `Changelog, Issues and Future Work`_.
 * Larger changes need an `Independent Code Review`_.
+
+
+Pull Request Requirements
+-------------------------
+
+Reviewing takes time. These rules apply to every pull request, whether or not a coding agent was involved:
+
+* Install the pre-commit hooks before your first commit (``poetry run pre-commit install``) and do not bypass them,
+  e.g. with ``git commit --no-verify``. ``poetry run pre-commit run --all-files`` must pass.
+* Run the full test suite (``poetry run pytest``) on the final version of your changes
+  and confirm this in the description of the pull request. Do not rely on GitHub Actions to find failures for you.
+* Disclose the use of AI: state which tools you used and for what, or that you did not use any.
+  Using AI is fine, but you are responsible for the changes and must be able to explain them.
+* Only have one open pull request at a time, drafts included. Finish or close it before you open the next one.
+  This does not apply to maintainers and Dependabot.
+
+Fill in the pull request template, ``.github/pull_request_template.md``. Coding agents and tools which create
+pull requests without it must copy it into the description. Pull requests which do not meet these requirements
+may be closed without a review.
 
 
 Changelog, Issues and Future Work
