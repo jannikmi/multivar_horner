@@ -15,7 +15,18 @@ from scipy.special import binom
 
 from multivar_horner import HornerMultivarPolynomial, MultivarPolynomial
 from multivar_horner.classes.abstract_poly import AbstractPolynomial
-from tests.helpers import NumericalResult, rnd_input_list, rnd_settings_list
+from tests.helpers import (
+    NumericalResult,
+    interpolate_durations,
+    rnd_input_list,
+    rnd_settings_list,
+)
+from tests.references import (
+    NUMPY,
+    NUMPY_POLYNOMIAL,
+    SYMPY_EXACT,
+    SYMPY_HORNER_EXACT,
+)
 from tests.settings import (
     DEGREE_RANGE,
     DIM_RANGE,
@@ -840,16 +851,6 @@ def plot_speed_comparison():
     export_plot(fig, "speed setup", docs_figure="speed_setup.png")
 
 
-def interpolate_durations(durations: dict, num_points: np.ndarray) -> np.ndarray:
-    """:return: the duration of a call with the given numbers of points, on a logarithmic scale
-
-    more points than measured: extrapolate with the same time per point
-    """
-    measured, values = np.array(sorted(durations.items())).T
-    result = np.exp(np.interp(np.log(num_points), np.log(measured), np.log(values)))
-    return result * np.maximum(1, num_points / measured[-1])
-
-
 def get_total_times(df, num_points: np.ndarray, single_call: bool) -> pd.DataFrame:
     """:return: the time for the setup and evaluating the points, for all numbers of coefficients (rows)
 
@@ -918,19 +919,21 @@ def plot_time_to_first_result():
     palette = {
         "multivar_horner": "#f47230",
         "multivar_horner (cached)": "#f47230",
-        "SymPy lambdify (17 digits)": "#257de0",
-        "SymPy horner + lambdify (17 digits)": "#00b894",
-        "NumPy": "#6a4ce2",
-        "numpy.polynomial": "#ee7fac",
+        SYMPY_EXACT: "#257de0",
+        SYMPY_HORNER_EXACT: "#00b894",
+        NUMPY: "#6a4ce2",
+        NUMPY_POLYNOMIAL: "#ee7fac",
         "MultivarPolynomial": "#c9ced6",
     }
     markers = dict(zip(palette, "ooXsPD^"))
-    dims = sorted(df["dim"].unique())
+    # the rows: the number of variables and whether the polynomials are sparse
+    kinds = sorted(set(zip(df["dim"], df["sparse"])))
     fig, axes = plt.subplots(
-        len(dims), 3, figsize=(12, 3.6 * len(dims)), layout="constrained"
+        len(kinds), 3, figsize=(12, 3.6 * len(kinds)), layout="constrained"
     )
-    for dim, row in zip(dims, axes):
-        data = df[df["dim"] == dim]
+    for (dim, sparse), row in zip(kinds, axes):
+        data = df[(df["dim"] == dim) & (df["sparse"] == sparse)]
+        kind = f"{dim} variables, {'sparse' if sparse else 'dense'}"
         for method, color in palette.items():
             selected = data[data["method"] == method]
             if selected.empty:
@@ -948,14 +951,14 @@ def plot_time_to_first_result():
             yscale="log",
             xlabel="number of coefficients",
             ylabel="time [s]",
-            title=f"{dim} variables: time to the first result (one point)",
+            title=f"{kind}: time to the first result",
         )
         row[0].grid(True)
         row[0].set_axisbelow(True)
         plot_fastest_method(row[1], data, palette, single_call=False)
-        row[1].set_title(f"{dim} variables: fastest method, one point at a time")
+        row[1].set_title(f"{kind}: fastest, one point at a time")
         plot_fastest_method(row[2], data, palette, single_call=True)
-        row[2].set_title(f"{dim} variables: fastest method, all points at once")
+        row[2].set_title(f"{kind}: fastest, all points at once")
 
     handles = [
         Line2D(
@@ -973,7 +976,7 @@ def plot_time_to_first_result():
         fig,
         "time to first result",
         docs_figure="time_to_first_result.png",
-        dpi=220,  # large figure: limit the file size
+        dpi=180,  # large figure: limit the file size
     )
 
 
