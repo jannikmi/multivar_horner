@@ -8,14 +8,30 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 import seaborn as sns
-from matplotlib.patches import Rectangle
+from matplotlib.colors import ListedColormap
+from matplotlib.patches import Patch, Rectangle
+from matplotlib.ticker import NullFormatter
 from scipy.special import binom
 
 from multivar_horner import HornerMultivarPolynomial, MultivarPolynomial
 from multivar_horner.classes.abstract_poly import AbstractPolynomial
-from tests.helpers import NumericalResult, rnd_input_list, rnd_settings_list
+from tests.helpers import (
+    NumericalResult,
+    interpolate_durations,
+    rnd_input_list,
+    rnd_settings_list,
+)
+from tests.references import (
+    NUMPY,
+    NUMPY_POLYNOMIAL,
+    SYMPY,
+    SYMPY_EXACT,
+    SYMPY_HORNER,
+    SYMPY_HORNER_EXACT,
+)
 from tests.settings import (
     DEGREE_RANGE,
+    DENSITY_COMPARISON_PICKLE,
     DIM_RANGE,
     DOCS_FIGURE_DIR,
     EXPORT_RESOLUTION,
@@ -26,7 +42,28 @@ from tests.settings import (
     SPEED_COMPARISON_PICKLE,
     SPEED_RUN_PICKLE,
     TEST_RESULTS_PICKLE,
+    TIME_TO_FIRST_RESULT_PICKLE,
 )
+
+# similar colors for the classes of this package, in contrast to the other options
+METHOD_PALETTE = {
+    "multivar_horner": "#f47230",
+    "multivar_horner (cached)": "#f47230",
+    "MultivarPolynomial": "#ffb866",
+    SYMPY: "#257de0",
+    SYMPY_EXACT: "#257de0",
+    SYMPY_HORNER: "#00b894",
+    SYMPY_HORNER_EXACT: "#00b894",
+    NUMPY: "#4a2db0",
+    NUMPY_POLYNOMIAL: "#b9a6f5",
+}
+METHOD_MARKERS = dict(zip(METHOD_PALETTE, "oo^XXssPD"))
+# both classes belong to the package ``multivar_horner``: show their names instead
+METHOD_LABELS = {
+    "multivar_horner": "HornerMultivarPolynomial (this package)",
+    "multivar_horner (cached)": "HornerMultivarPolynomial, cached (this package)",
+    "MultivarPolynomial": "MultivarPolynomial (this package)",
+}
 
 
 def get_plot_name(file_name="plot"):
@@ -37,7 +74,7 @@ def get_plot_name(file_name="plot"):
     )
 
 
-def export_plot(fig, plot_title, docs_figure=None):
+def export_plot(fig, plot_title, docs_figure=None, dpi=EXPORT_RESOLUTION):
     """
     :param docs_figure: the name of the figure in the documentation to replace.
         By default, a new file gets created in ``PLOTTING_DIR``
@@ -48,7 +85,7 @@ def export_plot(fig, plot_title, docs_figure=None):
     else:
         path = os.path.join(DOCS_FIGURE_DIR, docs_figure)
     print(f"saving plot in {path}")
-    plt.savefig(path, dpi=EXPORT_RESOLUTION)
+    plt.savefig(path, dpi=dpi)
     plt.clf()  # clear last figure
 
 
@@ -741,14 +778,17 @@ def plot_numerical_error():
     print("plotting numerical benchmarks done.")
 
 
-def scatterplot_methods(ax, data, attribute, title, palette, ylabel="time [s]"):
+def scatterplot_methods(ax, data, attribute, title, ylabel="time [s]"):
     """one marker for every polynomial and evaluation method"""
     sns.scatterplot(
         x="num_monomials",
         y=attribute,
         hue="method",
         style="method",
-        palette=palette,
+        palette=METHOD_PALETTE,
+        markers=METHOD_MARKERS,
+        hue_order=data["method"].unique(),
+        style_order=data["method"].unique(),
         data=data,
         ax=ax,
     )
@@ -761,7 +801,8 @@ def scatterplot_methods(ax, data, attribute, title, palette, ylabel="time [s]"):
     )
     ax.grid(True)
     ax.set_axisbelow(True)
-    ax.legend(title=None)
+    handles, methods = ax.get_legend_handles_labels()
+    ax.legend(handles, [METHOD_LABELS.get(m, m) for m in methods])
 
 
 def plot_numerical_comparison():
@@ -794,9 +835,8 @@ def plot_numerical_comparison():
         is_other = df["method"] == other
         # only show the polynomials which the other method has evaluated as well
         data = df[is_other | (is_horner & sizes.isin(sizes[is_other]))]
-        palette = {horner: "#f47230", other: "#257de0"}
         ylabel = "median relative numerical error"
-        scatterplot_methods(ax, data, "error", other, palette, ylabel)
+        scatterplot_methods(ax, data, "error", other, ylabel)
     # leave space for the legends
     axes[0].set_ylim(top=3 * df["error"].max())
     export_plot(fig, "numerical comparison", docs_figure="num_err_comparison.png")
@@ -816,25 +856,206 @@ def plot_speed_comparison():
         )
         return
 
-    # NOTE: these colors can also be distinguished with color vision deficiencies
-    colors = ["#f47230", "#257de0", "#00b894", "#6a4ce2", "#ee7fac"]
-    palette = dict(zip(df["method"].unique(), colors))
-
     fig, axes = plt.subplots(1, 2, figsize=(10, 4.8), layout="constrained")
-    scatterplot_methods(
-        axes[0], df, "single_point", "evaluation of a single point", palette
-    )
-    scatterplot_methods(
-        axes[1], df, "many_points", "evaluation of 10,000 points", palette
-    )
+    scatterplot_methods(axes[0], df, "single_point", "evaluation of a single point")
+    scatterplot_methods(axes[1], df, "many_points", "evaluation of 10,000 points")
     axes[1].get_legend().remove()
     export_plot(fig, "speed evaluation", docs_figure="speed_evaluation.png")
 
     # the NumPy functions require (almost) no setup
     df_setup = df[~df["method"].str.lower().str.startswith("numpy")]
     fig, ax = plt.subplots()
-    scatterplot_methods(ax, df_setup, "setup", "setup", palette)
+    scatterplot_methods(ax, df_setup, "setup", "setup")
     export_plot(fig, "speed setup", docs_figure="speed_setup.png")
+
+
+def get_total_times(df, num_points: np.ndarray, single_call: bool) -> pd.DataFrame:
+    """:return: the time for the setup and evaluating the points, for all numbers of coefficients (rows)
+
+    the geometric mean of all polynomials with the same amount of coefficients
+    """
+
+    def total_time(result):
+        if single_call:
+            evaluation = interpolate_durations(result.many_points, num_points)
+        else:
+            evaluation = num_points * result.single_point
+        return np.log(result.setup + evaluation)
+
+    times = pd.DataFrame([total_time(r) for r in df.itertuples()])
+    return np.exp(times.groupby(df["num_monomials"].to_numpy()).mean())
+
+
+def read_total_times():
+    print(f"reading data from {TIME_TO_FIRST_RESULT_PICKLE}...")
+    try:
+        with open(TIME_TO_FIRST_RESULT_PICKLE, "rb") as f:
+            return pd.DataFrame(pickle.load(f))
+    except FileNotFoundError:
+        print(
+            "no data of the time to the first result found. "
+            "run `python -m scripts.time_to_first_result` first"
+        )
+        return None
+
+
+def plot_time_to_first_result():
+    df = read_total_times()
+    if df is None:
+        return
+    df = df[(df["dim"] == 3) & ~df["sparse"]]
+    fig, axes = plt.subplots(1, 2, figsize=(10, 4.8), layout="constrained", sharey=True)
+    for ax, num_points in zip(axes, (1, 100_000)):
+        for method, color in METHOD_PALETTE.items():
+            data = df[df["method"] == method]
+            if data.empty:
+                continue
+            times = get_total_times(
+                data,
+                np.array([num_points]),
+                single_call=num_points > 1,
+            )
+            ax.plot(
+                times.index,
+                times[0],
+                color=color,
+                marker=METHOD_MARKERS[method],
+                linestyle="--" if "cached" in method else "-",
+                label=METHOD_LABELS.get(method, method),
+            )
+        ax.set(xscale="log", yscale="log", xlabel="number of coefficients")
+        ax.grid(True)
+        ax.set_axisbelow(True)
+    axes[0].set(title="a single point", ylabel="setup and evaluation [s]")
+    axes[1].set_title("100,000 points at once")
+    handles, labels = axes[0].get_legend_handles_labels()
+    fig.legend(handles, labels, loc="outside lower center", ncol=2)
+    export_plot(
+        fig, "time to first result", docs_figure="time_to_first_result.png", dpi=200
+    )
+
+
+def plot_density_comparison():
+    print(f"reading data from {DENSITY_COMPARISON_PICKLE}...")
+    try:
+        with open(DENSITY_COMPARISON_PICKLE, "rb") as f:
+            df = pd.DataFrame(pickle.load(f))
+    except FileNotFoundError:
+        print(
+            "no data of the density comparison found. "
+            "run `python -m scripts.density_comparison` first"
+        )
+        return
+
+    fig, ax = plt.subplots(figsize=(7, 5), layout="constrained")
+    for method, color in METHOD_PALETTE.items():
+        data = df[df["method"] == method]
+        if data.empty:
+            continue
+        # the geometric mean of all polynomials with the same density, in microseconds
+        times = np.exp(
+            np.log(data["time_per_point"] * 1e6).groupby(data["density"]).mean()
+        )
+        label = METHOD_LABELS.get(method, method)
+        ax.plot(
+            times.index * 100,
+            times,
+            color=color,
+            marker=METHOD_MARKERS[method],
+            label=label,
+        )
+    ax.set(
+        xscale="log",
+        yscale="log",
+        xlabel="share of all possible monomials with a coefficient [%]   (dense to sparse)",
+        ylabel="evaluation time per point [µs]",
+    )
+    ax.invert_xaxis()
+    ticks = [100, 30, 10, 3, 1]
+    ax.set_xticks(ticks, [str(t) for t in ticks])
+    ax.grid(True)
+    ax.set_axisbelow(True)
+    degrees = df.drop_duplicates("degree")
+    top = ax.secondary_xaxis("top")
+    top.set_xticks(degrees["density"] * 100, degrees["degree"].astype(str))
+    top.set_xlabel("maximal degree of every variable")
+    for axis in (ax, top):
+        axis.tick_params(axis="x", which="minor", bottom=False, top=False)
+        axis.xaxis.set_minor_formatter(NullFormatter())
+    fig.legend(loc="outside lower center", ncol=2)
+    export_plot(
+        fig, "density comparison", docs_figure="density_comparison.png", dpi=200
+    )
+
+
+def plot_fastest_method(ax, df, horner: str, single_call: bool):
+    """colors the area where a method has the lowest total time
+
+    :param horner: whether to include the factorisation and compilation or the cached instructions
+    """
+    num_points = np.logspace(0, 7, 401)
+    all_num_monomials = np.unique(df["num_monomials"])
+    columns = np.geomspace(all_num_monomials[0], all_num_monomials[-1], 401)
+
+    def get_grid(method):
+        times = get_total_times(df[df["method"] == method], num_points, single_call)
+        # interpolate between the numbers of coefficients, on a logarithmic scale
+        x, x_measured = np.log(columns), np.log(times.index.to_numpy())
+        # NOTE: SymPy has not been measured for large polynomials
+        return np.array(
+            [np.interp(x, x_measured, t, right=np.inf) for t in np.log(times).T.values]
+        )
+
+    available = set(df["method"])
+    methods = [
+        m
+        for m in METHOD_PALETTE
+        if m in available and (m == horner or not m.startswith("multivar_horner"))
+    ]
+    fastest = np.array([get_grid(m) for m in methods]).argmin(axis=0)
+    ax.pcolormesh(
+        columns,
+        num_points,
+        fastest,
+        cmap=ListedColormap([METHOD_PALETTE[m] for m in methods]),
+        vmin=-0.5,
+        vmax=len(methods) - 0.5,
+        rasterized=True,
+    )
+    ax.set(xscale="log", yscale="log")
+
+
+def plot_fastest_methods():
+    df = read_total_times()
+    if df is None:
+        return
+    rows = {
+        "multivar_horner": "first use: with compilation",
+        "multivar_horner (cached)": "later uses: compiled code is cached",
+    }
+    # the number of variables, whether all points are evaluated at once
+    columns = [(3, False), (3, True), (5, True)]
+    fig, axes = plt.subplots(
+        2, 3, figsize=(11, 7), layout="constrained", sharex=True, sharey=True
+    )
+    for (dim, single_call), column in zip(columns, axes.T):
+        data = df[(df["dim"] == dim) & ~df["sparse"]]
+        for horner, ax in zip(rows, column):
+            plot_fastest_method(ax, data, horner, single_call)
+        mode = "all points at once" if single_call else "one point at a time"
+        column[0].set_title(f"{dim} variables\n{mode}")
+        column[1].set_xlabel("number of coefficients")
+    for label, ax in zip(rows.values(), axes[:, 0]):
+        ax.set_ylabel(f"{label}\n\nnumber of points")
+
+    available = set(df["method"])
+    handles = [
+        Patch(color=color, label=METHOD_LABELS.get(method, method))
+        for method, color in METHOD_PALETTE.items()
+        if "cached" not in method and method in available
+    ]
+    fig.legend(handles=handles, loc="outside lower center", ncol=3)
+    export_plot(fig, "fastest method", docs_figure="fastest_method.png", dpi=190)
 
 
 if __name__ == "__main__":
@@ -845,7 +1066,6 @@ if __name__ == "__main__":
 
     # TODO do not average results. measure time of a single polynomial.
     # TODO plot with seaborn in the same fashion as numerical test
-    # TODO compare & plot the performance wrt. the "density" of the polynomials. sparse <-> fully occupied
     # TODO make num tested polynomials dependent on parameters (size, time) (faster runs are more noisy)
     # run_speed_benchmark()  # generate speed test data
     # TODO include plots in documentation
@@ -854,3 +1074,6 @@ if __name__ == "__main__":
     plot_numerical_error()  # create plots with numerical test data
     plot_numerical_comparison()
     plot_speed_comparison()
+    plot_density_comparison()
+    plot_time_to_first_result()
+    plot_fastest_methods()

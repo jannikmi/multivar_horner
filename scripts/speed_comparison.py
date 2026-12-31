@@ -42,7 +42,7 @@ from tests.helpers import (
     rnd_settings_list,
     set_seed,
 )
-from tests.plotting import compute_lucrativity
+from tests.plotting import METHOD_LABELS, compute_lucrativity
 from tests.references import (
     NUMPY,
     NUMPY_POLYNOMIAL,
@@ -93,25 +93,41 @@ def get_call_count(fct, x) -> int:
     return number
 
 
-def measure_all(functions: dict, measure) -> dict[str, float]:
+def measure_all(
+    functions: dict,
+    measure,
+    num_measurements: int = NUM_MEASUREMENTS,
+    max_duration: float = inf,
+) -> dict[str, float]:
     """:return: the fastest of several measurements for every function
 
+    :param max_duration: in seconds. Do not repeat measurements after this time has been spent on a function
     NOTE: alternates between the functions. Otherwise a temporarily slower machine only affects some of them
     """
     fastest = dict.fromkeys(functions, inf)
-    for _ in range(NUM_MEASUREMENTS):
+    spent = dict.fromkeys(functions, 0.0)
+    for _ in range(num_measurements):
         for name, fct in functions.items():
+            if spent[name] > max_duration:
+                continue
+            start = time.perf_counter()
             fastest[name] = min(fastest[name], measure(name, fct))
+            spent[name] += time.perf_counter() - start
     return fastest
 
 
-def measure_evaluation(functions: dict, x: np.ndarray) -> dict[str, float]:
+def measure_evaluation(
+    functions: dict,
+    x: np.ndarray,
+    num_measurements: int = NUM_MEASUREMENTS,
+    max_duration: float = inf,
+) -> dict[str, float]:
     numbers = {name: get_call_count(fct, x) for name, fct in functions.items()}
 
     def measure(name, fct) -> float:
         return timeit.timeit(partial(fct, x), number=numbers[name]) / numbers[name]
 
-    return measure_all(functions, measure)
+    return measure_all(functions, measure, num_measurements, max_duration)
 
 
 def compare(coefficients: np.ndarray, exponents: np.ndarray) -> list[SpeedResult]:
@@ -209,8 +225,9 @@ def export_tables(results: list[list[SpeedResult]], commit: str) -> None:
     :param commit: the measured version of the package
     """
     methods = [m for m in METHODS if m != NUMPY_POLYNOMIAL]
-    times = [["polynomial", "query points", *methods]]
-    pay_off = [["polynomial", "query points", *methods[1:]]]
+    labels = [METHOD_LABELS.get(m, m) for m in methods]
+    times = [["polynomial", "query points", *labels]]
+    pay_off = [["polynomial", "query points", *labels[1:]]]
     for poly_results in results:
         horner, *others = (r for r in poly_results if r.method in methods)
         name = f"{horner.dim} variables, {horner.num_monomials} monomials"
@@ -234,7 +251,7 @@ def export_tables(results: list[list[SpeedResult]], commit: str) -> None:
         ),
         table("evaluation time", times),
         table(
-            "amount of evaluations until the setup of ``multivar_horner`` has paid off",
+            "amount of evaluations until the setup of ``HornerMultivarPolynomial`` has paid off",
             pay_off,
         ),
     ]
