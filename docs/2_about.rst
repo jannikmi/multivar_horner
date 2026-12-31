@@ -9,7 +9,7 @@ About
 
 For an explanation of multivariate Horner factorisations and the terminology used here refer to e.g. `Greedy algorithms for optimizing multivariate Horner schemes <https://dl.acm.org/doi/pdf/10.1145/980175.980179>`__ :cite:`ceberio2004greedy`
 
-A given input polynomial in canonical form (or normal form) is being factorised according to the greedy heuristic described in :cite:`ceberio2004greedy` with some additional computational tweaks.
+A given input polynomial in canonical form (or normal form) is being factorised by trying three deterministic greedy strategies—most-common factor :cite:`ceberio2004greedy`, highest immediate multiplication savings, and a factor-reuse-aware variant—and keeping the factorisation tree with the fewest multiplications (counting each unique factor once).
 The resulting Horner factorisation requires less operations for evaluation and is being computed by growing a "Horner Factorisation Tree".
 When the polynomial is fully factorized (= all leaves cannot be factorised any more), the instructions for evaluating the polynomial are being compiled to C.
 Without a C compiler, and for complex query points, a computational "recipe" (stored internally as ``numpy`` arrays) is being used instead.

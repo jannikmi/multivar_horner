@@ -6,6 +6,9 @@ __________
 
 API:
 
+* ``HornerMultivarPolynomial`` now tries three deterministic greedy factorisation strategies and keeps
+  the one with the fewest multiplications, see the documentation. Previously cached instructions are not reused.
+  Thanks to `@dubstefu <https://github.com/dubstefu>`__.
 * ``HornerMultivarPolynomialOpt`` now uses the default Horner factorisation when repeated-factor reuse makes it strictly cheaper; ties keep the searched factorisation.
 
 bugfixes:

@@ -31,10 +31,11 @@ A use case however is to compute and store a minimal representation of a polynom
   factorisation if its ``num_ops`` is lower than that of the search result. On a tie it keeps the
   search result. Another factorisation may have an even lower ``num_ops`` (see
   `issue #148 <https://github.com/jannikmi/multivar_horner/issues/148>`_).
-* Across 2,985 polynomials, the mean ``num_ops`` was 17.42 for the canonical form, 9.50 for
-  the default heuristic and 9.29 for ``HornerMultivarPolynomialOpt``. The selected factorisation
-  beat the default in 15.7% of cases and tied in 84.3%. The search result alone would have used
-  more multiplications than the default in 2.8% of cases.
+* The gain compared to the default heuristic is usually small. Across 2,985 polynomials with 3 variables,
+  2–6 monomials and exponents up to 3, the mean ``num_ops`` was 17.42 for the canonical form, 9.41 for
+  the default heuristic and 9.28 for ``HornerMultivarPolynomialOpt``. The selected factorisation
+  beat the default in 10.1% of cases and tied in 89.9%. The search result alone would have used
+  more multiplications than the default in 3.8% of cases.
 * To reproduce the sample, use NumPy ``default_rng(0)`` to draw 3,000 polynomials with 2–6 monomials
   and three exponents per monomial, each from 0–3. Remove duplicate monomials and discard
   polynomials with fewer than two distinct terms.
