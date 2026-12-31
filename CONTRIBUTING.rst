@@ -47,6 +47,8 @@ Probably for some features the documentation is missing or unclear. You can help
 
 Keep the ``README.md`` brief. Do not repeat details from the documentation (``docs/``) in it,
 e.g. benchmark tables, numbers or examples. Summarise them in one or two sentences and link to the documentation instead.
+Visualisations, e.g. a banner, a diagram or a figure of a benchmark, are welcome if they help to understand the package quickly.
+Use absolute URLs for images, since PyPI does not resolve relative paths, and add an alternative text.
 
 
 Submit Feedback
