@@ -4,6 +4,13 @@ Changelog
 Unreleased
 __________
 
+documentation:
+
+* The comparison with SymPy and NumPy and the conversion of polynomials from other libraries have their own pages.
+
+4.1.0 (2026-12-31)
+__________________
+
 API:
 
 * ``HornerMultivarPolynomial`` now tries three deterministic greedy factorisation strategies and keeps
@@ -18,10 +25,6 @@ bugfixes:
   but new polynomials no longer reuse its possibly outdated instructions from the cache.
   Version 4.0.1 and earlier can not load Horner polynomials exported by this version.
   Contributed by `zwei0213 <https://github.com/zwei0213>`__ in `#226 <https://github.com/jannikmi/multivar_horner/pull/226>`__.
-
-documentation:
-
-* The comparison with SymPy and NumPy and the conversion of polynomials from other libraries have their own pages.
 
 internal:
 
