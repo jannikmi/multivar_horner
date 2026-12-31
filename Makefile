@@ -1,31 +1,28 @@
+.PHONY: lock update install venv hook hookup test tox clean docs
+
 lock:
-	poetry lock
+	uv lock
 
 update:
-	@echo "pinning the dependencies specified in 'pyproject.toml':"
-	poetry update
+	uv lock --upgrade
 
 install:
-	poetry install --with docs,dev --all-extras --sync
+	uv sync --locked --python 3.12 --group docs --extra numba
 
-VENV_NAME=multivar_horner
-venv:
-	conda create -y -n ${VENV_NAME} python=3.12 poetry
-	(conda activate ${VENV_NAME} && poetry install)
+venv: install
 
 hook:
-	pre-commit install
-	pre-commit run --all-files
+	uv run pre-commit install
+	uv run pre-commit run --all-files
 
 hookup:
-	pre-commit autoupdate
+	uv run pre-commit autoupdate
 
 test:
-	poetry run pytest
+	uv run pytest
 
 tox:
-	tox
-
+	uv run tox
 
 clean:
 	rm -rf .pytest_cache .coverage coverage.xml tests/__pycache__ src/__pycache__ mlruns/ .mypyp_cache/
@@ -33,7 +30,4 @@ clean:
 # documentation generation:
 # https://docs.readthedocs.io/en/stable/intro/getting-started-with-sphinx.html
 docs:
-	(cd docs && make html)
-
-
-.PHONY: clean test venv vpn docs
+	uv run --group docs $(MAKE) -C docs html

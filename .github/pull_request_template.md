@@ -10,8 +10,8 @@
 
 See the [contribution guidelines](https://github.com/jannikmi/multivar_horner/blob/master/CONTRIBUTING.rst).
 
-- [ ] I installed the pre-commit hooks, and `poetry run pre-commit run --all-files` passes
-- [ ] I ran the full test suite (`poetry run pytest`) on the final version of the changes, and it passes
+- [ ] I installed the pre-commit hooks, and `uv run pre-commit run --all-files` passes
+- [ ] I ran the full test suite (`uv run pytest`) on the final version of the changes, and it passes
 - [ ] I understand the changes and can explain them
 - [ ] I have no other open pull request in this repository (does not apply to maintainers)
 - [ ] Notable changes are documented in `CHANGELOG.rst`. Entries of external contributions credit the contributor and link the pull request

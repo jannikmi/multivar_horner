@@ -26,7 +26,7 @@ DATE_PATTERN = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 
 def pyproject_version() -> str:
     with PYPROJECT.open("rb") as f:
-        return tomllib.load(f)["tool"]["poetry"]["version"]
+        return tomllib.load(f)["project"]["version"]
 
 
 def _cff_pattern(key: str) -> re.Pattern:
