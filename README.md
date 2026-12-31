@@ -16,8 +16,6 @@
 [![DOI](https://zenodo.org/badge/155578190.svg)](https://zenodo.org/badge/latestdoi/155578190)
 [![Ruff](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/ruff/main/assets/badge/v2.json)](https://github.com/astral-sh/ruff)
 
-Fast and numerically stable evaluation of multivariate polynomials in Python.
-
 `multivar_horner` takes the coefficients and exponents of a polynomial in any number of variables and
 rewrites it with a multivariate [Horner scheme ("Horner's method", "Horner's rule")](https://en.wikipedia.org/wiki/Horner%27s_method).
 The result requires fewer operations, which makes the evaluation faster and reduces rounding errors.
