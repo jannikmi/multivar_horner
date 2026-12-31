@@ -94,28 +94,40 @@ def get_call_count(fct, x) -> int:
 
 
 def measure_all(
-    functions: dict, measure, num_measurements: int = NUM_MEASUREMENTS
+    functions: dict,
+    measure,
+    num_measurements: int = NUM_MEASUREMENTS,
+    max_duration: float = inf,
 ) -> dict[str, float]:
     """:return: the fastest of several measurements for every function
 
+    :param max_duration: in seconds. Do not repeat measurements after this time has been spent on a function
     NOTE: alternates between the functions. Otherwise a temporarily slower machine only affects some of them
     """
     fastest = dict.fromkeys(functions, inf)
+    spent = dict.fromkeys(functions, 0.0)
     for _ in range(num_measurements):
         for name, fct in functions.items():
+            if spent[name] > max_duration:
+                continue
+            start = time.perf_counter()
             fastest[name] = min(fastest[name], measure(name, fct))
+            spent[name] += time.perf_counter() - start
     return fastest
 
 
 def measure_evaluation(
-    functions: dict, x: np.ndarray, num_measurements: int = NUM_MEASUREMENTS
+    functions: dict,
+    x: np.ndarray,
+    num_measurements: int = NUM_MEASUREMENTS,
+    max_duration: float = inf,
 ) -> dict[str, float]:
     numbers = {name: get_call_count(fct, x) for name, fct in functions.items()}
 
     def measure(name, fct) -> float:
         return timeit.timeit(partial(fct, x), number=numbers[name]) / numbers[name]
 
-    return measure_all(functions, measure, num_measurements)
+    return measure_all(functions, measure, num_measurements, max_duration)
 
 
 def compare(coefficients: np.ndarray, exponents: np.ndarray) -> list[SpeedResult]:
