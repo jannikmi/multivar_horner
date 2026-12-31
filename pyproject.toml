@@ -1,6 +1,6 @@
 [tool.poetry]
 name = "multivar_horner"
-version = "4.0.1"
+version = "4.1.0"
 license = "MIT"
 readme = "README.md"
 repository = "https://github.com/jannikmi/multivar_horner"
