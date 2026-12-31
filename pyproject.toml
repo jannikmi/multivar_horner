@@ -53,7 +53,7 @@ numba = ["numba>=0.64,<1"]
 [dependency-groups]
 docs = [
     "Sphinx>=5,<10",
-    "sphinx-rtd-theme>=2,<4",
+    "furo",
     "sphinxcontrib-bibtex",
 ]
 dev = [
@@ -132,9 +132,6 @@ legacy_tox_ini = """
 
     [testenv:docs]
     basepython = python3.12
-    deps =
-        Sphinx>=5,<6
-        sphinx-rtd-theme>=1,<2
-        sphinxcontrib-bibtex
+    dependency_groups = docs
     commands = sphinx-build -W --keep-going -b html docs {envtmpdir}/html
 """
