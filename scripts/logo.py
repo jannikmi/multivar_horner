@@ -5,15 +5,18 @@ Reproduce the files in ``docs/_static/`` (from the root directory of the reposit
     python -m pip install . matplotlib
     python -m scripts.logo
 
-The logo is a simplified version of the factorisation tree in ``horner_factorisation.svg``:
-the same variable (orange) is factored out repeatedly.
+The logo shows the pattern of a multivariate Horner factorisation: different variables are factored out
+of nested brackets, x(... y(...
 
 GitHub only allows maintainers to change the social preview:
 upload ``social_preview.png`` in the settings of the repository after changing it.
 """
 
 import matplotlib.pyplot as plt
-from matplotlib.patches import FancyBboxPatch
+import numpy as np
+from matplotlib.patches import FancyBboxPatch, PathPatch
+from matplotlib.textpath import TextPath
+from matplotlib.transforms import Affine2D
 
 from scripts.factorisation_diagram import FIGURE_PATH, SVG_STYLE, export_svg
 
@@ -25,7 +28,7 @@ DESCRIPTION = (
     "Fast and numerically stable evaluation\nof multivariate polynomials in Python"
 )
 
-TILE, FACTORED, REMAINING, BRANCH = "#1c2733", "#f47230", "#dfe6ec", "#8c9bab"
+TILE, FACTORED, BRACKET = "#1c2733", "#f47230", "#f0f6fc"
 # background, border, name, description
 LIGHT = ("#ffffff", "#d1d9e0", "#1c2733", "#59636e")
 DARK = ("#0d1117", "#3d444d", "#f0f6fc", "#9198a1")
@@ -54,37 +57,50 @@ def draw_box(ax, x, y, width, height, radius, color, border="none", zorder=1):
     )
 
 
+def draw_variable(ax, name, x, y, height):
+    """draws the variable centered at the given point"""
+    # the serifs keep the letters recognisable as variables. This font is part of matplotlib
+    path = TextPath((0, 0), f"${name}$", size=100, prop={"math_fontfamily": "cm"})
+    box = path.get_extents()
+    scale = height / box.height
+    transform = (
+        Affine2D()
+        .translate(-(box.x0 + box.x1) / 2, -(box.y0 + box.y1) / 2)
+        .scale(scale, -scale)
+        .translate(x, y)
+    )
+    ax.add_patch(
+        PathPatch(
+            transform.transform_path(path),
+            facecolor=FACTORED,
+            edgecolor=FACTORED,
+            lw=0.13 * height,  # bold
+            joinstyle="round",
+            zorder=2,
+        )
+    )
+
+
+def draw_bracket(ax, x, y, height):
+    """draws an opening bracket. x is its leftmost point"""
+    t = np.linspace(-1, 1, 40)
+    ax.plot(
+        x + 0.19 * height * t**2,
+        y + height / 2 * t,
+        color=BRACKET,
+        lw=0.15 * height,
+        solid_capstyle="round",
+        zorder=2,
+    )
+
+
 def draw_logo(ax, x, y, size):
     unit = size / 64
     draw_box(ax, x, y, size, size, 13 * unit, TILE)
-    box = 13 * unit
-    # the centers of the rows and columns
-    centers = [(14 + 18 * i) * unit for i in range(3)]
-    line = {"color": BRANCH, "lw": 2.6 * unit, "zorder": 2, "solid_joinstyle": "round"}
-
-    def draw_node(column, row, color):
-        draw_box(
-            ax,
-            x + centers[column] - box / 2,
-            y + centers[row] - box / 2,
-            box,
-            box,
-            3.2 * unit,
-            color,
-            zorder=3,
-        )
-
-    for i in range(2):
-        here, below = centers[i], centers[i + 1]
-        # the remaining summand
-        ax.plot([x + here, x + centers[2]], [y + here, y + here], **line)
-        # the polynomial which is multiplied by the variable
-        ax.plot(
-            [x + here, x + here, x + below], [y + here, y + below, y + below], **line
-        )
-        draw_node(i, i, FACTORED)
-        draw_node(2, i, REMAINING)
-    draw_node(2, 2, FACTORED)
+    draw_variable(ax, "x", x + 17 * unit, y + 21 * unit, 14 * unit)
+    draw_bracket(ax, x + 31.5 * unit, y + 20 * unit, 24 * unit)
+    draw_variable(ax, "y", x + 34 * unit, y + 46 * unit, 17 * unit)
+    draw_bracket(ax, x + 49 * unit, y + 43.5 * unit, 24 * unit)
 
 
 def draw_lockup(ax, x, y, size, colors):
