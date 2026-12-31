@@ -1,6 +1,13 @@
 Changelog
 =========
 
+Unreleased
+__________
+
+documentation:
+
+* The comparison with SymPy and NumPy and the conversion of polynomials from other libraries have their own pages.
+
 4.1.0 (2026-12-31)
 __________________
 

@@ -32,6 +32,26 @@ If you don't have a C compiler (``gcc`` or ``cc``) installed you also need to in
     Set the environment variable ``NUMBA_CACHE_DIR`` to a writable directory in this case.
 
 
+.. _supported_environments:
+
+Supported environments
+----------------------
+
+The latest version requires Python >=3.12,<4 without restricting future Python 3 minor releases,
+and NumPy >=2.2,<2.7, subject to its own Python requirements.
+Numba can require an older NumPy version: the ``numba`` extra then installs the latest one it supports.
+The Python and NumPy minimums follow the three-year and two-year support windows, respectively,
+recommended by `SPEC 0 <https://scientific-python.org/specs/spec-0000/>`__.
+CI covers Python 3.12–3.15 with the latest and Python 3.12 with the oldest supported NumPy version,
+both with and without the optional Numba extra (Numba >=0.64,<1).
+Python 3.8–3.11 users should retain the 3.1 series.
+
+Real evaluation uses a C compiler (``gcc`` or ``cc``) by default.
+Install ``multivar_horner[numba]`` for accelerated recipe evaluation when a compiler is unavailable.
+Complex evaluation always uses the recipe backend.
+Compiled evaluator caches are platform-specific, so the same installation can be used safely on ARM64 and x86_64 systems
+without reusing incompatible binaries.
+
 
 Basics
 ------
@@ -87,6 +107,9 @@ With the class ``HornerMultivarPolynomialOpt`` a polynomial can be represented i
 
 With the class ``MultivarPolynomial`` a polynomial can be represented in :ref:`canonical form <canonical_usage>`.
 
+
+If you already have a polynomial in SymPy, NumPy or scikit-learn, see :ref:`how to convert it <conversions>`.
+Whether a Horner factorisation is worth it for your polynomial is described in :ref:`which method to use <which_method>`.
 
 All available features of this package are explained :ref:`HERE <usage>`.
 

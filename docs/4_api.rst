@@ -22,3 +22,9 @@ HornerMultivarPolynomialOpt
 ---------------------------
 
 .. autoclass:: HornerMultivarPolynomialOpt
+
+
+load_pickle
+-----------
+
+.. autofunction:: load_pickle

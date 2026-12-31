@@ -77,95 +77,11 @@ Pass ``rectify_input=False`` to disable the conversion. Input of any other type 
 
 
 
-.. _conversions:
-
 polynomials from other libraries
 --------------------------------
 
-Polynomials which already exist in another library can be converted by passing their coefficients and exponents.
-``multivar_horner`` does not depend on any of the following libraries.
+Polynomials of SymPy, NumPy and scikit-learn can be converted, see :ref:`how to convert them <conversions>`.
 
-
-SymPy
-^^^^^
-
-If you evaluate a polynomial with ``sympy.lambdify()``, you can use a Horner factorisation instead:
-
-.. code-block:: python
-
-    import sympy
-
-    from multivar_horner import HornerMultivarPolynomial
-
-    x, y, z = sympy.symbols("x y z")
-    expression = (x + 2 * y) ** 3 - z / 3 + 5
-
-    # the order of the variables is the order of the coordinates of the query points
-    exponents, coefficients = zip(*sympy.Poly(expression, x, y, z).terms())
-    polynomial = HornerMultivarPolynomial([float(c) for c in coefficients], exponents)
-
-    polynomial([1.0, -2.0, 3.0])  # -23.0
-
-The coefficients are rounded to ``float64``.
-Pass all variables of the expression to ``sympy.Poly()``, the other symbols would be part of the coefficients.
-
-
-NumPy
-^^^^^
-
-The functions of ``numpy.polynomial.polynomial``, e.g. ``polyval2d()``, take an array ``c``
-with the coefficient of :math:`x^i y^j` at ``c[i, j]``.
-The indices of the non zero entries are hence the exponents:
-
-.. code-block:: python
-
-    import numpy as np
-
-    from multivar_horner import HornerMultivarPolynomial
-
-    c = np.array([[5.0, 0.0, 1.0], [0.0, 2.0, 0.0]])  # 5 + y^2 + 2 x y
-    polynomial = HornerMultivarPolynomial(c[c != 0], np.argwhere(c != 0))
-
-    polynomial([2.0, 3.0])  # 26.0
-
-This works for any number of variables. An array without non zero entries raises an error,
-since a polynomial requires at least one monomial.
-
-``np.polyval()`` expects the coefficient of the highest degree first: reverse such arrays with ``c[::-1]``.
-``numpy.polynomial.Polynomial`` objects may scale their input: use ``p.convert().coef``.
-
-
-scikit-learn
-^^^^^^^^^^^^
-
-A linear regression on ``PolynomialFeatures`` is a polynomial:
-
-.. code-block:: python
-
-    import numpy as np
-    from sklearn.linear_model import LinearRegression
-    from sklearn.preprocessing import PolynomialFeatures
-
-    from multivar_horner import HornerMultivarPolynomial
-
-    X = np.random.default_rng(0).uniform(-1, 1, size=(50, 2))
-    y = 1 + 2 * X[:, 0] ** 2 - 3 * X[:, 0] * X[:, 1]
-
-    features = PolynomialFeatures(degree=2, include_bias=False)
-    model = LinearRegression().fit(features.fit_transform(X), y)
-
-    # the intercept is the coefficient of the constant monomial
-    exponents = np.vstack([np.zeros(features.n_features_in_, int), features.powers_])
-    coefficients = np.r_[model.intercept_, model.coef_]
-    polynomial = HornerMultivarPolynomial(coefficients, exponents)
-
-    polynomial(X)  # the same values as model.predict(features.transform(X))
-
-``include_bias=False`` is required. Otherwise the constant monomial occurs twice, which raises an error.
-
-For multiple targets with ``fit_intercept=True``, pass ``np.vstack([model.intercept_, model.coef_.T])`` as coefficients
-in order to `evaluate all polynomials at once <#evaluating-multiple-polynomials-with-the-same-exponents>`__.
-Other transformations of the input, e.g. ``StandardScaler``, are not part of this polynomial.
 
 
 .. _horner_usage:
@@ -232,7 +148,7 @@ when its factorisation tree should be kept after the factorisation process
 canonical form
 --------------
 
-it is possible to represent the polynomial without any factorisation (refered to as 'canonical form' or 'normal form'):
+it is possible to represent the polynomial without any factorisation (referred to as 'canonical form' or 'normal form'):
 
 .. code-block:: python
 
@@ -254,6 +170,136 @@ use this if ...
     in the case of unfactorised polynomials many unnecessary operations are being done
     (internally uses naive numpy matrix operations)
 
+
+
+
+evaluating a polynomial
+-----------------------
+
+in order to evaluate a polynomial at a point ``x``:
+
+
+.. code-block:: python
+
+    # define a query point and evaluate the polynomial
+    x = [-2.0, 3.0, 1.0]  # N coordinates
+    p_x = polynomial(x)  # -29.0
+
+
+or
+
+
+.. code-block:: python
+
+    p_x = polynomial.eval(x)  # -29.0
+
+
+evaluating a polynomial at multiple query points
+------------------------------------------------
+
+pass an array with one query point per row to evaluate all points at once:
+
+.. code-block:: python
+
+    x = np.array([[-2.0, 3.0, 1.0], [1.0, 1.0, 1.0]])  # shape [num_points, N]
+    p_x = polynomial(x)  # array([-29.,  11.]), shape [num_points]
+
+
+For Horner factorised polynomials this is much faster than calling ``eval()`` for every point, because the loop over the points is compiled as well.
+This requires a C compiler or ``Numba`` (``Numba`` in the case of complex query points).
+
+
+.. _multiple_polynomials:
+
+evaluating multiple polynomials with the same exponents
+-------------------------------------------------------
+
+polynomials which only differ in their coefficients can be represented by a single object.
+Pass the coefficients as an array with one row per monomial and one column per polynomial:
+
+.. code-block:: python
+
+    multiple_coefficients = np.array(
+        [[5.0, 1.0], [1.0, 0.0], [2.0, 0.5], [3.0, -1.0]], dtype=np.float64
+    )  # shape [num_monomials, num_polynomials]
+    polynomials = HornerMultivarPolynomial(multiple_coefficients, exponents)
+
+    x = np.array([-2.0, 3.0, 1.0])
+    p_x = polynomials(x)  # array([-29.,   9.]), shape [num_polynomials]
+
+    x = np.array([[-2.0, 3.0, 1.0], [1.0, 1.0, 1.0]])  # shape [num_points, N]
+    p_x = polynomials(x)  # shape [num_points, num_polynomials]
+    # array([[-29. ,   9. ],
+    #        [ 11. ,   0.5]])
+
+
+The factors of a Horner factorisation are computed only once per query point and shared by all polynomials.
+This also works with ``MultivarPolynomial`` and for complex query points.
+
+
+evaluating a polynomial at complex query points
+-----------------------------------------------
+
+.. code-block:: python
+
+    x = np.array([-2.0 + 1.0j, 3.0 - 1.0j, 1.0 + 0.5j], dtype=np.complex128)
+    p_x = polynomial.eval_complex(x)
+
+
+Multiple complex query points can also be given as an array with shape ``[num_points, N]``.
+
+
+computing the partial derivative of a polynomial
+------------------------------------------------
+
+
+.. note::
+
+    partial derivatives will be instances of the same parent class
+
+
+
+.. note::
+
+    all given additional keyword arguments will be passed to the constructor of the derivative polynomial
+
+
+.. note::
+
+    dimension counting starts with 1 -> the first dimension is #1!
+    The attribute ``unused_variables`` however contains indices starting with 0 (= columns of the exponents).
+
+
+.. note::
+
+    the derivative with respect to a variable the polynomial does not depend on is the zero polynomial
+
+
+.. code-block:: python
+
+    deriv_2 = horner_polynomial.get_partial_derivative(2, compute_representation=True)
+    # p(x) = x_1 (x_1^2 (1.0) + 3.0 x_3)
+
+
+
+
+computing the gradient of a polynomial
+------------------------------------------------
+
+.. note::
+
+    all given additional keyword arguments will be passed to the constructor of the derivative polynomials
+
+
+
+.. code-block:: python
+
+    grad = horner_polynomial.get_gradient(compute_representation=True)
+    # grad = [
+    #     p(x) = x_1 (x_1 (3.0 x_2) + 4.0 x_3) + 3.0 x_2 x_3,
+    #     p(x) = x_1 (x_1^2 (1.0) + 3.0 x_3),
+    #     p(x) = x_1 (x_1 (2.0) + 3.0 x_2)
+    # ]
 
 
 
@@ -327,7 +373,7 @@ change the coefficients of a polynomial
 ---------------------------------------
 
 in order to access the polynomial string representation with the updated coefficients pass ``compute_representation=True``
-with ``in_place=False`` a new polygon object is being generated
+with ``in_place=False`` a new polynomial object is being generated
 
 
 .. note::
@@ -501,69 +547,6 @@ use the class ``HornerMultivarPolynomialOpt`` instead, if the exported polynomia
 
 
 
-evaluating a polynomial
------------------------
-
-in order to evaluate a polynomial at a point ``x``:
-
-
-.. code-block:: python
-
-    # define a query point and evaluate the polynomial
-    x = [-2.0, 3.0, 1.0]  # N coordinates
-    p_x = polynomial(x)  # -29.0
-
-
-or
-
-
-.. code-block:: python
-
-    p_x = polynomial.eval(x)  # -29.0
-
-
-evaluating a polynomial at multiple query points
-------------------------------------------------
-
-pass an array with one query point per row to evaluate all points at once:
-
-.. code-block:: python
-
-    x = np.array([[-2.0, 3.0, 1.0], [1.0, 1.0, 1.0]])  # shape [num_points, N]
-    p_x = polynomial(x)  # array([-29.,  11.]), shape [num_points]
-
-
-For Horner factorised polynomials this is much faster than calling ``eval()`` for every point, because the loop over the points is compiled as well.
-This requires a C compiler or ``Numba`` (``Numba`` in the case of complex query points).
-
-
-evaluating multiple polynomials with the same exponents
--------------------------------------------------------
-
-polynomials which only differ in their coefficients can be represented by a single object.
-Pass the coefficients as an array with one row per monomial and one column per polynomial:
-
-.. code-block:: python
-
-    exponents = np.array([[0, 0, 0], [3, 1, 0], [2, 0, 1], [1, 1, 1]], dtype=np.uint32)
-    coefficients = np.array(
-        [[5.0, 1.0], [1.0, 0.0], [2.0, 0.5], [3.0, -1.0]], dtype=np.float64
-    )  # shape [num_monomials, num_polynomials]
-    polynomials = HornerMultivarPolynomial(coefficients, exponents)
-
-    x = np.array([-2.0, 3.0, 1.0])
-    p_x = polynomials(x)  # array([-29.,   9.]), shape [num_polynomials]
-
-    x = np.array([[-2.0, 3.0, 1.0], [1.0, 1.0, 1.0]])  # shape [num_points, N]
-    p_x = polynomials(x)  # shape [num_points, num_polynomials]
-    # array([[-29. ,   9. ],
-    #        [ 11. ,   0.5]])
-
-
-The factors of a Horner factorisation are computed only once per query point and shared by all polynomials.
-This also works with ``MultivarPolynomial`` and for complex query points.
-
-
 comparing polynomials
 ---------------------
 
@@ -574,68 +557,3 @@ The hash value only depends on the exponents, so it does not change with the coe
 .. code-block:: python
 
     polynomial == polynomial.change_coefficients(new_coefficients)  # False
-
-
-evaluating a polynomial at complex query points
------------------------------------------------
-
-.. code-block:: python
-
-    x = np.array([-2.0 + 1.0j, 3.0 - 1.0j, 1.0 + 0.5j], dtype=np.complex128)
-    p_x = polynomial.eval_complex(x)
-
-
-Multiple complex query points can also be given as an array with shape ``[num_points, N]``.
-
-
-computing the partial derivative of a polynomial
-------------------------------------------------
-
-
-.. note::
-
-    partial derivatives will be instances of the same parent class
-
-
-
-.. note::
-
-    all given additional keyword arguments will be passed to the constructor of the derivative polynomial
-
-
-.. note::
-
-    dimension counting starts with 1 -> the first dimension is #1!
-    The attribute ``unused_variables`` however contains indices starting with 0 (= columns of the exponents).
-
-
-.. note::
-
-    the derivative with respect to a variable the polynomial does not depend on is the zero polynomial
-
-
-.. code-block:: python
-
-    deriv_2 = polynomial.get_partial_derivative(2, compute_representation=True)
-    # p(x) = x_1 (x_1^2 (1.0) + 3.0 x_3)
-
-
-
-
-computing the gradient of a polynomial
-------------------------------------------------
-
-.. note::
-
-    all given additional keyword arguments will be passed to the constructor of the derivative polynomials
-
-
-
-.. code-block:: python
-
-    grad = polynomial.get_gradient(compute_representation=True)
-    # grad = [
-    #     p(x) = x_1 (x_1 (3.0 x_2) + 4.0 x_3) + 3.0 x_2 x_3,
-    #     p(x) = x_1 (x_1^2 (1.0) + 3.0 x_3),
-    #     p(x) = x_1 (x_1 (2.0) + 3.0 x_2)
-    # ]

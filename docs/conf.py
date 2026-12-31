@@ -124,6 +124,10 @@ pygments_style = "sphinx"
 
 html_theme = "sphinx_rtd_theme"
 
+# canonical URL: search engines should show "latest" and not the same page of another version, e.g. "stable".
+# NOTE: READTHEDOCS_CANONICAL_URL contains the version which is being built
+html_baseurl = "https://multivar-horner.readthedocs.io/en/latest/"
+
 # Add any paths that contain custom static files (such as style sheets) here,
 # relative to this directory. They are copied after the builtin static files,
 # so a file named "default.css" will overwrite the builtin "default.css".
