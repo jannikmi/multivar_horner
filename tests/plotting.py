@@ -64,6 +64,19 @@ METHOD_LABELS = {
     "multivar_horner (cached)": "HornerMultivarPolynomial, cached (this package)",
     "MultivarPolynomial": "MultivarPolynomial (this package)",
 }
+# the representations are evaluated by the classes of this package -> same colors and markers
+REPR_NAIVE = "canonical form"
+REPR_HORNER = "Horner factorisation"
+REPRESENTATION_STYLE = {
+    "palette": {
+        REPR_NAIVE: METHOD_PALETTE["MultivarPolynomial"],
+        REPR_HORNER: METHOD_PALETTE["multivar_horner"],
+    },
+    "markers": {
+        REPR_NAIVE: METHOD_MARKERS["MultivarPolynomial"],
+        REPR_HORNER: METHOD_MARKERS["multivar_horner"],
+    },
+}
 
 
 def get_plot_name(file_name="plot"):
@@ -576,6 +589,7 @@ def plot_num_err_heatmap(results):
     )
     heatmap_data = heatmap_data.iloc[::-1]  # reverse
 
+    plt.figure(layout="constrained")
     sns.heatmap(
         heatmap_data,
         annot=True,
@@ -618,17 +632,15 @@ def plot_num_error_growth_comparison(results):
     attr_name_representation = "representation"
     attr_name_num_coeff = "number of coefficients"
     attr_name_numerical_err = "median relative numerical error"
-    repr_name_horner = "Horner factorisation"
-    repr_name_naive = "canonical form"
 
     df_naive = pd.DataFrame(
         {
             attr_name_num_coeff: num_coeffs_unique_naive,
             attr_name_numerical_err: numerical_err_naive_median,
-            attr_name_representation: repr_name_naive,
+            attr_name_representation: REPR_NAIVE,
         }
     )
-    df_naive[attr_name_representation] = repr_name_naive
+    df_naive[attr_name_representation] = REPR_NAIVE
 
     df_horner = pd.DataFrame(
         {
@@ -636,15 +648,18 @@ def plot_num_error_growth_comparison(results):
             attr_name_numerical_err: numerical_err_horner_median,
         }
     )
-    df_horner[attr_name_representation] = repr_name_horner
+    df_horner[attr_name_representation] = REPR_HORNER
 
     df = pd.concat([df_naive, df_horner], ignore_index=True)
 
+    plt.figure(layout="constrained")
     sns.scatterplot(
         x=attr_name_num_coeff,
         y=attr_name_numerical_err,
         hue=attr_name_representation,
+        style=attr_name_representation,
         data=df,
+        **REPRESENTATION_STYLE,
         # alpha=ALPHA
     )
     # plot = sns.relplot(x=attr_name_num_coeff, y=attr_name_numerical_err, hue=attr_name_representation,
@@ -674,9 +689,6 @@ def plot_num_coeffs2num_ops(results):
     attr_name_representation = "representation"
     attr_name_dimensionality = "dimensionality"
 
-    repr_name_horner = "Horner factorisation"
-    repr_name_naive = "canonical form"
-
     results = filter_results(has_nonzero_num_ops_horner, results)
 
     # compare the number of operations to the number of coefficients
@@ -693,7 +705,7 @@ def plot_num_coeffs2num_ops(results):
             attr_name_dimensionality: dims,
         }
     )
-    df_naive[attr_name_representation] = repr_name_naive
+    df_naive[attr_name_representation] = REPR_NAIVE
 
     df_horner = pd.DataFrame(
         {
@@ -702,18 +714,21 @@ def plot_num_coeffs2num_ops(results):
             attr_name_dimensionality: dims,
         }
     )
-    df_horner[attr_name_representation] = repr_name_horner
+    df_horner[attr_name_representation] = REPR_HORNER
 
     df = pd.concat([df_naive, df_horner], ignore_index=True)
 
     # compare the number of operations to the number of coefficients
     # num_ops_horner, num_coeffs1, dim1 = rmv_zeros(num_ops_horner, num_coeffs, dim)
+    plt.figure(layout="constrained")
     sns.scatterplot(
         x=attr_name_num_coeff,
         y=attr_name_num_ops,
         data=df,
         # hue=attr_name_dimensionality,
         hue=attr_name_representation,
+        style=attr_name_representation,
+        **REPRESENTATION_STYLE,
     )
     title = "opsVS coeffs"
     # plot.set_title(title)

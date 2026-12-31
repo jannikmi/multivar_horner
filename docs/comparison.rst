@@ -252,9 +252,9 @@ As a result the Horner factorisations are computationally easier to evaluate.
 Numerical error
 ---------------
 
-In order to compute the numerical error, each polynomial has been evaluated at a point chosen uniformly random from $[-1; 1]^m$ with the different methods.
+In order to compute the numerical error, each polynomial has been evaluated at a point chosen uniformly random from :math:`[-1; 1]^m` with the different methods.
 The polynomial evaluation algorithms use 64-bit floating point numbers, whereas the ground truth has been computed with exact rational arithmetic.
-To receive more representative results, each polynomial has been evaluated 100 times with different points and uniformly random coefficients in the range $[-1; 1]$.
+To receive more representative results, each polynomial has been evaluated 100 times with different points and uniformly random coefficients in the range :math:`[-1; 1]`.
 The figures show the median of the absolute errors relative to the ground truth.
 In contrast to the average, the median is not dominated by the few cases with a ground truth close to 0, where the relative errors are very large.
 
