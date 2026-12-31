@@ -19,6 +19,10 @@ bugfixes:
   Version 4.0.1 and earlier can not load Horner polynomials exported by this version.
   Contributed by `zwei0213 <https://github.com/zwei0213>`__ in `#226 <https://github.com/jannikmi/multivar_horner/pull/226>`__.
 
+documentation:
+
+* The comparison with SymPy and NumPy and the conversion of polynomials from other libraries have their own pages.
+
 internal:
 
 * Test the evaluation results against SymPy and NumPy, with the same methods as in the speed comparison.

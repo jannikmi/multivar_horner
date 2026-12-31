@@ -5,7 +5,7 @@
 
 .. image:: https://readthedocs.org/projects/multivar_horner/badge/?version=latest
     :alt: documentation status
-    :target: https://multivar_horner.readthedocs.io/en/latest/?badge=latest
+    :target: https://multivar-horner.readthedocs.io/en/latest/?badge=latest
 
 .. image:: https://img.shields.io/pypi/pyversions/multivar_horner.svg
     :alt: supported Python versions
