@@ -6,7 +6,7 @@ Reproduce the files in ``docs/_static/`` (from the root directory of the reposit
     python -m scripts.logo
 
 The logo shows the pattern of a multivariate Horner factorisation: different variables are factored out
-of nested brackets, x(... y(...
+of nested brackets, x_1(... x_2(...
 
 GitHub only allows maintainers to change the social preview:
 upload ``social_preview.png`` in the settings of the repository after changing it.
@@ -57,10 +57,10 @@ def draw_box(ax, x, y, width, height, radius, color, border="none", zorder=1):
     )
 
 
-def draw_variable(ax, name, x, y, height):
-    """draws the variable centered at the given point"""
+def draw_symbol(ax, symbol, x, y, height):
+    """draws the symbol centered at the given point"""
     # the serifs keep the letters recognisable as variables. This font is part of matplotlib
-    path = TextPath((0, 0), f"${name}$", size=100, prop={"math_fontfamily": "cm"})
+    path = TextPath((0, 0), f"${symbol}$", size=100, prop={"math_fontfamily": "cm"})
     box = path.get_extents()
     scale = height / box.height
     transform = (
@@ -97,10 +97,13 @@ def draw_bracket(ax, x, y, height):
 def draw_logo(ax, x, y, size):
     unit = size / 64
     draw_box(ax, x, y, size, size, 13 * unit, TILE)
-    draw_variable(ax, "x", x + 17 * unit, y + 21 * unit, 14 * unit)
-    draw_bracket(ax, x + 31.5 * unit, y + 20 * unit, 24 * unit)
-    draw_variable(ax, "y", x + 34 * unit, y + 46 * unit, 17 * unit)
-    draw_bracket(ax, x + 49 * unit, y + 43.5 * unit, 24 * unit)
+    # the second row is nested in the bracket of the first one
+    for index, (left, top) in enumerate([(7, 6), (22, 34)], start=1):
+        x_row, y_row = x + left * unit, y + top * unit
+        draw_symbol(ax, "x", x_row + 7.5 * unit, y_row + 11 * unit, 13.5 * unit)
+        # larger than usual: has to be legible in small sizes
+        draw_symbol(ax, str(index), x_row + 19 * unit, y_row + 17.5 * unit, 11 * unit)
+        draw_bracket(ax, x_row + 26.5 * unit, y_row + 12 * unit, 24 * unit)
 
 
 def draw_lockup(ax, x, y, size, colors):
