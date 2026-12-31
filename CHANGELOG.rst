@@ -4,12 +4,36 @@ Changelog
 Unreleased
 __________
 
+documentation:
+
+* The comparison with SymPy and NumPy and the conversion of polynomials from other libraries have their own pages.
+
+4.1.0 (2026-12-31)
+__________________
+
+API:
+
+* ``HornerMultivarPolynomial`` now tries three deterministic greedy factorisation strategies and keeps
+  the one with the fewest multiplications, see the documentation. Previously cached instructions are not reused.
+  Contributed by `dubstefu <https://github.com/dubstefu>`__ in `#227 <https://github.com/jannikmi/multivar_horner/pull/227>`__.
+* ``HornerMultivarPolynomialOpt`` now uses the default Horner factorisation when repeated-factor reuse makes it strictly cheaper; ties keep the searched factorisation.
+  Contributed by `SatyaA27 <https://github.com/SatyaA27>`__ in `#220 <https://github.com/jannikmi/multivar_horner/pull/220>`__.
+
+bugfixes:
+
+* Polynomials exported by an earlier version with their factorisation (e.g. ``keep_tree=True``) keep it,
+  but new polynomials no longer reuse its possibly outdated instructions from the cache.
+  Version 4.0.1 and earlier can not load Horner polynomials exported by this version.
+  Contributed by `zwei0213 <https://github.com/zwei0213>`__ in `#226 <https://github.com/jannikmi/multivar_horner/pull/226>`__.
+
 internal:
 
 * Use uv for development and building the package, and tox-uv for isolated test environments.
   Contributed by `dubstefu <https://github.com/dubstefu>`__ in `#236 <https://github.com/jannikmi/multivar_horner/pull/236>`__.
 * Test the evaluation results against SymPy and NumPy, with the same methods as in the speed comparison.
 * Compare the numerical error with the Horner schemes of SymPy and NumPy, see the documentation.
+* Compare the evaluation time of dense and sparse polynomials with SymPy and NumPy, see the documentation.
+* Compare the time to the first result including the setup, and update the recommendations which method to use.
 
 4.0.1 (2026-12-29)
 __________________
@@ -63,12 +87,14 @@ API:
   <https://multivar-horner.readthedocs.io/en/latest/1_usage.html#data-types>`__.
 * Ship a ``py.typed`` marker so type checkers use the package's type annotations, and add
   usage examples to the docstrings of the public classes.
+  Contributed by `delinquentq <https://github.com/delinquentq>`__ in `#185 <https://github.com/jannikmi/multivar_horner/pull/185>`__.
 * ``total_degree``, ``maximal_degree`` and ``MultivarPolynomial.num_ops`` are Python integers
   instead of NumPy integers.
 * Support NumPy 2.6 (now requires NumPy >=2.2,<2.7). Numba can still require an older version.
 * Support `multiple polynomials which share the same exponents
   <https://multivar-horner.readthedocs.io/en/latest/1_usage.html#evaluating-multiple-polynomials-with-the-same-exponents>`__,
   and add the attribute ``num_polynomials``.
+  Contributed by `dubstefu <https://github.com/dubstefu>`__ in `#155 <https://github.com/jannikmi/multivar_horner/pull/155>`__.
 * Constructing Horner polynomials with the default heuristic is faster.
 * The search for optimal factorisations (``HornerMultivarPolynomialOpt``) is much faster and
   requires less memory. It can find a different factorisation, so ``num_ops`` can differ.
@@ -119,6 +145,7 @@ __________________
   With Numba installed, the first import of the package takes longer.
 * Support read-only, unaligned and non-native byte order query points with Numba.
 * Restore ``num_ops`` when cached C evaluators are reused, instead of reporting 0.
+  Contributed by `dorioku <https://github.com/dorioku>`__ in `#134 <https://github.com/jannikmi/multivar_horner/pull/134>`__.
 * ``num_ops`` now is the amount of multiplications for every evaluation method. With C
   evaluation it also included additions and counted exponentiations differently. With
   ``numpy+numba`` it was too low for products of more than two factors.
@@ -256,6 +283,8 @@ Post-JOSS paper review release:
 
 * Changed the method of counting the amount of operations of the polynomial representations. Only the multiplications are being counted. Exponentiations count as (exponent-1) operations.
 * the numerical tests compute the relative average error with an increased precision now
+* Improve the wording of the paper.
+  Contributed by `dpsanders <https://github.com/dpsanders>`__ in `#19 <https://github.com/jannikmi/multivar_horner/pull/19>`__ and `#20 <https://github.com/jannikmi/multivar_horner/pull/20>`__.
 
 
 2.1.0 (2020-06-15)
@@ -271,6 +300,7 @@ ATTENTION: API changes:
 internal:
 
 * Use ``np.asarray()`` instead of ``np.array()`` to avoid unnecessary copies
+  Contributed by `elcorto <https://github.com/elcorto>`__ in `#15 <https://github.com/jannikmi/multivar_horner/pull/15>`__ and `#16 <https://github.com/jannikmi/multivar_horner/pull/16>`__.
 * more test cases for invalid input parameters
 
 

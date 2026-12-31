@@ -11,12 +11,18 @@ from multivar_horner import (
 )
 from multivar_horner.cache import CACHE_DIR_ENV
 from multivar_horner.classes.factorisation_data import MonomialFactor, PolynomialNode
+from multivar_horner.classes.factorisation_processing import count_tree_ops
 from multivar_horner.classes.heuristic_factorisation import find_heuristic_factorisation
-from multivar_horner.classes.optimal_factorisation import find_optimal_factorisation
+from multivar_horner.classes.optimal_factorisation import (
+    find_cheaper_factorisation,
+    find_optimal_factorisation,
+)
 
 # x_1 + x_1 x_2 + x_1 x_2^2 = x_1 (1 + x_2 (1 + x_2))
 COEFFICIENTS = [1.0, 2.0, 3.0]
 EXPONENTS = [[1, 0], [1, 1], [1, 2]]
+# In issue #213, factor reuse makes the default tree cheaper than the search result.
+REUSE_EXPONENTS = [[0, 1], [0, 2], [2, 0], [2, 2]]
 
 
 def count_multiplications(node) -> int:
@@ -76,7 +82,7 @@ def test_search_finds_minimal_factorisation(dim, max_exp, num_monomials):
     "poly_class, find_factorisation",
     [
         (HornerMultivarPolynomial, find_heuristic_factorisation),
-        (HornerMultivarPolynomialOpt, find_optimal_factorisation),
+        (HornerMultivarPolynomialOpt, find_cheaper_factorisation),
     ],
 )
 def test_factorisation_algorithm(poly_class, find_factorisation, monkeypatch, tmp_path):
@@ -153,7 +159,9 @@ def test_exact_number_of_multiplications(
     monkeypatch.setenv(CACHE_DIR_ENV, str(tmp_path))
     canonical, heuristic, optimal = construct_representations(exponents)
     heuristic_cost = count_multiplications(heuristic.factorisation_tree)
-    optimal_cost = count_multiplications(optimal.factorisation_tree)
+    optimal_cost = count_multiplications(
+        find_optimal_factorisation(np.asarray(exponents))
+    )
     assert canonical.num_ops == num_canonical
     assert min_multiplications(exponents) == optimal_cost == num_optimal
     assert optimal_cost <= heuristic_cost <= canonical.num_ops
@@ -164,20 +172,86 @@ def test_exact_number_of_multiplications(
 def test_optimality_holds_for_every_polynomial(monkeypatch, tmp_path):
     monkeypatch.setenv(CACHE_DIR_ENV, str(tmp_path))
     rng = np.random.default_rng(0)
-    num_without_reuse = 0
     for _ in range(100):
         exponents = np.unique(rng.integers(0, 4, size=(5, 3)), axis=0)
         canonical, heuristic, optimal = construct_representations(exponents)
         heuristic_cost = count_multiplications(heuristic.factorisation_tree)
-        optimal_cost = count_multiplications(optimal.factorisation_tree)
+        search_tree = find_optimal_factorisation(exponents)
+        optimal_cost = count_multiplications(search_tree)
         minimum = min_multiplications(tuple(map(tuple, exponents.tolist())))
         assert optimal_cost == minimum
         assert optimal_cost <= heuristic_cost <= canonical.num_ops
-        # reusing factors can only save multiplications
-        assert optimal.num_ops <= optimal_cost
+        assert optimal.num_ops == count_tree_ops(optimal.factorisation_tree)
+        assert optimal.num_ops <= heuristic.num_ops
         assert heuristic.num_ops <= heuristic_cost
-        if heuristic.num_ops == heuristic_cost:
-            # without reuse in the heuristic factorisation the promise extends to num_ops
-            num_without_reuse += 1
-            assert optimal.num_ops <= heuristic.num_ops
-    assert num_without_reuse > 0
+
+
+def test_find_cheaper_factorisation_prefers_search_on_ties():
+    example = np.array(REUSE_EXPONENTS, dtype=np.uint32)
+    search_tree = find_optimal_factorisation(example)
+    default_tree = find_heuristic_factorisation(example)
+    chosen_tree = find_cheaper_factorisation(example)
+    assert count_tree_ops(default_tree) == 5
+    assert count_tree_ops(search_tree) == 6
+    assert chosen_tree == default_tree
+
+    tied = np.array(EXPONENTS, dtype=np.uint32)
+    search_tree = find_optimal_factorisation(tied)
+    default_tree = find_heuristic_factorisation(tied)
+    assert default_tree != search_tree
+    assert count_tree_ops(default_tree) == count_tree_ops(search_tree)
+    assert find_cheaper_factorisation(tied) == search_tree
+
+
+@pytest.mark.parametrize("backend", ["recipe", "c"])
+def test_reuse_fallback_preserves_evaluation(backend, monkeypatch, tmp_path):
+    monkeypatch.setenv(CACHE_DIR_ENV, str(tmp_path / backend))
+    exponents = np.array(REUSE_EXPONENTS, dtype=np.uint32)
+    coefficients = np.ones(4)
+    kwargs = {
+        "rectify_input": True,
+        "store_c_instr": backend == "c",
+        "store_numpy_recipe": backend == "recipe",
+    }
+    default = HornerMultivarPolynomial(coefficients, exponents, **kwargs)
+    optimal = HornerMultivarPolynomialOpt(coefficients, exponents, **kwargs)
+    point = np.array([2.0, 3.0])
+    if backend == "c":
+        default_value = default._eval_c(point)
+        optimal_value = optimal._eval_c(point)
+    else:
+        default_value = default._eval_recipe(point, dtype=np.float64)
+        optimal_value = optimal._eval_recipe(point, dtype=np.float64)
+    assert optimal.num_ops == 5
+    assert optimal_value == default_value == 52.0
+
+
+def test_optimal_class_never_costs_more_than_default_for_random_polynomials(
+    monkeypatch, tmp_path
+):
+    monkeypatch.setenv(CACHE_DIR_ENV, str(tmp_path))
+    rng = np.random.default_rng(213)
+    search_wins = 0
+    for _ in range(300):
+        exponents = np.unique(rng.integers(0, 4, size=(rng.integers(2, 7), 3)), axis=0)
+        coefficients = rng.normal(size=len(exponents))
+        default = HornerMultivarPolynomial(
+            coefficients, exponents, rectify_input=True, store_numpy_recipe=True
+        )
+        optimal = HornerMultivarPolynomialOpt(
+            coefficients,
+            exponents,
+            rectify_input=True,
+            keep_tree=True,
+            store_numpy_recipe=True,
+        )
+        search_tree = find_optimal_factorisation(exponents)
+        expected_num_ops = min(count_tree_ops(search_tree), default.num_ops)
+        assert optimal.num_ops == expected_num_ops
+        search_wins += int(count_tree_ops(search_tree) < default.num_ops)
+        point = rng.normal(size=3)
+        assert np.allclose(
+            optimal._eval_recipe(point, dtype=np.float64),
+            default._eval_recipe(point, dtype=np.float64),
+        )
+    assert search_wins > 0

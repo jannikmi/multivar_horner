@@ -6,7 +6,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-DOCS_PATH = Path(__file__).parents[1] / "docs" / "1_usage.rst"
+DOCS_PATH = Path(__file__).parents[1] / "docs" / "conversions.rst"
 CODE_BLOCK = re.compile(
     r"^\.\. code-block:: python\n\n((?:(?:    .*)?\n)+)", re.MULTILINE
 )
@@ -16,9 +16,9 @@ def run_documented_conversion(library: str) -> dict:
     """:return: the variables defined by the code of the documentation section of the library"""
     if not DOCS_PATH.exists():
         pytest.skip("the documentation is not part of this installation")
-    heading = f"\n{library}\n{'^' * len(library)}\n"
-    # ends at the next subsection or at the label of the next section
-    section = re.split(r"\n\^\^\^|\n\.\. _", DOCS_PATH.read_text().split(heading)[1])[0]
+    heading = f"\n{library}\n{'-' * len(library)}\n"
+    # ends at the next section
+    section = re.split(r"\n---", DOCS_PATH.read_text().split(heading)[1])[0]
     (block,) = CODE_BLOCK.findall(section)
     namespace: dict = {}
     exec("\n".join(line[4:] for line in block.splitlines()), namespace)  # noqa: S102 runs the example of the documentation

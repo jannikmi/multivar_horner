@@ -14,4 +14,4 @@ See the [contribution guidelines](https://github.com/jannikmi/multivar_horner/bl
 - [ ] I ran the full test suite (`uv run pytest`) on the final version of the changes, and it passes
 - [ ] I understand the changes and can explain them
 - [ ] I have no other open pull request in this repository (does not apply to maintainers)
-- [ ] Notable changes are documented in `CHANGELOG.rst`
+- [ ] Notable changes are documented in `CHANGELOG.rst`. Entries of external contributions credit the contributor and link the pull request

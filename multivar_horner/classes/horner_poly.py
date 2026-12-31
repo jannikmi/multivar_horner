@@ -28,7 +28,9 @@ from multivar_horner.classes.factorisation_processing import (
     get_root_address,
 )
 from multivar_horner.classes.heuristic_factorisation import find_heuristic_factorisation
-from multivar_horner.classes.optimal_factorisation import find_optimal_factorisation
+from multivar_horner.classes.optimal_factorisation import (
+    find_cheaper_factorisation,
+)
 from multivar_horner.constants import (
     COMPLEX_DTYPE,
     DEFAULT_COEFF_FMT_STR,
@@ -154,6 +156,7 @@ class HornerMultivarPolynomial(AbstractPolynomial):
         "_c_eval_many_fct",
         "_ctype_coeff",
         "_ctype_x",
+        "_factorisation_tag",
         "_recipe",
         "_root_value_idx",
         "_use_c_eval",
@@ -164,6 +167,8 @@ class HornerMultivarPolynomial(AbstractPolynomial):
 
     factorisation: tuple[Node, Factors]
     keep_tree: bool
+    # the `_cache_file_tag` of the version which found the factorisation, cf. `__setstate__()`
+    _factorisation_tag: str
     _root_value_idx: int
     _value_array_length: int
     _use_c_eval: bool
@@ -181,14 +186,22 @@ class HornerMultivarPolynomial(AbstractPolynomial):
         find_heuristic_factorisation
     )
     # distinguishes the cache files of classes which find different factorisations
-    _cache_file_tag: str = ""
+    # NOTE: increase the version whenever the search may find different factorisations.
+    # Otherwise `num_ops` of cached instructions does not match the factorisation tree
+    _cache_file_tag: str = "_heuristic_v2"
+    # NOTE: do not change. The tag in version 4.0.0 and 4.0.1, whose exports do not contain it
+    _untagged_cache_file_tag: str = ""
 
     def __init_subclass__(cls, **kwargs: Any) -> None:
         super().__init_subclass__(**kwargs)
-        if "find_factorisation" in cls.__dict__ and "_cache_file_tag" not in vars(cls):
+        if "find_factorisation" not in cls.__dict__:
+            return
+        if "_cache_file_tag" not in vars(cls):
             # do not reuse the cached instructions of other classes
             name = f"{cls.__module__}.{cls.__qualname__}"
             cls._cache_file_tag = f"_{hashlib.sha256(name.encode()).hexdigest()[:16]}"
+        if "_untagged_cache_file_tag" not in vars(cls):
+            cls._untagged_cache_file_tag = cls._cache_file_tag
 
     # FIXME: creates duplicate entries in Sphinx autodoc
     def __init__(
@@ -209,6 +222,7 @@ class HornerMultivarPolynomial(AbstractPolynomial):
             coefficients, exponents, rectify_input, compute_representation, verbose
         )
         self.keep_tree = keep_tree
+        self._factorisation_tag = self._cache_file_tag
         self._set_ctypes()
 
         if self.keep_tree or self.compute_representation:
@@ -246,6 +260,14 @@ class HornerMultivarPolynomial(AbstractPolynomial):
 
     def __setstate__(self, state: SlotState) -> None:
         instance_dict, slots = state
+        slots = dict(slots)
+        if "factorisation" in slots:
+            # NOTE: the tree may have been found by another version. Its instructions must not be stored
+            # under the current tag, because new polynomials would reuse them
+            slots.setdefault("_factorisation_tag", self._untagged_cache_file_tag)
+        else:
+            # the current version is going to find the factorisation when it is required
+            slots["_factorisation_tag"] = self._cache_file_tag
         for name, value in {**(instance_dict or {}), **slots}.items():
             setattr(self, name, value)
         # NOTE: the C function is being loaded on demand
@@ -619,7 +641,7 @@ class HornerMultivarPolynomial(AbstractPolynomial):
     def _get_c_file_name(self, ending: str = ".c") -> str:
         # NOTE: increase the version whenever the generated C functions change,
         # in order to not reuse incompatible cached files
-        return f"eval_poly_v4{self._cache_file_tag}_{hash(self)}{ending}"
+        return f"eval_poly_v4{self._factorisation_tag}_{hash(self)}{ending}"
 
     @property
     def c_file(self) -> Path:
@@ -634,9 +656,8 @@ class HornerMultivarPolynomial(AbstractPolynomial):
     def recipe_file(self) -> Path:
         # NOTE: change the name whenever the format of the recipes changes. The cache is shared by all
         # environments of a user, which could contain different versions of this package
-        return (
-            get_cache_dir() / f"numpy_recipe{self._cache_file_tag}_{hash(self)}.pickle"
-        )
+        name = f"numpy_recipe{self._factorisation_tag}_{hash(self)}.pickle"
+        return get_cache_dir() / name
 
     def _write_c_file(self, path_out: Path, *, source_required: bool = True) -> None:
         num_ops = c_evaluation.read_c_num_ops(path_out)
@@ -687,10 +708,10 @@ class HornerMultivarPolynomial(AbstractPolynomial):
 
 
 class HornerMultivarPolynomialOpt(HornerMultivarPolynomial):
-    """a Horner factorised polynomial with an optimal factorisation found by searching all possible factorisations
+    """a Horner polynomial using the cheaper of the searched and default factorisations
 
-    Optimality in this context refers to the minimal amount of multiplications needed for evaluation
-    in comparison to other Horner factorisations (not other factorisation/optimisation techniques).
+    The search minimises multiplications without considering repeated-factor reuse. The default
+    factorisation is used when it needs fewer actual multiplications; ties keep the search result.
     It is used like ``HornerMultivarPolynomial``.
 
     Example:
@@ -715,17 +736,15 @@ class HornerMultivarPolynomialOpt(HornerMultivarPolynomial):
 
     * this requires MUCH more computational resources than just trying one factorisation
         (the number of possible factorisations is growing exponentially with the size of the polynomial!).
-
-    * the search does not consider that factors which occur more than once are only being computed once.
-        ``num_ops`` can hence be higher than with the default approach in some cases.
     """
 
     # NOTE: without this, unknown attributes could be set, e.g. when loading exports of incompatible versions
     __slots__: list[str] = []
 
     find_factorisation: Callable[[np.ndarray], Node] = staticmethod(
-        find_optimal_factorisation
+        find_cheaper_factorisation
     )
     # NOTE: increase the version whenever the search may find different factorisations.
     # Otherwise `num_ops` of cached instructions does not match the factorisation tree
-    _cache_file_tag = "_opt_v2"
+    _cache_file_tag = "_opt_v4"
+    _untagged_cache_file_tag = "_opt_v2"

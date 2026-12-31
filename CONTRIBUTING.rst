@@ -47,6 +47,8 @@ Probably for some features the documentation is missing or unclear. You can help
 
 Keep the ``README.md`` brief. Do not repeat details from the documentation (``docs/``) in it,
 e.g. benchmark tables, numbers or examples. Summarise them in one or two sentences and link to the documentation instead.
+Visualisations, e.g. a banner, a diagram or a figure of a benchmark, are welcome if they help to understand the package quickly.
+Use absolute URLs for images, since PyPI does not resolve relative paths, and add an alternative text.
 
 
 Submit Feedback
@@ -207,6 +209,16 @@ Changelog, Issues and Future Work
 * Keep changelog entries small: one or two sentences about what changes for the users.
   Longer instructions, e.g. how to migrate or how to use a new feature, must go into the documentation (``docs/``).
   Link to them from the changelog entry if necessary.
+* Changelog entries of external contributions name the contributor and link their pull request.
+  Contributors add this credit to their entry themselves, and maintainers check it before merging.
+  If a maintainer takes over a pull request, the original contributor is still credited.
+  Use anonymous links (two underscores), since the same names can occur more than once:
+
+  .. code-block:: rst
+
+      * Restore ``num_ops`` when cached C evaluators are reused, instead of reporting 0.
+        Contributed by `dorioku <https://github.com/dorioku>`__ in `#134 <https://github.com/jannikmi/multivar_horner/pull/134>`__.
+
 * Concrete tasks and bugs are tracked as `Github Issues`_.
 * The "Future work" section in the documentation (``docs/2_about.rst``) only lists ideas without a GitHub issue.
   Once an issue is created for an item, remove the item from the documentation.
@@ -246,10 +258,11 @@ Benchmark Figures
 The figures of the numerical error and the amount of operations in ``docs/_static/`` must be reproducible.
 ``scripts/numerical_stability.py`` describes how to generate them.
 Update them before each release if the core code in ``multivar_horner/`` changed since the last release.
-Check that the results described in ``docs/2_about.rst`` still match the figures.
+Check that the results described in ``docs/comparison.rst`` still match the figures.
 
 The same applies to the figures and tables of the comparison with SymPy and NumPy.
-``scripts/speed_comparison.py`` and ``scripts/numerical_comparison.py`` describe how to generate them. Check that the summary in the ``README.md`` still matches.
+``scripts/speed_comparison.py``, ``scripts/density_comparison.py``, ``scripts/numerical_comparison.py``
+and ``scripts/time_to_first_result.py`` describe how to generate them. Check that the summary in the ``README.md`` still matches.
 
 
 Paper

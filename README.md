@@ -1,7 +1,7 @@
 # multivar_horner
 
 [![Build status](https://github.com/jannikmi/multivar_horner/actions/workflows/build.yml/badge.svg?branch=master)](https://github.com/jannikmi/multivar_horner/actions?query=branch%3Amaster)
-[![documentation status](https://readthedocs.org/projects/multivar_horner/badge/?version=latest)](https://multivar_horner.readthedocs.io/en/latest/?badge=latest)
+[![documentation status](https://readthedocs.org/projects/multivar_horner/badge/?version=latest)](https://multivar-horner.readthedocs.io/en/latest/?badge=latest)
 [![supported Python versions](https://img.shields.io/pypi/pyversions/multivar_horner.svg)](https://pypi.python.org/pypi/multivar-horner)
 [![wheel](https://img.shields.io/pypi/wheel/multivar-horner.svg)](https://pypi.python.org/pypi/multivar-horner)
 [![pre-commit](https://img.shields.io/badge/pre--commit-enabled-brightgreen?logo=pre-commit&logoColor=white)](https://github.com/pre-commit/pre-commit)
@@ -51,12 +51,16 @@ If none is installed, install Numba as well:
 pip install "multivar_horner[numba]"
 ```
 
-## Speed
+Already have a polynomial in another library?
+[Convert it from SymPy, NumPy or scikit-learn](https://multivar-horner.readthedocs.io/en/latest/conversions.html) in a few lines.
+
+## Compared to SymPy and NumPy
 
 When evaluating many points at once, `multivar_horner` is usually faster than SymPy and NumPy
 for polynomials with more than about 20 coefficients.
-See the [speed comparison](https://multivar-horner.readthedocs.io/en/latest/2_about.html#speed-compared-to-sympy-and-numpy)
-in the documentation for all results.
+It works for any number of variables, while `numpy.polynomial` only supports up to three,
+and is more accurate than SymPy with its default precision.
+See the [comparison](https://multivar-horner.readthedocs.io/en/latest/comparison.html) in the documentation for all results.
 
 ## When to use it
 
@@ -73,30 +77,19 @@ and [multiple polynomials with the same exponents](https://multivar-horner.readt
 
 It is not a good fit for
 
-- only a few evaluations: the setup is not worth it. `MultivarPolynomial` evaluates
-  polynomials without factorising them,
+- only a few evaluations: the setup is not worth it. Use NumPy, or `MultivarPolynomial` with Numba installed,
+  which evaluates polynomials without factorising them,
 - evaluating small polynomials one point at a time: `sympy.horner()` with `lambdify()` is faster,
 - polynomials in a single variable: `numpy.polynomial` is usually sufficient, or
 - symbolic computations, e.g. expanding or solving polynomials: use a computer algebra system like SymPy.
 
-The documentation contains [recommendations for each use case](https://multivar-horner.readthedocs.io/en/latest/2_about.html#which-method-to-use).
+The documentation contains [recommendations for each use case](https://multivar-horner.readthedocs.io/en/latest/comparison.html#which-method-to-use).
 
-## Supported environments
+## Requirements
 
-The latest version requires Python >=3.12,<4 without restricting future Python 3 minor releases,
-and NumPy >=2.2,<2.7, subject to its own Python requirements.
-Numba can require an older NumPy version: the `numba` extra then installs the latest one it supports.
-The Python and NumPy minimums follow the three-year and two-year support
-windows, respectively, recommended by
-[SPEC 0](https://scientific-python.org/specs/spec-0000/).
-CI covers Python 3.12–3.15 with the latest and Python 3.12 with the oldest supported
-NumPy version, both with and without the optional Numba extra (Numba >=0.64,<1). Python 3.8–3.11 users should retain the 3.1 series.
-
-Real evaluation uses a C compiler (`gcc` or `cc`) by default. Install
-`multivar_horner[numba]` for accelerated recipe evaluation when a compiler
-is unavailable. Complex evaluation always uses the recipe backend.
-Compiled evaluator caches are platform-specific, so the same installation can
-be used safely on ARM64 and x86_64 systems without reusing incompatible binaries.
+Python >=3.12 and NumPy >=2.2. Fast evaluation also needs a C compiler (`gcc` or `cc`) or Numba.
+For Python 3.8–3.11 use version 3.1.
+See the [supported environments](https://multivar-horner.readthedocs.io/en/latest/0_getting_started.html#supported-environments) for details.
 
 Also see:
 
