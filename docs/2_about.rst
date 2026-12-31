@@ -184,6 +184,9 @@ The limits are approximate and depend on the machine and the polynomial. They as
 
 If possible, pass all points at once instead of evaluating them one by one: this is usually much faster.
 
+Would you use a script which measures the methods for your polynomial on your machine and recommends one?
+Please let us know in `this issue <https://github.com/jannikmi/multivar_horner/issues/239>`__.
+
 
 .. _speed_comparison:
 
