@@ -1,4 +1,4 @@
-Measured with ``multivar_horner`` at commit `18c6b04 <https://github.com/jannikmi/multivar_horner/commit/18c6b0442a73f235fe84d54098a5d427c942d969>`__, ``python 3.12.3``, ``numpy 2.6.0`` and ``sympy 1.14.0``
+Measured with ``multivar_horner`` at commit `fb6c970 <https://github.com/jannikmi/multivar_horner/commit/fb6c970fcc184a5718e65e9884a5bc16f039bfb8>`__, ``python 3.12.3``, ``numpy 2.5.5`` and ``sympy 1.14.0``
 on Intel(R) Xeon(R) Processor @ 2.10GHz (Linux).
 
 
@@ -7,37 +7,37 @@ on Intel(R) Xeon(R) Processor @ 2.10GHz (Linux).
 
    * - polynomial
      - query points
-     - multivar_horner
+     - HornerMultivarPolynomial (this package)
      - SymPy lambdify
      - SymPy horner + lambdify
      - NumPy
    * - 3 variables, 56 monomials
      - 1
-     - 2.5 µs
-     - 1.8 µs
-     - **0.77 µs**
-     - 16 µs
+     - 1.7 µs
+     - 1.4 µs
+     - **0.63 µs**
+     - 19 µs
    * - 3 variables, 56 monomials
      - 10,000
-     - **0.42 ms**
-     - 5.6 ms
-     - 0.57 ms
-     - 13 ms
+     - **0.38 ms**
+     - 6.6 ms
+     - 0.5 ms
+     - 16 ms
    * - 6 variables, 924 monomials
      - 1
-     - **3.7 µs**
-     - 30 µs
+     - **2.1 µs**
      - 19 µs
-     - 310 µs
+     - 13 µs
+     - 280 µs
    * - 6 variables, 924 monomials
      - 10,000
-     - **4.6 ms**
-     - 42 ms
-     - 13 ms
-     - 340 ms
+     - **2.6 ms**
+     - 33 ms
+     - 8.3 ms
+     - 330 ms
 
 
-.. list-table:: amount of evaluations until the setup of ``multivar_horner`` has paid off
+.. list-table:: amount of evaluations until the setup of ``HornerMultivarPolynomial`` has paid off
    :header-rows: 1
 
    * - polynomial
@@ -49,7 +49,7 @@ on Intel(R) Xeon(R) Processor @ 2.10GHz (Linux).
      - 1
      - never
      - never
-     - 4,000
+     - 3,300
    * - 3 variables, 56 monomials
      - 10,000
      - 3
@@ -59,7 +59,7 @@ on Intel(R) Xeon(R) Processor @ 2.10GHz (Linux).
      - 1
      - 1
      - 1
-     - 1,100
+     - 1,400
    * - 6 variables, 924 monomials
      - 10,000
      - 1

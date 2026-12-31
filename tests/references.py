@@ -15,6 +15,7 @@ MAX_NUM_MONOMIALS_SYMPY = 1000
 
 SYMPY = "SymPy lambdify"
 SYMPY_HORNER = "SymPy horner + lambdify"
+SYMPY_EXACT = "SymPy lambdify (17 digits)"
 SYMPY_HORNER_EXACT = "SymPy horner + lambdify (17 digits)"
 NUMPY = "NumPy"
 NUMPY_POLYNOMIAL = "numpy.polynomial"
