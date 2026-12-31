@@ -18,6 +18,8 @@ rewrites it with a multivariate [Horner scheme ("Horner's method", "Horner's rul
 The result requires fewer operations, which makes the evaluation faster and reduces rounding errors.
 The evaluation is compiled to C, or just in time with Numba.
 
+![Example: evaluating a polynomial with four monomials takes 10 multiplications in canonical form, and 7 after factoring out x_1 repeatedly with a Horner factorisation.](https://raw.githubusercontent.com/jannikmi/multivar_horner/master/docs/_static/horner_factorisation.svg)
+
 ## Quick start
 
 ``` console
