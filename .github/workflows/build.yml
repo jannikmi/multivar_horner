@@ -24,7 +24,7 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: ${{ matrix.python-version }}
-      - run: python -m pip install tox
+      - run: python -m pip install tox tox-uv
       - name: Test both accelerator configurations
         env:
           PYTHON_VERSION: ${{ matrix.python-version }}
@@ -40,7 +40,7 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
-      - run: python -m pip install tox
+      - run: python -m pip install tox tox-uv
       - run: tox -e py312-oldest,py312-oldest-numba
 
   lint:
@@ -73,7 +73,7 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
-      - run: python -m pip install tox
+      - run: python -m pip install tox tox-uv
       - run: tox -e docs
 
   locked-dependencies:
@@ -83,19 +83,19 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
-      - run: python -m pip install poetry==2.2.1
-      - run: poetry check --lock
-      - run: poetry sync --with docs --extras numba
-      - run: poetry run python -m pip check
+      - run: python -m pip install uv==0.14.0
+      - run: uv lock --check
+      - run: uv sync --locked --group docs --extra numba
+      - run: uv pip check
       - name: Test with locked dependencies
         env:
           EXPECT_NUMBA: "1"
-        run: poetry run python -m pytest
-      - run: poetry run sphinx-build -W --keep-going -b html docs docs/_build/html
+        run: uv run --no-sync python -m pytest
+      - run: uv run --no-sync sphinx-build -W --keep-going -b html docs docs/_build/html
       - name: Check locked environment tooling
         run: |
-          poetry run nodeenv --version
-          poetry run tox run -e py312 --notest
+          uv run --no-sync nodeenv --version
+          uv run --no-sync tox run -e py312 --notest
 
   build:
     runs-on: ubuntu-latest
@@ -190,7 +190,7 @@ jobs:
       - name: Fetch version
         id: fetch_version
         run: |
-          python -c 'import tomllib; print("version_nr=" + tomllib.load(open("pyproject.toml", "rb"))["tool"]["poetry"]["version"])' >> "$GITHUB_OUTPUT"
+          python -c 'import tomllib; print("version_nr=" + tomllib.load(open("pyproject.toml", "rb"))["project"]["version"])' >> "$GITHUB_OUTPUT"
       - name: Check whether version is already on PyPI
         id: pypi_check
         env:

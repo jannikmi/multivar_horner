@@ -122,18 +122,22 @@ Get Started!
 ------------
 
 Ready to contribute? Here's how to set up this package for local development.
-You need `Poetry <https://python-poetry.org/docs/#installation>`__ and Python 3.12:
-the package supports newer versions as well, but the pre-commit hooks and some of the locked
-development dependencies do not.
+Install `uv <https://docs.astral.sh/uv/getting-started/installation/>`__.
+Use Python 3.12 for development: the package supports newer versions as well, but the pre-commit
+hooks and some of the locked development dependencies do not. uv can install Python 3.12 for you.
 
 * Fork this repo on GitHub and clone your fork locally.
 * Install the package with all dependencies, and the pre-commit hooks, which check the code style on every commit:
 
   .. code-block:: sh
 
-      $ poetry env use python3.12
-      $ make install
-      $ poetry run pre-commit install
+      $ uv python install 3.12
+      $ uv sync --locked --python 3.12 --group docs --extra numba
+      $ uv run pre-commit install
+
+  ``make install`` runs the sync command. Use ``uv lock`` after editing dependencies
+  and commit the updated ``uv.lock``. The tests in isolated environments use
+  ``tox-uv`` to install their dependencies independently of this lock.
 
 * `Claim the issue`_ you want to work on, if there is one.
 * Create a branch for local development:
@@ -146,8 +150,8 @@ development dependencies do not.
 
   .. code-block:: sh
 
-      $ poetry run pytest
-      $ poetry run pre-commit run --all-files
+      $ uv run pytest
+      $ uv run pre-commit run --all-files
 
 * Optionally run the tests in isolated environments with ``tox``. The environments are defined in ``pyproject.toml``:
   every supported Python version with and without Numba, the oldest supported NumPy version, and the documentation.
@@ -155,9 +159,9 @@ development dependencies do not.
 
   .. code-block:: sh
 
-      $ poetry run tox -e py312
-      $ poetry run tox -e py312-numba
-      $ poetry run tox -e docs
+      $ uv run tox -e py312
+      $ uv run tox -e py312-numba
+      $ uv run tox -e docs
 
 * Commit your changes and push your branch to GitHub:
 
@@ -183,9 +187,9 @@ Pull Request Requirements
 
 Reviewing takes time. These rules apply to every pull request, whether or not a coding agent was involved:
 
-* Install the pre-commit hooks before your first commit (``poetry run pre-commit install``) and do not bypass them,
-  e.g. with ``git commit --no-verify``. ``poetry run pre-commit run --all-files`` must pass.
-* Run the full test suite (``poetry run pytest``) on the final version of your changes
+* Install the pre-commit hooks before your first commit (``uv run pre-commit install``) and do not bypass them,
+  e.g. with ``git commit --no-verify``. ``uv run pre-commit run --all-files`` must pass.
+* Run the full test suite (``uv run pytest``) on the final version of your changes
   and confirm this in the description of the pull request. Do not rely on GitHub Actions to find failures for you.
 * Disclose the use of AI: state which tools you used and for what, or that you did not use any.
   Using AI is fine, but you are responsible for the changes and must be able to explain them.
@@ -279,6 +283,7 @@ The version of the package is stored in ``pyproject.toml`` and ``CITATION.cff``.
 * Update the `benchmark figures`_ if the core code changed since the last release.
 * Run ``python scripts/release.py <version> --date <YYYY-MM-DD>`` to set the version
   in ``pyproject.toml`` and the ``version`` and ``date-released`` in ``CITATION.cff``.
+* Run ``uv lock`` and commit the updated ``uv.lock`` along with the release metadata.
 * Run ``python scripts/validate_release.py`` to check that all release metadata is consistent.
   This check also runs in CI and must pass before a release is published.
 * Merging the new version into ``master`` publishes it.

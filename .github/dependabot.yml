@@ -1,8 +1,6 @@
 version: 2
 updates:
-  # Poetry projects use the "pip" ecosystem; Dependabot reads pyproject.toml
-  # and poetry.lock from the given directory (a directory, not a file).
-  - package-ecosystem: "pip"
+  - package-ecosystem: "uv"
     directory: "/"
     schedule:
       interval: "weekly"
