@@ -5,16 +5,14 @@ Reproduce the files in ``docs/_static/`` (from the root directory of the reposit
     python -m pip install . matplotlib
     python -m scripts.logo
 
-The logo shows the pattern of a multivariate Horner factorisation: different variables are factored out
-of nested brackets, x_1(... x_2(...
+The logo shows a factorisation tree with one step of a Horner scheme: x * (... + ...) + ...
 
 GitHub only allows maintainers to change the social preview:
 upload ``social_preview.png`` in the settings of the repository after changing it.
 """
 
 import matplotlib.pyplot as plt
-import numpy as np
-from matplotlib.patches import FancyBboxPatch, PathPatch
+from matplotlib.patches import Circle, FancyBboxPatch, PathPatch
 from matplotlib.textpath import TextPath
 from matplotlib.transforms import Affine2D
 
@@ -28,7 +26,7 @@ DESCRIPTION = (
     "Fast and numerically stable evaluation\nof multivariate polynomials in Python"
 )
 
-TILE, FACTORED, BRACKET = "#1c2733", "#f47230", "#f0f6fc"
+TILE, FACTORED, NODE, BRANCH = "#1c2733", "#f47230", "#f0f6fc", "#8c9bab"
 # background, border, name, description
 LIGHT = ("#ffffff", "#d1d9e0", "#1c2733", "#59636e")
 DARK = ("#0d1117", "#3d444d", "#f0f6fc", "#9198a1")
@@ -57,9 +55,9 @@ def draw_box(ax, x, y, width, height, radius, color, border="none", zorder=1):
     )
 
 
-def draw_symbol(ax, symbol, x, y, height):
+def draw_symbol(ax, symbol, x, y, height, color):
     """draws the symbol centered at the given point"""
-    # the serifs keep the letters recognisable as variables. This font is part of matplotlib
+    # the serifs keep the letter recognisable as a variable. This font is part of matplotlib
     path = TextPath((0, 0), f"${symbol}$", size=100, prop={"math_fontfamily": "cm"})
     box = path.get_extents()
     scale = height / box.height
@@ -72,38 +70,38 @@ def draw_symbol(ax, symbol, x, y, height):
     ax.add_patch(
         PathPatch(
             transform.transform_path(path),
-            facecolor=FACTORED,
-            edgecolor=FACTORED,
+            facecolor=color,
+            edgecolor=color,
             lw=0.13 * height,  # bold
             joinstyle="round",
-            zorder=2,
+            zorder=4,
         )
-    )
-
-
-def draw_bracket(ax, x, y, height):
-    """draws an opening bracket. x is its leftmost point"""
-    t = np.linspace(-1, 1, 40)
-    ax.plot(
-        x + 0.19 * height * t**2,
-        y + height / 2 * t,
-        color=BRACKET,
-        lw=0.15 * height,
-        solid_capstyle="round",
-        zorder=2,
     )
 
 
 def draw_logo(ax, x, y, size):
     unit = size / 64
     draw_box(ax, x, y, size, size, 13 * unit, TILE)
-    # the second row is nested in the bracket of the first one
-    for index, (left, top) in enumerate([(7, 6), (22, 34)], start=1):
-        x_row, y_row = x + left * unit, y + top * unit
-        draw_symbol(ax, "x", x_row + 7.5 * unit, y_row + 11 * unit, 13.5 * unit)
-        # larger than usual: has to be legible in small sizes
-        draw_symbol(ax, str(index), x_row + 19 * unit, y_row + 17.5 * unit, 11 * unit)
-        draw_bracket(ax, x_row + 26.5 * unit, y_row + 12 * unit, 24 * unit)
+
+    def locate(point):
+        return x + point[0] * unit, y + point[1] * unit
+
+    def draw_circle(center, radius, color):
+        ax.add_patch(
+            Circle(locate(center), radius * unit, facecolor=color, zorder=3, lw=0)
+        )
+
+    root, factor = (40, 16), (22, 33.5)
+    leaves = {(52.5, 31): root, (11.5, 51.5): factor, (33.5, 51.5): factor}
+    for child, parent in {factor: root, **leaves}.items():
+        xs, ys = zip(locate(parent), locate(child))
+        ax.plot(xs, ys, color=BRANCH, lw=3 * unit, zorder=2)
+    for leaf in leaves:
+        draw_circle(leaf, 4.5, NODE)
+    draw_circle(root, 7, NODE)
+    draw_symbol(ax, "+", *locate(root), 7 * unit, TILE)
+    draw_circle(factor, 9.5, TILE)  # gap between the branches and the variable
+    draw_symbol(ax, "x", *locate(factor), 14 * unit, FACTORED)
 
 
 def draw_lockup(ax, x, y, size, colors):
