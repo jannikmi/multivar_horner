@@ -24,7 +24,9 @@ from tests.helpers import (
 from tests.references import (
     NUMPY,
     NUMPY_POLYNOMIAL,
+    SYMPY,
     SYMPY_EXACT,
+    SYMPY_HORNER,
     SYMPY_HORNER_EXACT,
 )
 from tests.settings import (
@@ -42,6 +44,26 @@ from tests.settings import (
     TEST_RESULTS_PICKLE,
     TIME_TO_FIRST_RESULT_PICKLE,
 )
+
+# similar colors for the classes of this package, in contrast to the other options
+METHOD_PALETTE = {
+    "multivar_horner": "#f47230",
+    "multivar_horner (cached)": "#f47230",
+    "MultivarPolynomial": "#ffb866",
+    SYMPY: "#257de0",
+    SYMPY_EXACT: "#257de0",
+    SYMPY_HORNER: "#00b894",
+    SYMPY_HORNER_EXACT: "#00b894",
+    NUMPY: "#4a2db0",
+    NUMPY_POLYNOMIAL: "#b9a6f5",
+}
+METHOD_MARKERS = dict(zip(METHOD_PALETTE, "oo^XXssPD"))
+# both classes belong to the package ``multivar_horner``: show their names instead
+METHOD_LABELS = {
+    "multivar_horner": "HornerMultivarPolynomial (this package)",
+    "multivar_horner (cached)": "HornerMultivarPolynomial, cached (this package)",
+    "MultivarPolynomial": "MultivarPolynomial (this package)",
+}
 
 
 def get_plot_name(file_name="plot"):
@@ -756,14 +778,17 @@ def plot_numerical_error():
     print("plotting numerical benchmarks done.")
 
 
-def scatterplot_methods(ax, data, attribute, title, palette, ylabel="time [s]"):
+def scatterplot_methods(ax, data, attribute, title, ylabel="time [s]"):
     """one marker for every polynomial and evaluation method"""
     sns.scatterplot(
         x="num_monomials",
         y=attribute,
         hue="method",
         style="method",
-        palette=palette,
+        palette=METHOD_PALETTE,
+        markers=METHOD_MARKERS,
+        hue_order=data["method"].unique(),
+        style_order=data["method"].unique(),
         data=data,
         ax=ax,
     )
@@ -776,7 +801,8 @@ def scatterplot_methods(ax, data, attribute, title, palette, ylabel="time [s]"):
     )
     ax.grid(True)
     ax.set_axisbelow(True)
-    ax.legend(title=None)
+    handles, methods = ax.get_legend_handles_labels()
+    ax.legend(handles, [METHOD_LABELS.get(m, m) for m in methods])
 
 
 def plot_numerical_comparison():
@@ -809,9 +835,8 @@ def plot_numerical_comparison():
         is_other = df["method"] == other
         # only show the polynomials which the other method has evaluated as well
         data = df[is_other | (is_horner & sizes.isin(sizes[is_other]))]
-        palette = {horner: "#f47230", other: "#257de0"}
         ylabel = "median relative numerical error"
-        scatterplot_methods(ax, data, "error", other, palette, ylabel)
+        scatterplot_methods(ax, data, "error", other, ylabel)
     # leave space for the legends
     axes[0].set_ylim(top=3 * df["error"].max())
     export_plot(fig, "numerical comparison", docs_figure="num_err_comparison.png")
@@ -831,24 +856,16 @@ def plot_speed_comparison():
         )
         return
 
-    # NOTE: these colors can also be distinguished with color vision deficiencies
-    colors = ["#f47230", "#257de0", "#00b894", "#6a4ce2", "#ee7fac"]
-    palette = dict(zip(df["method"].unique(), colors))
-
     fig, axes = plt.subplots(1, 2, figsize=(10, 4.8), layout="constrained")
-    scatterplot_methods(
-        axes[0], df, "single_point", "evaluation of a single point", palette
-    )
-    scatterplot_methods(
-        axes[1], df, "many_points", "evaluation of 10,000 points", palette
-    )
+    scatterplot_methods(axes[0], df, "single_point", "evaluation of a single point")
+    scatterplot_methods(axes[1], df, "many_points", "evaluation of 10,000 points")
     axes[1].get_legend().remove()
     export_plot(fig, "speed evaluation", docs_figure="speed_evaluation.png")
 
     # the NumPy functions require (almost) no setup
     df_setup = df[~df["method"].str.lower().str.startswith("numpy")]
     fig, ax = plt.subplots()
-    scatterplot_methods(ax, df_setup, "setup", "setup", palette)
+    scatterplot_methods(ax, df_setup, "setup", "setup")
     export_plot(fig, "speed setup", docs_figure="speed_setup.png")
 
 
@@ -869,24 +886,6 @@ def get_total_times(df, num_points: np.ndarray, single_call: bool) -> pd.DataFra
     return np.exp(times.groupby(df["num_monomials"].to_numpy()).mean())
 
 
-# similar colors for the classes of this package, in contrast to the other options
-TOTAL_TIME_PALETTE = {
-    "multivar_horner": "#f47230",
-    "multivar_horner (cached)": "#f47230",
-    "MultivarPolynomial": "#ffb866",
-    SYMPY_EXACT: "#257de0",
-    SYMPY_HORNER_EXACT: "#00b894",
-    NUMPY: "#4a2db0",
-    NUMPY_POLYNOMIAL: "#b9a6f5",
-}
-# both classes belong to the package ``multivar_horner``: show their names instead
-TOTAL_TIME_LABELS = {
-    "multivar_horner": "HornerMultivarPolynomial (this package)",
-    "multivar_horner (cached)": "HornerMultivarPolynomial, cached (this package)",
-    "MultivarPolynomial": "MultivarPolynomial (this package)",
-}
-
-
 def read_total_times():
     print(f"reading data from {TIME_TO_FIRST_RESULT_PICKLE}...")
     try:
@@ -905,12 +904,14 @@ def plot_time_to_first_result():
     if df is None:
         return
     df = df[(df["dim"] == 3) & ~df["sparse"]]
-    markers = dict(zip(TOTAL_TIME_PALETTE, "oo^XsPD"))
     fig, axes = plt.subplots(1, 2, figsize=(10, 4.8), layout="constrained", sharey=True)
     for ax, num_points in zip(axes, (1, 100_000)):
-        for method, color in TOTAL_TIME_PALETTE.items():
+        for method, color in METHOD_PALETTE.items():
+            data = df[df["method"] == method]
+            if data.empty:
+                continue
             times = get_total_times(
-                df[df["method"] == method],
+                data,
                 np.array([num_points]),
                 single_call=num_points > 1,
             )
@@ -918,9 +919,9 @@ def plot_time_to_first_result():
                 times.index,
                 times[0],
                 color=color,
-                marker=markers[method],
+                marker=METHOD_MARKERS[method],
                 linestyle="--" if "cached" in method else "-",
-                label=TOTAL_TIME_LABELS.get(method, method),
+                label=METHOD_LABELS.get(method, method),
             )
         ax.set(xscale="log", yscale="log", xlabel="number of coefficients")
         ax.grid(True)
@@ -946,9 +947,8 @@ def plot_density_comparison():
         )
         return
 
-    markers = dict(zip(TOTAL_TIME_PALETTE, "oo^XsPD"))
     fig, ax = plt.subplots(figsize=(7, 5), layout="constrained")
-    for method, color in TOTAL_TIME_PALETTE.items():
+    for method, color in METHOD_PALETTE.items():
         data = df[df["method"] == method]
         if data.empty:
             continue
@@ -956,9 +956,13 @@ def plot_density_comparison():
         times = np.exp(
             np.log(data["time_per_point"] * 1e6).groupby(data["density"]).mean()
         )
-        label = TOTAL_TIME_LABELS.get(method, method)
+        label = METHOD_LABELS.get(method, method)
         ax.plot(
-            times.index * 100, times, color=color, marker=markers[method], label=label
+            times.index * 100,
+            times,
+            color=color,
+            marker=METHOD_MARKERS[method],
+            label=label,
         )
     ax.set(
         xscale="log",
@@ -1005,7 +1009,7 @@ def plot_fastest_method(ax, df, horner: str, single_call: bool):
     available = set(df["method"])
     methods = [
         m
-        for m in TOTAL_TIME_PALETTE
+        for m in METHOD_PALETTE
         if m in available and (m == horner or not m.startswith("multivar_horner"))
     ]
     fastest = np.array([get_grid(m) for m in methods]).argmin(axis=0)
@@ -1013,7 +1017,7 @@ def plot_fastest_method(ax, df, horner: str, single_call: bool):
         columns,
         num_points,
         fastest,
-        cmap=ListedColormap([TOTAL_TIME_PALETTE[m] for m in methods]),
+        cmap=ListedColormap([METHOD_PALETTE[m] for m in methods]),
         vmin=-0.5,
         vmax=len(methods) - 0.5,
         rasterized=True,
@@ -1044,10 +1048,11 @@ def plot_fastest_methods():
     for label, ax in zip(rows.values(), axes[:, 0]):
         ax.set_ylabel(f"{label}\n\nnumber of points")
 
+    available = set(df["method"])
     handles = [
-        Patch(color=color, label=TOTAL_TIME_LABELS.get(method, method))
-        for method, color in TOTAL_TIME_PALETTE.items()
-        if "cached" not in method
+        Patch(color=color, label=METHOD_LABELS.get(method, method))
+        for method, color in METHOD_PALETTE.items()
+        if "cached" not in method and method in available
     ]
     fig.legend(handles=handles, loc="outside lower center", ncol=3)
     export_plot(fig, "fastest method", docs_figure="fastest_method.png", dpi=190)
