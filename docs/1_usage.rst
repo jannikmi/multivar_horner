@@ -446,6 +446,15 @@ the cached instructions are not part of the exported file.
 If they are missing (e.g. on another machine), they will be compiled again for the first evaluation.
 Without a C compiler ``numpy+numba`` evaluation will be used.
 
+.. note::
+
+    a polynomial exported with its factorisation (e.g. ``keep_tree=True``) keeps it, also if the current version
+    of this package would find a better one. Construct the polynomial again to benefit from improvements of the factorisation.
+
+.. note::
+
+    exported Horner polynomials can not be loaded by version 4.0.1 or earlier.
+
 
 
 converting exported polynomials of earlier versions
