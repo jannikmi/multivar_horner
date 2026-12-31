@@ -254,7 +254,7 @@ Benchmark Figures
 The figures of the numerical error and the amount of operations in ``docs/_static/`` must be reproducible.
 ``scripts/numerical_stability.py`` describes how to generate them.
 Update them before each release if the core code in ``multivar_horner/`` changed since the last release.
-Check that the results described in ``docs/2_about.rst`` still match the figures.
+Check that the results described in ``docs/comparison.rst`` still match the figures.
 
 The same applies to the figures and tables of the comparison with SymPy and NumPy.
 ``scripts/speed_comparison.py``, ``scripts/density_comparison.py``, ``scripts/numerical_comparison.py``
