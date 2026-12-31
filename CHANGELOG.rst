@@ -8,6 +8,11 @@ documentation:
 
 * The comparison with SymPy and NumPy and the conversion of polynomials from other libraries have their own pages.
 
+internal:
+
+* Use uv for development and building the package, and tox-uv for isolated test environments.
+  Contributed by `dubstefu <https://github.com/dubstefu>`__ in `#236 <https://github.com/jannikmi/multivar_horner/pull/236>`__.
+
 4.1.0 (2026-12-31)
 __________________
 
