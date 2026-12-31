@@ -10,6 +10,7 @@ documentation:
 
 internal:
 
+* Check for duplicate exponent vectors faster when constructing polynomials.
 * Use uv for development and building the package, and tox-uv for isolated test environments.
   Contributed by `dubstefu <https://github.com/dubstefu>`__ in `#236 <https://github.com/jannikmi/multivar_horner/pull/236>`__.
 

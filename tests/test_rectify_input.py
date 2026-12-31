@@ -32,6 +32,38 @@ def test_largest_possible_exponent_is_accepted():
     assert poly.exponents.tolist() == [[2**32 - 1]]
 
 
+@pytest.mark.parametrize(
+    "rows",
+    [
+        [[3], [0], [2**32 - 1]],
+        [[2, 0], [0, 1], [1, 0]],
+        # The first two rows would collide if the flat index wrapped at 2**64.
+        [[0, 0, 0], [1, 0, 0], [0, 2**32 - 1, 2**32 - 1]],
+        [[0] * 100, [1] + [0] * 99, [0] * 99 + [1]],
+    ],
+)
+def test_duplicate_exponents(rows):
+    # A non-contiguous view, including on the large-exponent fallback.
+    exponents = np.repeat(np.array(rows, dtype=UINT_DTYPE), 2, axis=1)[:, ::2]
+    exponents.flags.writeable = False
+    poly = MultivarPolynomial(np.ones((len(rows), 1)), exponents, rectify_input=False)
+    np.testing.assert_array_equal(poly.exponents, rows)
+    with pytest.raises(
+        ValueError, match="^there must not be duplicate exponent vectors$"
+    ):
+        MultivarPolynomial(np.ones(len(rows) + 1), [*rows, rows[0]])
+
+
+def test_duplicate_exponents_in_array_subclass():
+    class ColumnCountArray(np.ndarray):
+        def __len__(self):
+            return self.shape[1]
+
+    exponents = np.array([[1], [0], [1]], dtype=UINT_DTYPE).view(ColumnCountArray)
+    with pytest.raises(ValueError, match="duplicate exponent vectors"):
+        MultivarPolynomial(np.ones((3, 1)), exponents, rectify_input=False)
+
+
 COEFFICIENTS = [5, 1, 2, 3]
 EXPONENTS = [[0, 0, 0], [3, 1, 0], [2, 0, 1], [1, 1, 1]]
 POINT = [-2, 3, 1]

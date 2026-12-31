@@ -129,6 +129,30 @@ def validate_num_coefficients(coefficients: np.ndarray, num_monomials: int) -> N
         )
 
 
+def _has_duplicate_exponents(exponents: np.ndarray) -> bool:
+    # Preserve NumPy dispatch for subclasses, and the handling of empty rows.
+    if type(exponents) is not np.ndarray or exponents.shape[1] == 0:
+        return exponents.shape != np.unique(exponents, axis=0).shape
+    rows, columns = exponents.shape
+    if rows < 2:
+        return False
+
+    # Use each row as coordinates in a grid, without allocating the grid.
+    # Add one as a Python integer: the largest uint32 is a valid exponent.
+    shape = tuple(int(power) + 1 for power in exponents.max(axis=0))
+    try:
+        indices = np.ravel_multi_index(tuple(exponents.T), shape)
+    except (ValueError, OverflowError):
+        # Too many dimensions, or the grid size does not fit in np.intp.
+        # Two rows of uint32 are equal exactly when all their bytes match.
+        row_dtype = np.dtype((np.void, columns * exponents.itemsize))
+        packed = np.ascontiguousarray(exponents).view(row_dtype)
+        return np.unique(packed).size != rows
+
+    indices.sort()
+    return bool(np.any(indices[1:] == indices[:-1]))
+
+
 def validate_construction_parameters(
     coefficients: object, exponents: object
 ) -> tuple[np.ndarray, np.ndarray]:
@@ -146,7 +170,7 @@ def validate_construction_parameters(
         )
     if np.any(exponents < 0):
         raise ValueError("exponents must not be negative")
-    if exponents.shape != np.unique(exponents, axis=0).shape:
+    if _has_duplicate_exponents(exponents):
         raise ValueError("there must not be duplicate exponent vectors")
     validate_num_coefficients(validated_coefficients, exponents.shape[0])
     return validated_coefficients, exponents
