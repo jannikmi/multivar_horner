@@ -240,6 +240,37 @@ def test_untagged_export_reuses_its_instructions(poly_class, tag, path):
     assert loaded.c_file.name == f"eval_poly_v4{tag}_{hash(poly)}.c"
 
 
+def test_untagged_export_of_custom_factorisation():
+    """must not share the instructions of the default class"""
+
+    class Custom(HornerMultivarPolynomial):
+        __slots__ = []
+        find_factorisation = staticmethod(
+            HornerMultivarPolynomialOpt.find_factorisation
+        )
+
+    poly = Custom(*ARGS, keep_tree=True)
+    c_file = poly.c_file
+    instance_dict, slots = poly.__getstate__()
+    del slots["_factorisation_tag"]
+    loaded = Custom.__new__(Custom)
+    loaded.__setstate__((instance_dict, slots))
+    assert loaded.c_file == c_file
+    assert loaded.c_file != HornerMultivarPolynomial(*ARGS).c_file
+
+
+def test_loaded_tree_keeps_its_tag(path, monkeypatch):
+    poly = HornerMultivarPolynomialOpt(*ARGS, keep_tree=True)
+    c_file, recipe_file = poly.c_file, poly.recipe_file
+    poly.export_pickle(path)
+    # a later version, which may find different factorisations
+    monkeypatch.setattr(HornerMultivarPolynomialOpt, "_cache_file_tag", "_new")
+    loaded = load_pickle(path)
+    assert loaded.c_file == c_file
+    assert loaded.recipe_file == recipe_file
+    assert HornerMultivarPolynomialOpt(*ARGS).c_file != c_file
+
+
 def test_load_old_tag_does_not_search(path, cache, monkeypatch):
     """the search can be expensive, and exceed the recursion limit"""
     export_outdated(path, cache, monkeypatch, None, keep_tree=True)

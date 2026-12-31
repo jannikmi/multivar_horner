@@ -10,8 +10,9 @@ API:
 
 bugfixes:
 
-* Polynomials exported by an earlier version with ``keep_tree=True`` keep their factorisation,
+* Polynomials exported by an earlier version with their factorisation (e.g. ``keep_tree=True``) keep it,
   but new polynomials no longer reuse its possibly outdated instructions from the cache.
+  Version 4.0.1 and earlier can not load Horner polynomials exported by this version.
 
 internal:
 

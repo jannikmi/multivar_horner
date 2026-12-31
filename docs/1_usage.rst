@@ -448,12 +448,12 @@ Without a C compiler ``numpy+numba`` evaluation will be used.
 
 .. note::
 
-    a polynomial exported with ``keep_tree=True`` keeps its factorisation, also if the current version of this package
-    would find a better one. Construct the polynomial again to benefit from improvements of the factorisation.
+    a polynomial exported with its factorisation (e.g. ``keep_tree=True``) keeps it, also if the current version
+    of this package would find a better one. Construct the polynomial again to benefit from improvements of the factorisation.
 
 .. note::
 
-    exported Horner polynomials can not be loaded by earlier versions of this package.
+    exported Horner polynomials can not be loaded by version 4.0.1 or earlier.
 
 
 
