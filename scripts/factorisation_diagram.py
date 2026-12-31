@@ -37,6 +37,25 @@ WIDTH, HEIGHT = 9.4, 5.0  # inch, equal to the coordinates
 BOX_WIDTH, BOX_HEIGHT, STEP = 0.46, 0.38, 0.64
 
 
+SVG_STYLE = {
+    # do not depend on the installed fonts
+    "font.family": "DejaVu Sans",
+    "mathtext.fontset": "dejavusans",
+    "svg.fonttype": "path",
+    "font.size": 14,
+    # always create the same file
+    "svg.hashsalt": "multivar_horner",
+}
+
+
+def export_svg(fig, path: Path):
+    fig.savefig(path, transparent=True, metadata={"Date": None})
+    # matplotlib writes trailing whitespace, which the pre-commit hooks do not allow
+    lines = path.read_text(encoding="utf-8").splitlines()
+    path.write_text("\n".join(line.rstrip() for line in lines) + "\n", encoding="utf-8")
+    print(f"saved {path}")
+
+
 def draw_factor(ax, x, y, label):
     face, color = FACTORED if label == X1 else OTHER
     ax.add_patch(
@@ -127,17 +146,7 @@ def draw_factorisation(ax, x) -> int:
 
 
 def main():
-    plt.rcParams.update(
-        {
-            # do not depend on the installed fonts
-            "font.family": "DejaVu Sans",
-            "mathtext.fontset": "dejavusans",
-            "svg.fonttype": "path",
-            "font.size": 14,
-            # always create the same file
-            "svg.hashsalt": "multivar_horner",
-        }
-    )
+    plt.rcParams.update(SVG_STYLE)
     fig = plt.figure(figsize=(WIDTH, HEIGHT))
     ax = fig.add_axes((0, 0, 1, 1))
     ax.set(xlim=(0, WIDTH), ylim=(0, HEIGHT))
@@ -180,13 +189,7 @@ def main():
         xytext=(3.95, 2.3),
         arrowprops={"arrowstyle": "-|>", "color": MUTED, "lw": 2, "mutation_scale": 20},
     )
-    fig.savefig(FIGURE_PATH, transparent=True, metadata={"Date": None})
-    # matplotlib writes trailing whitespace, which the pre-commit hooks do not allow
-    lines = FIGURE_PATH.read_text(encoding="utf-8").splitlines()
-    FIGURE_PATH.write_text(
-        "\n".join(line.rstrip() for line in lines) + "\n", encoding="utf-8"
-    )
-    print(f"saved the diagram in {FIGURE_PATH}")
+    export_svg(fig, FIGURE_PATH)
 
 
 if __name__ == "__main__":
