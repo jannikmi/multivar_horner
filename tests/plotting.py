@@ -9,8 +9,7 @@ import numpy as np
 import pandas as pd
 import seaborn as sns
 from matplotlib.colors import ListedColormap
-from matplotlib.lines import Line2D
-from matplotlib.patches import Rectangle
+from matplotlib.patches import Patch, Rectangle
 from scipy.special import binom
 
 from multivar_horner import HornerMultivarPolynomial, MultivarPolynomial
@@ -868,116 +867,139 @@ def get_total_times(df, num_points: np.ndarray, single_call: bool) -> pd.DataFra
     return np.exp(times.groupby(df["num_monomials"].to_numpy()).mean())
 
 
-def plot_fastest_method(ax, df, palette, single_call: bool):
-    """colors the area where a method has the lowest total time"""
-    num_points = np.logspace(0, 7, 401)
-    num_monomials = np.unique(df["num_monomials"])
-    rows = np.geomspace(num_monomials[0], num_monomials[-1], 301)
-
-    def get_grid(method):
-        times = get_total_times(df[df["method"] == method], num_points, single_call)
-        # interpolate between the numbers of coefficients, on a logarithmic scale
-        columns = np.log(times.to_numpy()).T
-        x, x_measured = np.log(rows), np.log(num_monomials)
-        return np.array([np.interp(x, x_measured, c) for c in columns]).T
-
-    methods = [m for m in palette if m in set(df["method"]) and "cached" not in m]
-    grids = np.array([get_grid(m) for m in methods])
-    fastest = grids.argmin(axis=0)
-    ax.pcolormesh(
-        num_points,
-        rows,
-        fastest,
-        cmap=ListedColormap([palette[m] for m in methods]),
-        vmin=-0.5,
-        vmax=len(methods) - 0.5,
-        rasterized=True,
-    )
-    ax.set(
-        xscale="log",
-        yscale="log",
-        xlabel="number of points",
-        ylabel="number of coefficients",
-    )
+# similar colors for the classes of this package, in contrast to the other options
+TOTAL_TIME_PALETTE = {
+    "multivar_horner": "#f47230",
+    "multivar_horner (cached)": "#f47230",
+    "MultivarPolynomial": "#ffb866",
+    SYMPY_EXACT: "#257de0",
+    SYMPY_HORNER_EXACT: "#00b894",
+    NUMPY: "#4a2db0",
+    NUMPY_POLYNOMIAL: "#b9a6f5",
+}
+# both classes belong to the package ``multivar_horner``: show their names instead
+TOTAL_TIME_LABELS = {
+    "multivar_horner": "HornerMultivarPolynomial (this package)",
+    "multivar_horner (cached)": "HornerMultivarPolynomial, cached (this package)",
+    "MultivarPolynomial": "MultivarPolynomial (this package)",
+}
 
 
-def plot_time_to_first_result():
-    print(
-        f"generating plot of the time to the first result. reading data from {TIME_TO_FIRST_RESULT_PICKLE}..."
-    )
+def read_total_times():
+    print(f"reading data from {TIME_TO_FIRST_RESULT_PICKLE}...")
     try:
         with open(TIME_TO_FIRST_RESULT_PICKLE, "rb") as f:
-            df = pd.DataFrame(pickle.load(f))
+            return pd.DataFrame(pickle.load(f))
     except FileNotFoundError:
         print(
             "no data of the time to the first result found. "
             "run `python -m scripts.time_to_first_result` first"
         )
-        return
+        return None
 
-    # similar colors for the classes of this package, in contrast to the other options
-    palette = {
-        "multivar_horner": "#f47230",
-        "multivar_horner (cached)": "#f47230",
-        "MultivarPolynomial": "#ffb866",
-        SYMPY_EXACT: "#257de0",
-        SYMPY_HORNER_EXACT: "#00b894",
-        NUMPY: "#4a2db0",
-        NUMPY_POLYNOMIAL: "#b9a6f5",
-    }
-    markers = dict(zip(palette, "oo^XsPD"))
-    # the rows: the number of variables and whether the polynomials are sparse
-    kinds = sorted(set(zip(df["dim"], df["sparse"])))
-    fig, axes = plt.subplots(
-        len(kinds), 3, figsize=(12, 3.6 * len(kinds)), layout="constrained"
-    )
-    for (dim, sparse), row in zip(kinds, axes):
-        data = df[(df["dim"] == dim) & (df["sparse"] == sparse)]
-        kind = f"{dim} variables, {'sparse' if sparse else 'dense'}"
-        for method, color in palette.items():
-            selected = data[data["method"] == method]
-            if selected.empty:
-                continue
-            times = get_total_times(selected, np.ones(1), single_call=False)
-            row[0].plot(
+
+def plot_time_to_first_result():
+    df = read_total_times()
+    if df is None:
+        return
+    df = df[(df["dim"] == 3) & ~df["sparse"]]
+    markers = dict(zip(TOTAL_TIME_PALETTE, "oo^XsPD"))
+    fig, axes = plt.subplots(1, 2, figsize=(10, 4.8), layout="constrained", sharey=True)
+    for ax, num_points in zip(axes, (1, 100_000)):
+        for method, color in TOTAL_TIME_PALETTE.items():
+            times = get_total_times(
+                df[df["method"] == method],
+                np.array([num_points]),
+                single_call=num_points > 1,
+            )
+            ax.plot(
                 times.index,
                 times[0],
                 color=color,
                 marker=markers[method],
                 linestyle="--" if "cached" in method else "-",
+                label=TOTAL_TIME_LABELS.get(method, method),
             )
-        row[0].set(
-            xscale="log",
-            yscale="log",
-            xlabel="number of coefficients",
-            ylabel="time [s]",
-            title=f"{kind}: time to the first result",
+        ax.set(xscale="log", yscale="log", xlabel="number of coefficients")
+        ax.grid(True)
+        ax.set_axisbelow(True)
+    axes[0].set(title="a single point", ylabel="setup and evaluation [s]")
+    axes[1].set_title("100,000 points at once")
+    handles, labels = axes[0].get_legend_handles_labels()
+    fig.legend(handles, labels, loc="outside lower center", ncol=2)
+    export_plot(
+        fig, "time to first result", docs_figure="time_to_first_result.png", dpi=200
+    )
+
+
+def plot_fastest_method(ax, df, horner: str, single_call: bool):
+    """colors the area where a method has the lowest total time
+
+    :param horner: whether to include the factorisation and compilation or the cached instructions
+    """
+    num_points = np.logspace(0, 7, 401)
+    all_num_monomials = np.unique(df["num_monomials"])
+    columns = np.geomspace(all_num_monomials[0], all_num_monomials[-1], 401)
+
+    def get_grid(method):
+        times = get_total_times(df[df["method"] == method], num_points, single_call)
+        # interpolate between the numbers of coefficients, on a logarithmic scale
+        x, x_measured = np.log(columns), np.log(times.index.to_numpy())
+        # NOTE: SymPy has not been measured for large polynomials
+        return np.array(
+            [np.interp(x, x_measured, t, right=np.inf) for t in np.log(times).T.values]
         )
-        row[0].grid(True)
-        row[0].set_axisbelow(True)
-        plot_fastest_method(row[1], data, palette, single_call=False)
-        row[1].set_title(f"{kind}: fastest, one point at a time")
-        plot_fastest_method(row[2], data, palette, single_call=True)
-        row[2].set_title(f"{kind}: fastest, all points at once")
+
+    available = set(df["method"])
+    methods = [
+        m
+        for m in TOTAL_TIME_PALETTE
+        if m in available and (m == horner or not m.startswith("multivar_horner"))
+    ]
+    fastest = np.array([get_grid(m) for m in methods]).argmin(axis=0)
+    ax.pcolormesh(
+        columns,
+        num_points,
+        fastest,
+        cmap=ListedColormap([TOTAL_TIME_PALETTE[m] for m in methods]),
+        vmin=-0.5,
+        vmax=len(methods) - 0.5,
+        rasterized=True,
+    )
+    ax.set(xscale="log", yscale="log")
+
+
+def plot_fastest_methods():
+    df = read_total_times()
+    if df is None:
+        return
+    rows = {
+        "multivar_horner": "first use: with compilation",
+        "multivar_horner (cached)": "later uses: compiled code is cached",
+    }
+    # the number of variables, whether the polynomials are sparse, whether all points are evaluated at once
+    columns = [(3, False, False), (3, False, True), (3, True, True), (5, False, True)]
+    fig, axes = plt.subplots(
+        2, 4, figsize=(13, 7), layout="constrained", sharex=True, sharey=True
+    )
+    for (dim, sparse, single_call), column in zip(columns, axes.T):
+        data = df[(df["dim"] == dim) & (df["sparse"] == sparse)]
+        for horner, ax in zip(rows, column):
+            plot_fastest_method(ax, data, horner, single_call)
+        kind = f"{dim} variables, {'sparse' if sparse else 'dense'}"
+        mode = "all points at once" if single_call else "one point at a time"
+        column[0].set_title(f"{kind}\n{mode}")
+        column[1].set_xlabel("number of coefficients")
+    for label, ax in zip(rows.values(), axes[:, 0]):
+        ax.set_ylabel(f"{label}\n\nnumber of points")
 
     handles = [
-        Line2D(
-            [],
-            [],
-            color=color,
-            marker=markers[method],
-            linestyle="--" if "cached" in method else "-",
-            label=method,
-        )
-        for method, color in palette.items()
+        Patch(color=color, label=TOTAL_TIME_LABELS.get(method, method))
+        for method, color in TOTAL_TIME_PALETTE.items()
+        if "cached" not in method
     ]
-    fig.legend(handles=handles, loc="outside lower center", ncol=4)
-    export_plot(
-        fig,
-        "time to first result",
-        docs_figure="time_to_first_result.png",
-        dpi=180,  # large figure: limit the file size
-    )
+    fig.legend(handles=handles, loc="outside lower center", ncol=3)
+    export_plot(fig, "fastest method", docs_figure="fastest_method.png", dpi=190)
 
 
 if __name__ == "__main__":
@@ -998,3 +1020,4 @@ if __name__ == "__main__":
     plot_numerical_comparison()
     plot_speed_comparison()
     plot_time_to_first_result()
+    plot_fastest_methods()
