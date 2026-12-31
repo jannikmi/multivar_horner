@@ -1,4 +1,4 @@
-"""the maps in ``docs/_static/time_to_first_result.png`` depend on interpolated durations"""
+"""the figures ``time_to_first_result.png`` and ``fastest_method.png`` in ``docs/_static/`` depend on interpolated durations"""
 
 import numpy as np
 

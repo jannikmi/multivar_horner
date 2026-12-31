@@ -1,6 +1,6 @@
 """Compare the time to the first result: the setup and the first evaluation.
 
-Reproduce the figure in the documentation (from the root directory of the repository, requires a C compiler)::
+Reproduce the figures in the documentation (from the root directory of the repository, requires a C compiler)::
 
     python -m pip install ".[numba]" matplotlib pandas scipy seaborn sympy
     python -m scripts.time_to_first_result
@@ -10,6 +10,7 @@ The first script stores the results in ``TIME_TO_FIRST_RESULT_PICKLE``, the seco
 Run the first script on an otherwise idle machine. It takes about ten minutes.
 
 The polynomials, coefficients and query points are the same in every run.
+NOTE: SymPy is left out for large polynomials, because its setup takes too long.
 NOTE: The setup of SymPy does not include the time for creating the expression.
 NOTE: The classes of this package validate their input, the other methods do not. The validation is included.
 """
