@@ -193,8 +193,6 @@ Reviewing takes time. These rules apply to every pull request, whether or not a 
   and confirm this in the description of the pull request. Do not rely on GitHub Actions to find failures for you.
 * Disclose the use of AI: state which tools you used and for what, or that you did not use any.
   Using AI is fine, but you are responsible for the changes and must be able to explain them.
-* Only have one open pull request at a time, drafts included. Finish or close it before you open the next one.
-  This does not apply to maintainers and Dependabot.
 
 Fill in the pull request template, ``.github/pull_request_template.md``. Coding agents and tools which create
 pull requests without it must copy it into the description. Pull requests which do not meet these requirements
