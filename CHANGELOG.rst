@@ -4,6 +4,10 @@ Changelog
 Unreleased
 __________
 
+API:
+
+* ``HornerMultivarPolynomialOpt`` now uses the default Horner factorisation when repeated-factor reuse makes it strictly cheaper; ties keep the searched factorisation.
+
 internal:
 
 * Test the evaluation results against SymPy and NumPy, with the same methods as in the speed comparison.
