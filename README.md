@@ -1,4 +1,9 @@
-# multivar_horner
+<h1 align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/jannikmi/multivar_horner/master/docs/_static/banner_dark.svg">
+    <img src="https://raw.githubusercontent.com/jannikmi/multivar_horner/master/docs/_static/banner_light.svg" alt="multivar_horner: fast and numerically stable evaluation of multivariate polynomials in Python">
+  </picture>
+</h1>
 
 [![Build status](https://github.com/jannikmi/multivar_horner/actions/workflows/build.yml/badge.svg?branch=master)](https://github.com/jannikmi/multivar_horner/actions?query=branch%3Amaster)
 [![documentation status](https://readthedocs.org/projects/multivar_horner/badge/?version=latest)](https://multivar-horner.readthedocs.io/en/latest/?badge=latest)

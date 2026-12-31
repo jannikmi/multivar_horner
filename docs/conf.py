@@ -124,6 +124,10 @@ pygments_style = "sphinx"
 
 html_theme = "sphinx_rtd_theme"
 
+# drawn by `scripts/logo.py`
+html_logo = "_static/logo.svg"
+html_favicon = "_static/logo.svg"
+
 # canonical URL: search engines should show "latest" and not the same page of another version, e.g. "stable".
 # NOTE: READTHEDOCS_CANONICAL_URL contains the version which is being built
 html_baseurl = "https://multivar-horner.readthedocs.io/en/latest/"
