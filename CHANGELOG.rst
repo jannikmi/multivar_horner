@@ -8,6 +8,13 @@ API:
 
 * ``HornerMultivarPolynomialOpt`` now uses the default Horner factorisation when repeated-factor reuse makes it strictly cheaper; ties keep the searched factorisation.
 
+bugfixes:
+
+* Polynomials exported by an earlier version with their factorisation (e.g. ``keep_tree=True``) keep it,
+  but new polynomials no longer reuse its possibly outdated instructions from the cache.
+  Version 4.0.1 and earlier can not load Horner polynomials exported by this version.
+  Thanks to `@zwei0213 <https://github.com/zwei0213>`__.
+
 internal:
 
 * Test the evaluation results against SymPy and NumPy, with the same methods as in the speed comparison.
