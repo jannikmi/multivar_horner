@@ -1,9 +1,11 @@
-<h1 align="center">
+<p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/jannikmi/multivar_horner/master/docs/_static/banner_dark.svg">
     <img src="https://raw.githubusercontent.com/jannikmi/multivar_horner/master/docs/_static/banner_light.svg" alt="multivar_horner: fast and numerically stable evaluation of multivariate polynomials in Python">
   </picture>
-</h1>
+</p>
+
+<div align="center">
 
 [![Build status](https://github.com/jannikmi/multivar_horner/actions/workflows/build.yml/badge.svg?branch=master)](https://github.com/jannikmi/multivar_horner/actions?query=branch%3Amaster)
 [![documentation status](https://readthedocs.org/projects/multivar_horner/badge/?version=latest)](https://multivar-horner.readthedocs.io/en/latest/?badge=latest)
@@ -15,6 +17,8 @@
 [![JOSS status](https://joss.theoj.org/papers/0b514c6894780f3cc81ed88c141631d4/status.svg)](https://joss.theoj.org/papers/0b514c6894780f3cc81ed88c141631d4)
 [![DOI](https://zenodo.org/badge/155578190.svg)](https://zenodo.org/badge/latestdoi/155578190)
 [![Ruff](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/ruff/main/assets/badge/v2.json)](https://github.com/astral-sh/ruff)
+
+</div>
 
 `multivar_horner` takes the coefficients and exponents of a polynomial in any number of variables and
 rewrites it with a multivariate [Horner scheme ("Horner's method", "Horner's rule")](https://en.wikipedia.org/wiki/Horner%27s_method).
