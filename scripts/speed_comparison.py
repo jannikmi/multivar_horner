@@ -42,7 +42,7 @@ from tests.helpers import (
     rnd_settings_list,
     set_seed,
 )
-from tests.plotting import compute_lucrativity
+from tests.plotting import METHOD_LABELS, compute_lucrativity
 from tests.references import (
     NUMPY,
     NUMPY_POLYNOMIAL,
@@ -225,8 +225,9 @@ def export_tables(results: list[list[SpeedResult]], commit: str) -> None:
     :param commit: the measured version of the package
     """
     methods = [m for m in METHODS if m != NUMPY_POLYNOMIAL]
-    times = [["polynomial", "query points", *methods]]
-    pay_off = [["polynomial", "query points", *methods[1:]]]
+    labels = [METHOD_LABELS.get(m, m) for m in methods]
+    times = [["polynomial", "query points", *labels]]
+    pay_off = [["polynomial", "query points", *labels[1:]]]
     for poly_results in results:
         horner, *others = (r for r in poly_results if r.method in methods)
         name = f"{horner.dim} variables, {horner.num_monomials} monomials"
@@ -250,7 +251,7 @@ def export_tables(results: list[list[SpeedResult]], commit: str) -> None:
         ),
         table("evaluation time", times),
         table(
-            "amount of evaluations until the setup of ``multivar_horner`` has paid off",
+            "amount of evaluations until the setup of ``HornerMultivarPolynomial`` has paid off",
             pay_off,
         ),
     ]
