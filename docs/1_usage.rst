@@ -446,6 +446,12 @@ the cached instructions are not part of the exported file.
 If they are missing (e.g. on another machine), they will be compiled again for the first evaluation.
 Without a C compiler ``numpy+numba`` evaluation will be used.
 
+.. note::
+
+    another version of this package may find a different factorisation. A loaded polynomial then keeps the exported
+    factorisation until instructions have to be compiled or loaded from the cache for an evaluation.
+    The factorisation tree, ``num_ops`` and the string representation (with the default formats) are replaced together.
+
 
 
 converting exported polynomials of earlier versions
