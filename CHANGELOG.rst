@@ -7,6 +7,7 @@ __________
 internal:
 
 * Use uv for development and building the package, and tox-uv for isolated test environments.
+  Contributed by `dubstefu <https://github.com/dubstefu>`__ in `#236 <https://github.com/jannikmi/multivar_horner/pull/236>`__.
 * Test the evaluation results against SymPy and NumPy, with the same methods as in the speed comparison.
 * Compare the numerical error with the Horner schemes of SymPy and NumPy, see the documentation.
 
