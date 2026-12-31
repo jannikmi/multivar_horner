@@ -92,9 +92,6 @@ master_doc = "index"
 # This pattern also affects html_static_path and html_extra_path.
 exclude_patterns = ["_build", "Thumbs.db", ".DS_Store"]
 
-# The name of the Pygments (syntax highlighting) style to use.
-pygments_style = "sphinx"
-
 # The reST default role (used for this markup: `text`) to use for all
 # documents.
 # default_role = None
@@ -122,7 +119,26 @@ pygments_style = "sphinx"
 # The theme to use for HTML and HTML Help pages.  See the documentation for
 # a list of builtin themes.
 
-html_theme = "sphinx_rtd_theme"
+html_theme = "furo"
+html_title = "multivar_horner"
+html_theme_options = {
+    "source_repository": "https://github.com/jannikmi/multivar_horner/",
+    "source_branch": "master",
+    "source_directory": "docs/",
+    # the orange of the logo, darker in light mode: links must have enough contrast
+    "light_css_variables": {
+        "color-brand-primary": "#a8430f",
+        "color-brand-content": "#a8430f",
+    },
+    "dark_css_variables": {
+        "color-brand-primary": "#f58b53",
+        "color-brand-content": "#f58b53",
+    },
+}
+
+# drawn by `scripts/logo.py`
+html_logo = "_static/logo.svg"
+html_favicon = "_static/logo.svg"
 
 # canonical URL: search engines should show "latest" and not the same page of another version, e.g. "stable".
 # NOTE: READTHEDOCS_CANONICAL_URL contains the version which is being built
@@ -132,6 +148,7 @@ html_baseurl = "https://multivar-horner.readthedocs.io/en/latest/"
 # relative to this directory. They are copied after the builtin static files,
 # so a file named "default.css" will overwrite the builtin "default.css".
 html_static_path = ["_static"]
+html_css_files = ["custom.css"]
 
 # TODO https://github.com/adamchainz/django-mysql/blob/master/docs/conf.py
 # -- Options for LaTeX output ------------------------------------------
