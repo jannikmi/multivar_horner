@@ -261,6 +261,15 @@ class TotalTimeResult(NamedTuple):
     many_points: dict[int, float]
 
 
+class DensityResult(NamedTuple):
+    """the evaluation time of one method for a polynomial with a certain share of all possible monomials"""
+
+    degree: int
+    density: float
+    method: str
+    time_per_point: float  # in seconds
+
+
 def interpolate_durations(durations: dict, num_points: np.ndarray) -> np.ndarray:
     """:return: the duration of a call with the given numbers of points, on a logarithmic scale
 

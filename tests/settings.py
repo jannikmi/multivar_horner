@@ -28,6 +28,7 @@ NR_POLYNOMIALS_SPEED_COMPARISON = 2
 SPEED_COMPARISON_PICKLE = "speed_comparison.pickle"
 NUMERICAL_COMPARISON_PICKLE = "numerical_comparison.pickle"
 TIME_TO_FIRST_RESULT_PICKLE = "time_to_first_result.pickle"
+DENSITY_COMPARISON_PICKLE = "density_comparison.pickle"
 
 # numercial tests
 NR_COEFF_CHANGES = 100  # controlling the noise for averaging the numerical error of a single polynomial run

@@ -229,8 +229,27 @@ The setup includes compiling C code and takes at least about 30 milliseconds, wh
 It is faster than ``sympy.horner()`` for more than about 40 coefficients,
 and similar to or faster than ``sympy.lambdify()`` alone for more than about 100.
 
+The next figure compares dense and sparse polynomials. All of them have 500 coefficients and three variables:
+the fewer of the possible monomials have a coefficient, the higher is the degree.
+It also includes ``MultivarPolynomial``, the canonical form without a factorisation, measured with Numba installed.
+The coefficients in SymPy have 17 digits, because the evaluation is less accurate by default.
+
+
+.. figure:: _static/density_comparison.png
+
+    evaluation time for 10,000 points at once without the setup, from dense to sparse polynomials.
+
+
+* ``HornerMultivarPolynomial`` is the fastest for every density: about 2 to 3 times faster than ``sympy.horner()`` with ``lambdify()``.
+* ``numpy.polynomial`` also evaluates the monomials with a coefficient of 0. It takes about 5 times as long as
+  ``HornerMultivarPolynomial`` for the densest polynomials and more than 300 times as long for the sparsest.
+  Plain NumPy is faster below a density of about 10%.
+* Most methods get slower for sparse polynomials, because there is less to factor out and the degrees are higher.
+
+The script ``scripts/density_comparison.py`` describes how to reproduce this figure.
+
 The following tables show two polynomials which consist of all monomials up to a total degree of 5 and 6 respectively.
-The script ``scripts/speed_comparison.py`` describes how to reproduce all results.
+The script ``scripts/speed_comparison.py`` describes how to reproduce all other results.
 They have been measured on a virtual machine and vary between runs.
 
 .. include:: ./speed_comparison.inc
@@ -271,7 +290,7 @@ and the sparse ones at most 5%.
 
 .. figure:: _static/fastest_method.png
 
-    the fastest method including the setup, depending on the size of the polynomial and the number of points.
+    the fastest method for dense polynomials including the setup, depending on their size and the number of points.
     The first row includes compiling the C code. The second row uses the cached instructions of the same process.
     Only this package caches the setup, the times of the other methods are the same in both rows.
 
@@ -319,7 +338,7 @@ and the sparse ones at most 5%.
 
 Every value is the geometric mean of three random polynomials. The limits hence are approximate.
 For more points than measured, the same time per point has been assumed.
-The maps do not show five variables with one point at a time, which is only listed in the table.
+Sparse polynomials, and five variables with one point at a time, are only listed in the table.
 The script ``scripts/time_to_first_result.py`` describes how to reproduce the results.
 
 

@@ -245,8 +245,8 @@ Update them before each release if the core code in ``multivar_horner/`` changed
 Check that the results described in ``docs/2_about.rst`` still match the figures.
 
 The same applies to the figures and tables of the comparison with SymPy and NumPy.
-``scripts/speed_comparison.py``, ``scripts/numerical_comparison.py`` and ``scripts/time_to_first_result.py``
-describe how to generate them. Check that the summary in the ``README.md`` still matches.
+``scripts/speed_comparison.py``, ``scripts/density_comparison.py``, ``scripts/numerical_comparison.py``
+and ``scripts/time_to_first_result.py`` describe how to generate them. Check that the summary in the ``README.md`` still matches.
 
 
 Paper
