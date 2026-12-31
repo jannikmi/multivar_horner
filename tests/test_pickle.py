@@ -231,13 +231,14 @@ def test_copies_of_old_tag_do_not_poison_cache(
     "poly_class, tag",
     [(HornerMultivarPolynomial, ""), (HornerMultivarPolynomialOpt, "_opt_v2")],
 )
-def test_untagged_export_reuses_its_instructions(poly_class, tag, path):
-    """exports of version 4.0.1 do not contain a tag, their instructions might be cached already"""
+def test_untagged_export_keeps_its_factorisation_tag(poly_class, tag, path):
+    """exports of version 4.0.1 keep their factorisation, but use the current C generator"""
     poly = poly_class(*ARGS, keep_tree=True)
     del poly._factorisation_tag
     poly.export_pickle(path)
     loaded = load_pickle(path)
-    assert loaded.c_file.name == f"eval_poly_v4{tag}_{hash(poly)}.c"
+    assert loaded.c_file.name == f"eval_poly_v5{tag}_{hash(poly)}.c"
+    assert loaded.recipe_file.name == f"numpy_recipe{tag}_{hash(poly)}.pickle"
 
 
 def test_untagged_export_of_custom_factorisation():
