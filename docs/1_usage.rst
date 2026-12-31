@@ -214,6 +214,11 @@ when its factorisation tree should be kept after the factorisation process
 
 .. note::
 
+    ``copy.deepcopy()`` can raise a ``RecursionError`` for polynomials with ``keep_tree=True``,
+    already for a few hundred nested factorisations. Use ``copy.copy()`` or the default ``keep_tree=False`` instead.
+
+.. note::
+
     The most-common-factor and optimal searches still use recursion. Close to 1000 nested factorisations
     can exceed Python's default recursion limit, e.g. for a univariate polynomial containing all degrees up to 1000.
     Neither a large number of monomials nor high exponents alone cause this.

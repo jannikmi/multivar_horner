@@ -13,7 +13,10 @@ from multivar_horner.classes.factorisation_data import (
     PolynomialNode,
     ScalarFactor,
 )
-from multivar_horner.classes.factorisation_processing import create_polynomial_node
+from multivar_horner.classes.factorisation_processing import (
+    count_tree_ops,
+    create_polynomial_node,
+)
 
 # coefficient index -> {dimension: positive exponent}, in dimension order
 type _Terms = dict[int, dict[int, int]]
@@ -70,41 +73,6 @@ def find_heuristic_factorisation(exponents: np.ndarray) -> Node:
             best_tree = candidate_tree
             best_ops = candidate_ops
     return best_tree
-
-
-def count_tree_ops(tree: Node) -> int:
-    """Counts the exact number of multiplications required to evaluate ``tree``.
-
-    Matches the ``num_ops`` attribute of ``HornerMultivarPolynomial``: every unique
-    scalar factor :math:`x_d^e` counts as ``e - 1`` multiplications, every unique
-    monomial factor of ``k`` scalar factors counts as ``k - 1`` multiplications, and
-    every tree multiplication (internal node or non-constant leaf monomial) counts as 1.
-    """
-    scalars: set[ScalarFactor] = set()
-    monomials: set[MonomialFactor] = set()
-    tree_mults = 0
-    stack: list[Node] = [tree]
-    while stack:
-        node = stack.pop()
-        if isinstance(node, FactorisedNode):
-            tree_mults += 1
-            scalars.add(node.factor)
-            stack.append(node.factorised)
-            if node.remainder is not None:
-                stack.append(node.remainder)
-        else:
-            for monomial in node.monomials:
-                factor = monomial.factor
-                if factor is not None:
-                    tree_mults += 1
-                    if isinstance(factor, MonomialFactor):
-                        monomials.add(factor)
-                        scalars.update(factor.scalar_factors)
-                    else:
-                        scalars.add(factor)
-    num_exp_ops = sum(scalar.exponent - 1 for scalar in scalars)
-    num_mon_ops = sum(len(monomial.scalar_factors) - 1 for monomial in monomials)
-    return num_exp_ops + num_mon_ops + tree_mults
 
 
 def choose_most_common_factor(exponents: np.ndarray) -> tuple[int, int] | None:

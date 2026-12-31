@@ -9,12 +9,14 @@ from multivar_horner import (
     MultivarPolynomial,
 )
 from multivar_horner.cache import CACHE_DIR_ENV
-from multivar_horner.classes.factorisation_processing import create_polynomial_node
+from multivar_horner.classes.factorisation_processing import (
+    count_tree_ops,
+    create_polynomial_node,
+)
 from multivar_horner.classes.heuristic_factorisation import (
     _build_greedy,
     _factorise,
     _sparse_terms,
-    count_tree_ops,
     find_heuristic_factorisation,
 )
 from tests.helpers import check_numerical_errors

@@ -746,5 +746,5 @@ class HornerMultivarPolynomialOpt(HornerMultivarPolynomial):
     )
     # NOTE: increase the version whenever the search may find different factorisations.
     # Otherwise `num_ops` of cached instructions does not match the factorisation tree
-    _cache_file_tag = "_opt_v3"
+    _cache_file_tag = "_opt_v4"
     _untagged_cache_file_tag = "_opt_v2"
