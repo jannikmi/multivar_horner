@@ -6,6 +6,7 @@ __________
 
 documentation:
 
+* The documentation uses the Furo theme, which has a dark mode and works better on phones.
 * The comparison with SymPy and NumPy and the conversion of polynomials from other libraries have their own pages.
 
 internal:
