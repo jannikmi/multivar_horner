@@ -3,8 +3,6 @@ The most important rules, which apply to every pull request:
 
 * Claim the GitHub issue you work on before changing any code. Do not start if somebody else is working on it,
   or if it has the label "open question". See "Claim the Issue" and "Open Questions" in the guidelines.
-* Do not open a pull request if the person you are working for already has an open one in this repository, drafts included.
-  This does not apply to maintainers.
 * Install the pre-commit hooks before the first commit (`uv run pre-commit install`) and never bypass them,
   e.g. with `--no-verify`. `uv run pre-commit run --all-files` must pass.
 * Run the full test suite (`uv run pytest`) on the final version of the changes.
