@@ -10,6 +10,7 @@ import pandas as pd
 import seaborn as sns
 from matplotlib.colors import ListedColormap
 from matplotlib.patches import Patch, Rectangle
+from matplotlib.ticker import NullFormatter
 from scipy.special import binom
 
 from multivar_horner import HornerMultivarPolynomial, MultivarPolynomial
@@ -28,6 +29,7 @@ from tests.references import (
 )
 from tests.settings import (
     DEGREE_RANGE,
+    DENSITY_COMPARISON_PICKLE,
     DIM_RANGE,
     DOCS_FIGURE_DIR,
     EXPORT_RESOLUTION,
@@ -932,6 +934,56 @@ def plot_time_to_first_result():
     )
 
 
+def plot_density_comparison():
+    print(f"reading data from {DENSITY_COMPARISON_PICKLE}...")
+    try:
+        with open(DENSITY_COMPARISON_PICKLE, "rb") as f:
+            df = pd.DataFrame(pickle.load(f))
+    except FileNotFoundError:
+        print(
+            "no data of the density comparison found. "
+            "run `python -m scripts.density_comparison` first"
+        )
+        return
+
+    markers = dict(zip(TOTAL_TIME_PALETTE, "oo^XsPD"))
+    fig, ax = plt.subplots(figsize=(7, 5), layout="constrained")
+    for method, color in TOTAL_TIME_PALETTE.items():
+        data = df[df["method"] == method]
+        if data.empty:
+            continue
+        # the geometric mean of all polynomials with the same density, in microseconds
+        times = np.exp(
+            np.log(data["time_per_point"] * 1e6).groupby(data["density"]).mean()
+        )
+        label = TOTAL_TIME_LABELS.get(method, method)
+        ax.plot(
+            times.index * 100, times, color=color, marker=markers[method], label=label
+        )
+    ax.set(
+        xscale="log",
+        yscale="log",
+        xlabel="share of all possible monomials with a coefficient [%]   (dense to sparse)",
+        ylabel="evaluation time per point [µs]",
+    )
+    ax.invert_xaxis()
+    ticks = [100, 30, 10, 3, 1]
+    ax.set_xticks(ticks, [str(t) for t in ticks])
+    ax.grid(True)
+    ax.set_axisbelow(True)
+    degrees = df.drop_duplicates("degree")
+    top = ax.secondary_xaxis("top")
+    top.set_xticks(degrees["density"] * 100, degrees["degree"].astype(str))
+    top.set_xlabel("maximal degree of every variable")
+    for axis in (ax, top):
+        axis.tick_params(axis="x", which="minor", bottom=False, top=False)
+        axis.xaxis.set_minor_formatter(NullFormatter())
+    fig.legend(loc="outside lower center", ncol=2)
+    export_plot(
+        fig, "density comparison", docs_figure="density_comparison.png", dpi=200
+    )
+
+
 def plot_fastest_method(ax, df, horner: str, single_call: bool):
     """colors the area where a method has the lowest total time
 
@@ -977,18 +1029,17 @@ def plot_fastest_methods():
         "multivar_horner": "first use: with compilation",
         "multivar_horner (cached)": "later uses: compiled code is cached",
     }
-    # the number of variables, whether the polynomials are sparse, whether all points are evaluated at once
-    columns = [(3, False, False), (3, False, True), (3, True, True), (5, False, True)]
+    # the number of variables, whether all points are evaluated at once
+    columns = [(3, False), (3, True), (5, True)]
     fig, axes = plt.subplots(
-        2, 4, figsize=(13, 7), layout="constrained", sharex=True, sharey=True
+        2, 3, figsize=(11, 7), layout="constrained", sharex=True, sharey=True
     )
-    for (dim, sparse, single_call), column in zip(columns, axes.T):
-        data = df[(df["dim"] == dim) & (df["sparse"] == sparse)]
+    for (dim, single_call), column in zip(columns, axes.T):
+        data = df[(df["dim"] == dim) & ~df["sparse"]]
         for horner, ax in zip(rows, column):
             plot_fastest_method(ax, data, horner, single_call)
-        kind = f"{dim} variables, {'sparse' if sparse else 'dense'}"
         mode = "all points at once" if single_call else "one point at a time"
-        column[0].set_title(f"{kind}\n{mode}")
+        column[0].set_title(f"{dim} variables\n{mode}")
         column[1].set_xlabel("number of coefficients")
     for label, ax in zip(rows.values(), axes[:, 0]):
         ax.set_ylabel(f"{label}\n\nnumber of points")
@@ -1010,7 +1061,6 @@ if __name__ == "__main__":
 
     # TODO do not average results. measure time of a single polynomial.
     # TODO plot with seaborn in the same fashion as numerical test
-    # TODO compare & plot the performance wrt. the "density" of the polynomials. sparse <-> fully occupied
     # TODO make num tested polynomials dependent on parameters (size, time) (faster runs are more noisy)
     # run_speed_benchmark()  # generate speed test data
     # TODO include plots in documentation
@@ -1019,5 +1069,6 @@ if __name__ == "__main__":
     plot_numerical_error()  # create plots with numerical test data
     plot_numerical_comparison()
     plot_speed_comparison()
+    plot_density_comparison()
     plot_time_to_first_result()
     plot_fastest_methods()

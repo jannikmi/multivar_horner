@@ -23,6 +23,7 @@ internal:
 
 * Test the evaluation results against SymPy and NumPy, with the same methods as in the speed comparison.
 * Compare the numerical error with the Horner schemes of SymPy and NumPy, see the documentation.
+* Compare the evaluation time of dense and sparse polynomials with SymPy and NumPy, see the documentation.
 * Compare the time to the first result including the setup, and update the recommendations which method to use.
 
 4.0.1 (2026-12-29)
