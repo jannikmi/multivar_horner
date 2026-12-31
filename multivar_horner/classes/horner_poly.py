@@ -156,7 +156,7 @@ class HornerMultivarPolynomial(AbstractPolynomial):
         "_c_eval_many_fct",
         "_ctype_coeff",
         "_ctype_x",
-        "_is_outdated",
+        "_factorisation_tag",
         "_recipe",
         "_root_value_idx",
         "_use_c_eval",
@@ -167,8 +167,8 @@ class HornerMultivarPolynomial(AbstractPolynomial):
 
     factorisation: tuple[Node, Factors]
     keep_tree: bool
-    # whether the factorisation might differ from the one the current version finds, cf. `__setstate__()`
-    _is_outdated: bool
+    # the `_cache_file_tag` of the version which found the factorisation, cf. `__setstate__()`
+    _factorisation_tag: str
     _root_value_idx: int
     _value_array_length: int
     _use_c_eval: bool
@@ -187,13 +187,19 @@ class HornerMultivarPolynomial(AbstractPolynomial):
     )
     # distinguishes the cache files of classes which find different factorisations
     _cache_file_tag: str = ""
+    # NOTE: do not change. The tag in version 4.0.0 and 4.0.1, whose exports do not contain it
+    _untagged_cache_file_tag: str = ""
 
     def __init_subclass__(cls, **kwargs: Any) -> None:
         super().__init_subclass__(**kwargs)
-        if "find_factorisation" in cls.__dict__ and "_cache_file_tag" not in vars(cls):
+        if "find_factorisation" not in cls.__dict__:
+            return
+        if "_cache_file_tag" not in vars(cls):
             # do not reuse the cached instructions of other classes
             name = f"{cls.__module__}.{cls.__qualname__}"
             cls._cache_file_tag = f"_{hashlib.sha256(name.encode()).hexdigest()[:16]}"
+        if "_untagged_cache_file_tag" not in vars(cls):
+            cls._untagged_cache_file_tag = cls._cache_file_tag
 
     # FIXME: creates duplicate entries in Sphinx autodoc
     def __init__(
@@ -214,7 +220,7 @@ class HornerMultivarPolynomial(AbstractPolynomial):
             coefficients, exponents, rectify_input, compute_representation, verbose
         )
         self.keep_tree = keep_tree
-        self._is_outdated = False
+        self._factorisation_tag = self._cache_file_tag
         self._set_ctypes()
 
         if self.keep_tree or self.compute_representation:
@@ -246,68 +252,24 @@ class HornerMultivarPolynomial(AbstractPolynomial):
             "_ctype_coeff",
             "_c_eval_fct",
             "_c_eval_many_fct",
-            "_is_outdated",
         ):
             slots.pop(name, None)
-        # NOTE: outdated polynomials must also be recognised when they are exported or copied again
-        slots["_cache_file_tag"] = None if self._is_outdated else self._cache_file_tag
         return instance_dict, slots
 
     def __setstate__(self, state: SlotState) -> None:
         instance_dict, slots = state
         slots = dict(slots)
-        # NOTE: exports of version 4.0.1 or earlier do not contain a tag
-        saved_tag = slots.pop("_cache_file_tag", None)
+        if "factorisation" in slots:
+            # NOTE: the tree may have been found by another version. Its instructions must not be stored
+            # under the current tag, because new polynomials would reuse them
+            slots.setdefault("_factorisation_tag", self._untagged_cache_file_tag)
+        else:
+            # the current version is going to find the factorisation when it is required
+            slots["_factorisation_tag"] = self._cache_file_tag
         for name, value in {**(instance_dict or {}), **slots}.items():
             setattr(self, name, value)
-        self._is_outdated = saved_tag != self._cache_file_tag
         # NOTE: the C function is being loaded on demand
         self._set_ctypes()
-
-    def _compile_on_demand(self, compile_instructions: Callable[[], None]) -> None:
-        """compile missing instructions of an existing polynomial, e.g. after loading it on another machine
-
-        The factorisation of an outdated polynomial must not be compiled into the cache of the current version.
-        Until then everything belonging to it is kept and consistent. It can only be replaced as a whole.
-        """
-        if not self._is_outdated:
-            compile_instructions()
-            return
-
-        previous = {
-            name: getattr(self, name)
-            for name in (
-                "_recipe",
-                "_root_value_idx",
-                "_value_array_length",
-                "factorisation",
-                "num_ops",
-            )
-            if hasattr(self, name)
-        }
-        for name in ("_recipe", "factorisation"):
-            if name in previous:
-                delattr(self, name)
-        try:
-            compile_instructions()
-            if self.keep_tree:
-                self._compute_factorisation()
-        except Exception:
-            # e.g. no compiler is available -> an exported recipe can still be used
-            for name, value in previous.items():
-                setattr(self, name, value)
-            raise
-        self._is_outdated = False
-
-        is_unchanged = self.num_ops == previous["num_ops"] and (
-            not self.keep_tree or self.factorisation == previous.get("factorisation")
-        )
-        if is_unchanged:
-            # NOTE: avoids an expensive search and keeps custom formats of the representation
-            return
-        if self.compute_representation:
-            self._compute_factorisation()
-        self.compute_string_representation()
 
     def _configure_evaluation(
         self,
@@ -562,7 +524,7 @@ class HornerMultivarPolynomial(AbstractPolynomial):
         try:
             recipe = self._recipe
         except AttributeError:  # the recipe has not been compiled yet
-            self._compile_on_demand(self._compile_recipes)
+            self._compile_recipes()
             recipe = self._recipe
 
         x = to_numba_compatible(x)
@@ -592,9 +554,8 @@ class HornerMultivarPolynomial(AbstractPolynomial):
         """
         if hasattr(self, "_c_eval_fct"):
             return
-        # NOTE: also required for reading the amount of operations of already compiled instructions
-        if self._is_outdated or not self.c_file_compiled.exists():
-            self._compile_on_demand(self._compile_c_file)
+        if not self.c_file_compiled.exists():
+            self._compile_c_file()
         try:
             self._load_c_functions()
         except OSError as exc:
@@ -678,7 +639,7 @@ class HornerMultivarPolynomial(AbstractPolynomial):
     def _get_c_file_name(self, ending: str = ".c") -> str:
         # NOTE: increase the version whenever the generated C functions change,
         # in order to not reuse incompatible cached files
-        return f"eval_poly_v4{self._cache_file_tag}_{hash(self)}{ending}"
+        return f"eval_poly_v4{self._factorisation_tag}_{hash(self)}{ending}"
 
     @property
     def c_file(self) -> Path:
@@ -693,9 +654,8 @@ class HornerMultivarPolynomial(AbstractPolynomial):
     def recipe_file(self) -> Path:
         # NOTE: change the name whenever the format of the recipes changes. The cache is shared by all
         # environments of a user, which could contain different versions of this package
-        return (
-            get_cache_dir() / f"numpy_recipe{self._cache_file_tag}_{hash(self)}.pickle"
-        )
+        name = f"numpy_recipe{self._factorisation_tag}_{hash(self)}.pickle"
+        return get_cache_dir() / name
 
     def _write_c_file(self, path_out: Path, *, source_required: bool = True) -> None:
         num_ops = c_evaluation.read_c_num_ops(path_out)
@@ -785,3 +745,4 @@ class HornerMultivarPolynomialOpt(HornerMultivarPolynomial):
     # NOTE: increase the version whenever the search may find different factorisations.
     # Otherwise `num_ops` of cached instructions does not match the factorisation tree
     _cache_file_tag = "_opt_v3"
+    _untagged_cache_file_tag = "_opt_v2"

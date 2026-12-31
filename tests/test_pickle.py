@@ -10,7 +10,6 @@ from multivar_horner import (
     load_pickle,
 )
 from multivar_horner.cache import CACHE_DIR_ENV
-from multivar_horner.classes import horner_poly
 from multivar_horner.classes.factorisation_processing import create_polynomial_node
 
 ARGS = ([1.0, 2.0, 3.0], [[1, 0], [1, 1], [1, 2]])
@@ -152,9 +151,9 @@ def export_outdated(path, cache, monkeypatch, old_tag, **kwargs):
         poly = HornerMultivarPolynomialOpt(*ARGS, **kwargs)
         instance_dict, slots = poly.__getstate__()
         if old_tag is None:
-            del slots["_cache_file_tag"]
+            del slots["_factorisation_tag"]
         else:
-            slots["_cache_file_tag"] = old_tag
+            slots["_factorisation_tag"] = old_tag
         patch.setattr(
             HornerMultivarPolynomialOpt,
             "__getstate__",
@@ -178,22 +177,14 @@ def path(tmp_path):
     return str(tmp_path / "old_poly.pickle")
 
 
-@pytest.mark.parametrize("compute_representation", [False, True])
 @pytest.mark.parametrize("is_cached", [False, True])
 @pytest.mark.parametrize("compiler", [True, False])
 @pytest.mark.parametrize("old_tag", ["_old_v1", None])
 def test_load_old_tag_does_not_poison_cache(
-    old_tag,
-    compiler,
-    is_cached,
-    compute_representation,
-    path,
-    cache,
-    monkeypatch,
-    tmp_path,
+    old_tag, compiler, is_cached, path, cache, monkeypatch, tmp_path
 ):
-    """evaluating an export with an earlier or missing tag must not cache its tree"""
-    kwargs = {"keep_tree": True, "compute_representation": compute_representation}
+    """an export with an earlier or missing tag keeps its tree, but new polynomials must not reuse it"""
+    kwargs = {"keep_tree": True, "compute_representation": True}
     expected = HornerMultivarPolynomialOpt(*ARGS, **kwargs)
     old_poly = export_outdated(path, cache, monkeypatch, old_tag, **kwargs)
     assert old_poly.num_ops > expected.num_ops
@@ -206,98 +197,74 @@ def test_load_old_tag_does_not_poison_cache(
     assert_consistent(loaded, old_poly)
     assert loaded(X) == VALUE
     assert loaded._use_c_eval == compiler
-    assert_consistent(loaded, expected)
+    assert loaded.eval_complex(X.astype(np.complex128)) == VALUE
+    assert_consistent(loaded, old_poly)
 
-    fresh = HornerMultivarPolynomialOpt(*ARGS)
+    fresh = HornerMultivarPolynomialOpt(*ARGS, **kwargs)
     assert fresh.c_file.exists() == compiler
     assert fresh.recipe_file.exists() != compiler
-    assert fresh.num_ops == expected.num_ops
+    assert_consistent(fresh, expected)
     assert fresh(X) == VALUE
-    # the instructions of the other evaluation method must belong to the same factorisation
-    assert loaded.eval_complex(X.astype(np.complex128)) == VALUE
-    assert_consistent(loaded, expected)
-
-
-def test_load_old_tag_without_tree(path, cache, monkeypatch):
-    kwargs = {"compute_representation": True}
-    expected = HornerMultivarPolynomialOpt(*ARGS, keep_tree=True, **kwargs)
-    old_poly = export_outdated(path, cache, monkeypatch, None, **kwargs)
-    loaded = load_pickle(path)
-    assert str(loaded) == str(old_poly)
-    assert loaded(X) == VALUE
-    assert loaded.num_ops == expected.num_ops
-    assert str(loaded) == str(expected)
-
-
-def test_load_old_tag_with_recipe(path, cache, monkeypatch, tmp_path):
-    """an exported recipe can be evaluated without a compiler, but must not be cached"""
-    kwargs = {"keep_tree": True, "compute_representation": True}
-    expected = HornerMultivarPolynomialOpt(*ARGS, **kwargs)
-    old_poly = export_outdated(
-        path, cache, monkeypatch, None, store_numpy_recipe=True, **kwargs
-    )
-    loaded = load_pickle(path)
-    with monkeypatch.context() as patch:
-        patch.setenv("PATH", str(tmp_path))
-        assert loaded(X) == VALUE
-        assert_consistent(loaded, old_poly)
-        assert not list(cache.iterdir())
-        assert HornerMultivarPolynomialOpt(*ARGS).num_ops == expected.num_ops
-
-    # the outdated recipe must be replaced as well
-    loaded = load_pickle(path)
-    assert loaded(X) == VALUE
-    assert_consistent(loaded, expected)
-    assert loaded.eval_complex(X.astype(np.complex128)) == VALUE
-    assert_consistent(loaded, expected)
-
-
-def test_failed_compilation_keeps_outdated_state(path, cache, monkeypatch):
-    kwargs = {"keep_tree": True, "compute_representation": True}
-    old_poly = export_outdated(
-        path, cache, monkeypatch, None, store_numpy_recipe=True, **kwargs
-    )
-
-    def fail(*args):
-        raise ValueError("compilation failed")
-
-    # fails after the C source file has already been created
-    monkeypatch.setattr(horner_poly, "compile_c_file", fail)
-    loaded = load_pickle(path)
-    assert loaded(X) == VALUE
-    assert_consistent(loaded, old_poly)
+    assert fresh.eval_complex(X.astype(np.complex128)) == VALUE
+    assert_consistent(fresh, expected)
 
 
 @pytest.mark.parametrize("copy_method", ["export", "change_coefficients"])
-def test_copies_of_old_tag_stay_outdated(
-    copy_method, path, cache, monkeypatch, tmp_path
+@pytest.mark.parametrize("old_tag", ["_old_v1", None])
+def test_copies_of_old_tag_do_not_poison_cache(
+    old_tag, copy_method, path, cache, monkeypatch, tmp_path
 ):
     kwargs = {"keep_tree": True, "compute_representation": True}
     expected = HornerMultivarPolynomialOpt(*ARGS, **kwargs)
-    old_poly = export_outdated(path, cache, monkeypatch, "_old_v1", **kwargs)
+    old_poly = export_outdated(path, cache, monkeypatch, old_tag, **kwargs)
     loaded = load_pickle(path)
     if copy_method == "export":
         copied = export_and_load(loaded, tmp_path)
     else:
         copied = loaded.change_coefficients(ARGS[0], compute_representation=True)
-    assert_consistent(copied, old_poly)
     assert copied(X) == VALUE
-    assert_consistent(copied, expected)
+    assert_consistent(copied, old_poly)
     assert HornerMultivarPolynomialOpt(*ARGS).num_ops == expected.num_ops
 
 
-def test_missing_tag_with_same_factorisation(path, cache):
-    """the format of the string representation is not known any more after loading"""
-    poly = HornerMultivarPolynomial(
-        *ARGS, keep_tree=True, compute_representation=True, coeff_fmt_str="{:.3f}"
-    )
-    poly._is_outdated = True
+@pytest.mark.parametrize(
+    "poly_class, tag",
+    [(HornerMultivarPolynomial, ""), (HornerMultivarPolynomialOpt, "_opt_v2")],
+)
+def test_untagged_export_reuses_its_instructions(poly_class, tag, path):
+    """exports of version 4.0.1 do not contain a tag, their instructions might be cached already"""
+    poly = poly_class(*ARGS, keep_tree=True)
+    del poly._factorisation_tag
     poly.export_pickle(path)
-    clear(cache)
+    loaded = load_pickle(path)
+    assert loaded.c_file.name == f"eval_poly_v4{tag}_{hash(poly)}.c"
+
+
+def test_load_old_tag_does_not_search(path, cache, monkeypatch):
+    """the search can be expensive, and exceed the recursion limit"""
+    export_outdated(path, cache, monkeypatch, None, keep_tree=True)
+
+    def fail(exponents):
+        raise AssertionError("must not search for a factorisation")
+
+    monkeypatch.setattr(
+        HornerMultivarPolynomialOpt, "find_factorisation", staticmethod(fail)
+    )
     loaded = load_pickle(path)
     assert loaded(X) == VALUE
-    assert "3.000" in str(loaded)
-    assert_consistent(loaded, poly)
+    assert loaded.eval_complex(X.astype(np.complex128)) == VALUE
+
+
+@pytest.mark.parametrize("old_tag", ["_old_v1", None])
+def test_load_old_tag_without_tree(old_tag, path, cache, monkeypatch):
+    """the current factorisation is computed, and must be stored under the current tag"""
+    expected = HornerMultivarPolynomialOpt(*ARGS)
+    export_outdated(path, cache, monkeypatch, old_tag)
+    loaded = load_pickle(path)
+    assert loaded(X) == VALUE
+    assert loaded.num_ops == expected.num_ops
+    assert loaded.c_file == expected.c_file
+    assert expected.c_file.exists()
 
 
 def test_export_current_tag_keeps_factorisation_tree(tmp_path):

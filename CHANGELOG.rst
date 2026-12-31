@@ -10,8 +10,8 @@ API:
 
 bugfixes:
 
-* Polynomials exported by an earlier version with ``keep_tree=True`` no longer store their outdated factorisation in the cache.
-  It is replaced for the first evaluation, see the documentation.
+* Polynomials exported by an earlier version with ``keep_tree=True`` keep their factorisation,
+  but new polynomials no longer reuse its possibly outdated instructions from the cache.
 
 internal:
 
