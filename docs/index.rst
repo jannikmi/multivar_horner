@@ -12,6 +12,10 @@ Fast and numerically stable evaluation of polynomials in any number of variables
 ``multivar_horner`` rewrites them with a multivariate `Horner scheme ("Horner's method", "Horner's rule") <https://en.wikipedia.org/wiki/Horner%27s_method>`__ :cite:`horner1819xxi`,
 which requires fewer operations, and compiles the evaluation to C or with Numba.
 
+.. image:: _static/horner_factorisation.svg
+    :alt: Example: evaluating a polynomial with four monomials takes 10 multiplications in canonical form, and 7 after factoring out x_1 repeatedly with a Horner factorisation.
+    :width: 100%
+
 .. code-block:: console
 
     pip install multivar_horner
