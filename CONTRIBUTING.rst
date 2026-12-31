@@ -203,6 +203,16 @@ Changelog, Issues and Future Work
 * Keep changelog entries small: one or two sentences about what changes for the users.
   Longer instructions, e.g. how to migrate or how to use a new feature, must go into the documentation (``docs/``).
   Link to them from the changelog entry if necessary.
+* Changelog entries of external contributions name the contributor and link their pull request.
+  Contributors add this credit to their entry themselves, and maintainers check it before merging.
+  If a maintainer takes over a pull request, the original contributor is still credited.
+  Use anonymous links (two underscores), since the same names can occur more than once:
+
+  .. code-block:: rst
+
+      * Restore ``num_ops`` when cached C evaluators are reused, instead of reporting 0.
+        Contributed by `dorioku <https://github.com/dorioku>`__ in `#134 <https://github.com/jannikmi/multivar_horner/pull/134>`__.
+
 * Concrete tasks and bugs are tracked as `Github Issues`_.
 * The "Future work" section in the documentation (``docs/2_about.rst``) only lists ideas without a GitHub issue.
   Once an issue is created for an item, remove the item from the documentation.
