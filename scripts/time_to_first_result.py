@@ -39,6 +39,7 @@ from tests.helpers import (
     set_seed,
 )
 from tests.references import (
+    MAX_NUM_MONOMIALS_SYMPY,
     NUMPY,
     NUMPY_POLYNOMIAL,
     SYMPY_EXACT,
@@ -57,20 +58,25 @@ from tests.settings import (
 HORNER_CACHED = "multivar_horner (cached)"
 CANONICAL = "MultivarPolynomial"
 DIMENSIONS = [3, 5]
-SPARSE_DIMENSION, SPARSE_DEGREE = 3, 10
-NUMS_MONOMIALS = [5, 10, 20, 50, 100, 200, 500]
+SPARSE_DIMENSION = 3
+# the polynomials contain at most this share of all monomials with the same maximal degree
+MAX_DENSITY, MAX_DENSITY_SPARSE = 0.5, 0.05
+NUMS_MONOMIALS = [5, 15, 50, 150, 500, 1500, 5000, 15_000]
 NUM_POLYNOMIALS = 3  # for every kind and size of polynomials
 NUM_SINGLE_POINTS = 10
 NUMS_POINTS = [10**i for i in range(7)]
 # in seconds. For slower calls the evaluation of more points is not being measured
 MAX_DURATION = 0.05
 NUM_MEASUREMENTS = 3
+# in seconds. Do not repeat longer measurements: they are less affected by noise
+MAX_DURATION_REPEATED = 0.2
+MAX_DURATION_REPEATED_SETUP = 1.0
 
 
-def get_dense_degree(dim: int, num_monomials: int) -> int:
-    """:return: the lowest maximal degree with at least twice as many possible monomials"""
+def get_degree(dim: int, num_monomials: int, max_density: float) -> int:
+    """:return: the lowest maximal degree for not exceeding the given density"""
     degree = 1
-    while (degree + 1) ** dim < 2 * num_monomials:
+    while max_density * (degree + 1) ** dim < num_monomials:
         degree += 1
     return degree
 
@@ -110,7 +116,10 @@ def measure_single_point(functions: dict, points) -> dict[str, float]:
 
     functions = {n: partial(evaluate_separately, f) for n, f in functions.items()}
     durations = measure_evaluation(
-        functions, points[:NUM_SINGLE_POINTS], NUM_MEASUREMENTS
+        functions,
+        points[:NUM_SINGLE_POINTS],
+        NUM_MEASUREMENTS,
+        MAX_DURATION_REPEATED,
     )
     return {name: d / NUM_SINGLE_POINTS for name, d in durations.items()}
 
@@ -119,7 +128,9 @@ def measure_many_points(functions: dict, points) -> dict[str, dict[int, float]]:
     """:return: the durations by the number of points, up to ``MAX_DURATION`` for every function"""
     durations: dict[str, dict[int, float]] = {name: {} for name in functions}
     for num_points in NUMS_POINTS:
-        measured = measure_evaluation(functions, points[:num_points], NUM_MEASUREMENTS)
+        measured = measure_evaluation(
+            functions, points[:num_points], NUM_MEASUREMENTS, MAX_DURATION_REPEATED
+        )
         for name, duration in measured.items():
             durations[name][num_points] = duration
         functions = {n: f for n, f in functions.items() if measured[n] <= MAX_DURATION}
@@ -129,17 +140,20 @@ def measure_many_points(functions: dict, points) -> dict[str, dict[int, float]]:
 def compare(coefficients, exponents, points, sparse=False) -> list[TotalTimeResult]:
     """:return: the results of all methods"""
     num_monomials, dim = exponents.shape
-    expression, symbols = get_sympy_expression(coefficients, exponents, digits=17)
     setups = {
         HORNER: partial(setup_horner, coefficients, exponents),
-        SYMPY_EXACT: partial(setup_sympy, expression, symbols),
-        SYMPY_HORNER_EXACT: partial(setup_sympy, expression, symbols, sympy.horner),
         CANONICAL: partial(setup_canonical, coefficients, exponents),
         NUMPY: partial(setup_numpy, coefficients, exponents),
     }
     if dim <= 3:
         setups[NUMPY_POLYNOMIAL] = partial(
             setup_numpy_polynomial, coefficients, exponents
+        )
+    if num_monomials <= MAX_NUM_MONOMIALS_SYMPY:
+        expression, symbols = get_sympy_expression(coefficients, exponents, digits=17)
+        setups[SYMPY_EXACT] = partial(setup_sympy, expression, symbols)
+        setups[SYMPY_HORNER_EXACT] = partial(
+            setup_sympy, expression, symbols, sympy.horner
         )
     functions = {}
 
@@ -150,14 +164,20 @@ def compare(coefficients, exponents, points, sparse=False) -> list[TotalTimeResu
         return time.perf_counter() - start
 
     with tempfile.TemporaryDirectory() as cache:
-        setup_cached = partial(setup_horner_cached, cache, coefficients, exponents)
-        setup_cached()
-        setup_times = measure_all(
-            {**setups, HORNER_CACHED: setup_cached}, measure_setup, NUM_MEASUREMENTS
+        setups[HORNER_CACHED] = partial(
+            setup_horner_cached, cache, coefficients, exponents
         )
+        # the cache is still empty: includes the factorisation and the compilation
+        compilation = measure_setup(HORNER_CACHED, setups[HORNER_CACHED])
+        if compilation > MAX_DURATION_REPEATED_SETUP:
+            del setups[HORNER]
+        setup_times = measure_all(
+            setups, measure_setup, NUM_MEASUREMENTS, MAX_DURATION_REPEATED_SETUP
+        )
+    setup_times[HORNER] = min(compilation, setup_times.get(HORNER, compilation))
 
-    # the results do not depend on whether the setup has been cached
-    del functions[HORNER_CACHED]
+    # the evaluation does not depend on whether the setup has been cached
+    functions[HORNER] = functions.pop(HORNER_CACHED)
 
     test_points = points[:NUM_SINGLE_POINTS]
     expected = functions[HORNER](test_points)
@@ -190,7 +210,8 @@ def main():
             -MAX_INP_MAGNITUDE, MAX_INP_MAGNITUDE, (max(NUMS_POINTS), dim)
         )
         for num_monomials in NUMS_MONOMIALS:
-            degree = SPARSE_DEGREE if sparse else get_dense_degree(dim, num_monomials)
+            max_density = MAX_DENSITY_SPARSE if sparse else MAX_DENSITY
+            degree = get_degree(dim, num_monomials, max_density)
             for _ in range(NUM_POLYNOMIALS):
                 polynomial = rnd_polynomial(dim, num_monomials, degree)
                 results += compare(*polynomial, points, sparse)
