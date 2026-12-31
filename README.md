@@ -61,6 +61,13 @@ pip install "multivar_horner[numba]"
 Already have a polynomial in another library?
 [Convert it from SymPy, NumPy or scikit-learn](https://multivar-horner.readthedocs.io/en/latest/conversions.html) in a few lines.
 
+## Numerical error
+
+<img src="https://raw.githubusercontent.com/jannikmi/multivar_horner/master/docs/_static/num_err_growth.png" width="560" alt="Median relative numerical error of random polynomials by number of coefficients, on logarithmic axes: the error of the canonical form grows from about 1e-16 to 1e-14, the error of the Horner factorisation stays below 3e-16.">
+
+The larger the polynomial, the more accurate is the Horner factorisation compared to the canonical form (the plain sum of all monomials).
+Other Horner schemes have a similar advantage, see the [benchmarks](https://multivar-horner.readthedocs.io/en/latest/comparison.html#numerical-error).
+
 ## Compared to SymPy and NumPy
 
 When evaluating many points at once, `multivar_horner` is usually faster than SymPy and NumPy
