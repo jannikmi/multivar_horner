@@ -212,6 +212,17 @@ def get_package_commit() -> str:
 
 
 def get_cpu_name() -> str:
+    if platform.system() == "Windows":
+        import winreg
+
+        try:
+            with winreg.OpenKey(
+                winreg.HKEY_LOCAL_MACHINE,
+                r"HARDWARE\DESCRIPTION\System\CentralProcessor\0",
+            ) as key:
+                return winreg.QueryValueEx(key, "ProcessorNameString")[0].strip()
+        except OSError:
+            return platform.processor() or platform.machine()
     try:
         with open("/proc/cpuinfo") as f:
             return re.search(r"model name\s*:\s*(.*)", f.read()).group(1)

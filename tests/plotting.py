@@ -1,7 +1,6 @@
 import os
 import pickle
 import time
-import timeit
 from pathlib import Path
 
 import matplotlib.pyplot as plt
@@ -9,17 +8,13 @@ import numpy as np
 import pandas as pd
 import seaborn as sns
 from matplotlib.colors import ListedColormap
-from matplotlib.patches import Patch, Rectangle
+from matplotlib.patches import Patch
 from matplotlib.ticker import NullFormatter
 from scipy.special import binom
 
-from multivar_horner import HornerMultivarPolynomial, MultivarPolynomial
-from multivar_horner.classes.abstract_poly import AbstractPolynomial
 from tests.helpers import (
     NumericalResult,
     interpolate_durations,
-    rnd_input_list,
-    rnd_settings_list,
 )
 from tests.references import (
     NUMPY,
@@ -35,12 +30,9 @@ from tests.settings import (
     DIM_RANGE,
     DOCS_FIGURE_DIR,
     EXPORT_RESOLUTION,
-    NR_SAMPLES_SPEED_TEST,
     NUMERICAL_COMPARISON_PICKLE,
     PLOTTING_DIR,
-    SHOW_PLOTS,
     SPEED_COMPARISON_PICKLE,
-    SPEED_RUN_PICKLE,
     TEST_RESULTS_PICKLE,
     TIME_TO_FIRST_RESULT_PICKLE,
 )
@@ -102,63 +94,6 @@ def export_plot(fig, plot_title, docs_figure=None, dpi=EXPORT_RESOLUTION):
     plt.clf()  # clear last figure
 
 
-poly_settings_list = []
-input_list = []
-poly_class_instances: list[AbstractPolynomial] = []
-
-
-def setup_time_fct(poly_class):
-    # store instances globally to directly use them for eval time test
-    global poly_class_instances
-
-    poly_class_instances = []
-    for settings in poly_settings_list:
-        poly_class_instances.append(poly_class(*settings))
-
-
-def eval_time_fct():
-    for instance, input in zip(poly_class_instances, input_list):
-        instance.eval(input)
-
-
-def test_setup_time_naive():
-    setup_time_fct(MultivarPolynomial)
-
-
-def test_setup_time_horner():
-    setup_time_fct(HornerMultivarPolynomial)
-
-
-def get_avg_num_ops():
-    num_ops = 0
-    for instance in poly_class_instances:
-        num_ops += instance.num_ops
-
-    avg_num_ops = round(num_ops / len(poly_class_instances))
-    return avg_num_ops
-
-
-def time_preprocess(time, time_fmt="{:.2e}"):
-    # valid_digits = 4
-    # zero_digits = abs(min(0, int(log10(time))))
-    # digits_to_print = zero_digits + valid_digits
-    return time_fmt.format(time)
-
-
-def difference(quantity1, quantity):
-    speedup = round((quantity / quantity1 - 1), 1)
-    if speedup < 0:
-        speedup = round((quantity1 / quantity - 1), 1)
-        if speedup > 10.0:
-            speedup = round(speedup)
-
-        return str(speedup) + " x less"
-    else:
-        if speedup > 10.0:
-            speedup = round(speedup)
-        return str(speedup) + " x more"
-
-
 def compute_lucrativity(setup_horner, setup_naive, eval_horner, eval_naive):
     benefit_eval = eval_naive - eval_horner
     loss_setup = setup_horner - setup_naive
@@ -166,257 +101,51 @@ def compute_lucrativity(setup_horner, setup_naive, eval_horner, eval_naive):
     return round(loss_setup / benefit_eval)
 
 
-attr_name_setup_time_naive = "setup_time_naive"
-attr_name_eval_time_naive = "eval_time_naive"
-attr_name_num_ops_naive = "num_ops_naive"
-attr_name_setup_time_horner = "setup_time_horner"
-attr_name_eval_time_horner = "eval_time_horner"
-attr_name_num_ops_horner = "num_ops_horner"
-attr_name_num_coeff = "num_coeffs"
-
-
-def speed_test_run(dim, degree, nr_samples, template):
-    global poly_settings_list, input_list
-
-    # TODO take times
-
-    poly_settings_list = rnd_settings_list(nr_samples, dim, degree)
-    input_list = rnd_input_list(nr_samples, dim, max_abs_val=1.0)
-
-    setup_time_naive = timeit.timeit(
-        "test_setup_time_naive()", globals=globals(), number=1
+def plot_speed_results(data: pd.DataFrame, methods, num_points: int) -> None:
+    """Compare the cost per point after setup, without mixing single and batch calls."""
+    dims = sorted(data["dim"].unique())
+    sizes = sorted(data["size"].unique())
+    fig, axes = plt.subplots(
+        len(dims),
+        2,
+        sharex=True,
+        sharey="col",
+        squeeze=False,
+        figsize=(9, 5.6),
+        layout="constrained",
     )
-    setup_time_naive = setup_time_naive / NR_SAMPLES_SPEED_TEST  # = avg. per sample
-
-    # poly_class_instances is not populated with the naive polynomial class instances
-    # print(poly_class_instances[0])
-    num_ops_naive = get_avg_num_ops()
-
-    eval_time_naive = timeit.timeit("eval_time_fct()", globals=globals(), number=1)
-    eval_time_naive = eval_time_naive / NR_SAMPLES_SPEED_TEST  # = avg. per sample
-
-    setup_time_horner = timeit.timeit(
-        "test_setup_time_horner()", globals=globals(), number=1
-    )
-    setup_time_horner = setup_time_horner / NR_SAMPLES_SPEED_TEST  # = avg. per sample
-
-    # poly_class_instances is not populated with the horner polynomial class instances
-    # print(poly_class_instances[0])
-    num_ops_horner = get_avg_num_ops()
-
-    eval_time_horner = timeit.timeit("eval_time_fct()", globals=globals(), number=1)
-    eval_time_horner = eval_time_horner / NR_SAMPLES_SPEED_TEST  # = avg. per sample
-
-    setup_delta = difference(setup_time_naive, setup_time_horner)
-    eval_delta = difference(eval_time_naive, eval_time_horner)
-    ops_delta = difference(num_ops_naive, num_ops_horner)
-    lucrative_after = compute_lucrativity(
-        setup_time_horner, setup_time_naive, eval_time_horner, eval_time_naive
-    )
-    if lucrative_after < 0:
-        lucrative_after = "-"  # never lucrative
-
-    entries = [
-        str(dim),
-        str(degree),
-        time_preprocess(setup_time_naive),
-        time_preprocess(setup_time_horner),
-        str(setup_delta),
-        time_preprocess(eval_time_naive),
-        time_preprocess(eval_time_horner),
-        str(eval_delta),
-        str(num_ops_naive),
-        str(num_ops_horner),
-        ops_delta,
-        str(lucrative_after),
+    styles = [
+        ("#946000", "o--"),
+        ("#186ca7", "s-."),
+        (METHOD_PALETTE["multivar_horner"], "^-"),
     ]
-    print(template.format(*entries))
+    for dim, row in zip(dims, axes):
+        for ax, column in zip(row, ["single", "batch"]):
+            for method, (colour, style) in zip(methods, styles):
+                selected = data[(data["dim"] == dim) & (data["method"] == method)]
+                ax.loglog(
+                    selected["size"],
+                    selected[column] * 1e6,
+                    style,
+                    color=colour,
+                    label=method,
+                    markersize=5,
+                )
+            ax.grid(axis="y", color="0.87")
+            ax.set_xticks(sizes, [f"{n:,}" for n in sizes])
+            ax.xaxis.set_minor_formatter(NullFormatter())
+        row[0].set_ylabel(f"{dim} variables\nµs per point")
 
-    result = {
-        attr_name_setup_time_naive: setup_time_naive,
-        attr_name_eval_time_naive: eval_time_naive,
-        attr_name_num_ops_naive: num_ops_naive,
-        attr_name_setup_time_horner: setup_time_horner,
-        attr_name_eval_time_horner: eval_time_horner,
-        attr_name_num_ops_horner: num_ops_horner,
-        # attr_name_num_coeff: num_coeffs, # TODO
-    }
-    return result
-
-
-# TODO
-def run_speed_benchmark():
-    if os.path.isfile(SPEED_RUN_PICKLE):
-        print(
-            f"result file {SPEED_RUN_PICKLE} is already present. skipping data generation."
-        )
-        return
-
-    # this also fulfills the purpose of testing the robustness of the code
-    # (many random polygons are being created and evaluated)
-
-    print("\nSpeed test:")
-    print(f"testing {NR_SAMPLES_SPEED_TEST} evenly distributed random polynomials")
-    print("average timings per polynomial:\n")
-
-    print(
-        " {:11s}  |  {:38s} |  {:35s} |  {:35s} | {:20s}".format(
-            "parameters",
-            "setup time (s)",
-            "eval time (s)",
-            "# operations",
-            "lucrative after ",
-        )
+    axes[0, 0].set_title("One point per call")
+    axes[0, 1].set_title(f"{num_points:,} points per call")
+    for ax in axes[-1]:
+        ax.set_xlabel("Number of monomials")
+    fig.legend(
+        *axes[0, 0].get_legend_handles_labels(), loc="outside upper center", ncol=3
     )
-    template = (
-        "{0:3s} | {1:7s} | {2:10s} | {3:10s} | {4:13s} | {5:10s} | {6:10s} | {7:10s} | {8:10s} | "
-        "{9:10s} | {10:10s} | {11:10s}"
+    export_plot(
+        fig, "backend comparison", docs_figure="backend_comparison.png", dpi=180
     )
-
-    print(
-        template.format(
-            "dim",
-            "max_deg",
-            "canonical",
-            "horner",
-            "delta",
-            "canonical",
-            "horner",
-            "delta",
-            "canonical",
-            "horner",
-            "delta",
-            "   # evals",
-        )
-    )
-    print("=" * 160)
-
-    all_results = []
-
-    for dim in DIM_RANGE:
-        dim_run_results = []
-        for maximal_degree in DEGREE_RANGE:
-            result_single_run = speed_test_run(
-                dim, maximal_degree, NR_SAMPLES_SPEED_TEST, template
-            )
-            dim_run_results.append(result_single_run)
-
-        print()  # empty line
-        # dim_run_results = list(zip(dim_run_results))
-        all_results.append(dim_run_results)
-
-    print("writing results to file:", SPEED_RUN_PICKLE)
-    with open(SPEED_RUN_PICKLE, "wb") as f:
-        pickle.dump(all_results, f)
-    print("...done.\n")
-
-
-def plot_speed_results():
-    def extract_data(results, data_idx):
-        data = []
-        for dim_run_res in results:
-            y_naive = []
-            y_horner = []
-            for degree_run_res in dim_run_res:
-                y_naive.append(degree_run_res[0][data_idx])
-                y_horner.append(degree_run_res[1][data_idx])
-
-            data.append((y_naive, y_horner))
-
-        return data
-
-    def extract_data_diff(results, data_idx):
-        data = []
-        for dim_run_res in results:
-            y_diff = []
-            for degree_run_res in dim_run_res:
-                y1 = degree_run_res[0][data_idx]
-                y2 = degree_run_res[1][data_idx]
-                y_diff.append(y1 - y2)
-
-            data.append(y_diff)
-
-        return data
-
-    def extract_data_abs_horner(results, data_idx):
-        data = []
-        for dim_run_res in results:
-            y_abs_horner = []
-            for degree_run_res in dim_run_res:
-                y = degree_run_res[1][data_idx]
-                y_abs_horner.append(y)
-
-            data.append(y_abs_horner)
-
-        return data
-
-    print(f'importing polynomial from file "{SPEED_RUN_PICKLE}"')
-    with open(SPEED_RUN_PICKLE, "rb") as f:
-        all_results = pickle.load(f)
-
-    print("plotting now...")
-
-    # labels = ['avg. setup time increase / s', 'avg. evaluation time reduction / s', 'avg. #operations reduction']
-    labels = ["time [s]", "time [s]", "avg. #operations reduction"]
-    file_names = ["setup_time_increase", "eval_time_decrease", "num_ops_decrease"]
-
-    # equal "spaced" colors
-    # color_idx = np.linspace(0, 1, MAX_DIMENSION)
-    # cm = plt.cm.gist_rainbow
-    # use_logarithmic = [True, True, False]
-
-    for run_idx in range(3):
-        print(run_idx, file_names[run_idx])
-
-        label = labels[run_idx]
-
-        fig, _ = plt.subplots()
-
-        obj_handles = []
-        extra = Rectangle(
-            (0, 0), 1, 1, fc="w", fill=False, edgecolor="none", linewidth=0
-        )
-        obj_handles.append(extra)
-
-        # data = extract_data(all_results, run_idx)
-        data = extract_data_diff(all_results, run_idx)
-        plt.plot([], [], " ", label="dimension")
-        for dim, dim_run_data in zip(reversed(DIM_RANGE), reversed(data)):
-            # y_naive, y_horner = dim_run_data
-
-            # plt.plot(x, y, color=c, alpha=alpha, **kwargs)
-            # c = cm(color_idx[dim - 1])
-            # TODO own plot setting for each, operations save log...
-            plt.plot(
-                DEGREE_RANGE,
-                dim_run_data,
-                "x:",
-                # color=c,
-                label=str(dim),
-                linewidth=3,
-                markersize=15,
-                markeredgewidth=2.5,
-            )
-            # plt.semilogy(DEGREE_RANGE, dim_run_data, 'x:', color=c, label=str(dim), linewidth=3, markersize=15,
-            #              markeredgewidth=2.5)
-            # plt.semilogy(DEGREE_RANGE, y_horner, color=c)
-            # plt.semilogy(DEGREE_RANGE, y_naive, 'o--', color=c)
-
-        # plt.semilogy(t, np.exp(-t / 5.0))
-        plt.xticks(DEGREE_RANGE)
-        plt.xlabel("polynomial maximal_degree")
-        plt.ylabel(label)
-        # plt.title(label)
-        plt.legend()
-        plt.grid(True)
-
-        export_plot(fig, file_names[run_idx])
-        if SHOW_PLOTS:
-            plt.show()
-
-    # TODO plot relative time improvement, but relative to naive not horner!
-
-    print("...done.")
 
 
 def extract_numerical_error_horner(result: NumericalResult):
@@ -1074,17 +803,7 @@ def plot_fastest_methods():
 
 
 if __name__ == "__main__":
-    # TODO plot "lucrative after"
-
     sns.set_context("paper")
-    # plt.rcParams.update({'font.size': 35})
-
-    # TODO do not average results. measure time of a single polynomial.
-    # TODO plot with seaborn in the same fashion as numerical test
-    # TODO make num tested polynomials dependent on parameters (size, time) (faster runs are more noisy)
-    # run_speed_benchmark()  # generate speed test data
-    # TODO include plots in documentation
-    # plot_speed_results()  # create plots with speed test data
 
     plot_numerical_error()  # create plots with numerical test data
     plot_numerical_comparison()
