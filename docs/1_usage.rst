@@ -449,6 +449,9 @@ the cached files are being stored in the cache directory of the current user:
 
 If this directory is not writable, a temporary directory is being used, which is deleted when the process ends.
 The instructions then have to be compiled again by every process.
+On Windows, this temporary directory and the compiled libraries in it can be left behind, since Windows does not delete
+loaded libraries. It is safe to delete such directories (``multivar_horner-*`` in ``%TEMP%``) once the process has ended.
+Set another directory as described below to avoid this.
 
 Set the environment variable ``MULTIVAR_HORNER_CACHE_DIR`` to use another directory.
 Use an absolute path, since relative ones depend on the current working directory.
