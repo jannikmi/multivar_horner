@@ -258,9 +258,9 @@ The figures of the numerical error and the amount of operations in ``docs/_stati
 Update them before each release if the core code in ``multivar_horner/`` changed since the last release.
 Check that the results described in ``docs/comparison.rst`` still match the figures.
 
-The same applies to the figures and tables of the comparison with SymPy and NumPy.
-``scripts/speed_comparison.py``, ``scripts/density_comparison.py``, ``scripts/numerical_comparison.py``
-and ``scripts/time_to_first_result.py`` describe how to generate them. Check that the summary in the ``README.md`` still matches.
+The same applies to the figures and tables of the comparisons with SymPy and NumPy, and of the C and Numba backends.
+``scripts/speed_comparison.py``, ``scripts/density_comparison.py``, ``scripts/numerical_comparison.py``,
+``scripts/time_to_first_result.py`` and ``scripts/backend_comparison.py`` describe how to generate them. Check that the summary in the ``README.md`` still matches.
 
 
 Paper
