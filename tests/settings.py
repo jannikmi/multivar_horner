@@ -7,7 +7,6 @@ from multivar_horner.constants import FLOAT_DTYPE, UINT_DTYPE
 EXPORT_RESOLUTION = 300  # dpi
 EXPORT_SIZE_X = 19.0  # inch
 EXPORT_SIZE_Y = 11.0  # inch
-SHOW_PLOTS = False
 PLOTTING_DIR = abspath(join(__file__, pardir, "plots"))
 DOCS_FIGURE_DIR = abspath(join(__file__, pardir, pardir, "docs", "_static"))
 
