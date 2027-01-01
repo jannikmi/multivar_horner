@@ -16,6 +16,8 @@ internal:
   Contributed by `dubstefu <https://github.com/dubstefu>`__ in `#249 <https://github.com/jannikmi/multivar_horner/pull/249>`__.
 * Use uv for development and building the package, and tox-uv for isolated test environments.
   Contributed by `dubstefu <https://github.com/dubstefu>`__ in `#236 <https://github.com/jannikmi/multivar_horner/pull/236>`__.
+* Check for duplicate exponent vectors faster when constructing polynomials.
+  Contributed by `dubstefu <https://github.com/dubstefu>`__ in `#255 <https://github.com/jannikmi/multivar_horner/pull/255>`__.
 
 4.1.0 (2026-12-31)
 __________________
