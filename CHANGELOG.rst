@@ -7,6 +7,7 @@ __________
 documentation:
 
 * Compare the speed of the canonical form with both the C and Numba backends of ``HornerMultivarPolynomial``.
+  Contributed by `dubstefu <https://github.com/dubstefu>`__ in `#257 <https://github.com/jannikmi/multivar_horner/pull/257>`__.
 * The documentation uses the Furo theme, which has a dark mode and works better on phones.
 * The comparison with SymPy and NumPy and the conversion of polynomials from other libraries have their own pages.
 
