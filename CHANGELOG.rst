@@ -18,6 +18,9 @@ internal:
   Contributed by `dubstefu <https://github.com/dubstefu>`__ in `#236 <https://github.com/jannikmi/multivar_horner/pull/236>`__.
 * Check for duplicate exponent vectors faster when constructing polynomials.
   Contributed by `dubstefu <https://github.com/dubstefu>`__ in `#255 <https://github.com/jannikmi/multivar_horner/pull/255>`__.
+* On Windows, use recipe evaluation in the temporary fallback cache so that loaded
+  DLLs are not left behind when the process exits.
+  Contributed by `dubstefu <https://github.com/dubstefu>`__.
 
 4.1.0 (2026-12-31)
 __________________

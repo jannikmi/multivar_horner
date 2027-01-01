@@ -16,7 +16,7 @@ from multivar_horner.c_evaluation import (
     get_compiler,
     write_c_file,
 )
-from multivar_horner.cache import get_cache_dir
+from multivar_horner.cache import _can_load_library, get_cache_dir
 from multivar_horner.classes.abstract_poly import AbstractPolynomial
 from multivar_horner.classes.factorisation_data import Factors, Node
 from multivar_horner.classes.factorisation_processing import (
@@ -279,41 +279,41 @@ class HornerMultivarPolynomial(AbstractPolynomial):
         store_numpy_recipe: bool = False,
     ) -> None:
         self._use_c_eval = True
-        if store_c_instr:
-            # force storing a C file
-            self._compile_c_file()
-        if store_numpy_recipe:
-            # force storing the numpy+Numba recipe
+        if store_c_instr or not store_numpy_recipe:
+            path = self.c_file_compiled
+            self._use_c_eval = _can_load_library(path)
+            if store_c_instr:
+                # Explicit storage still requires compilation, even if we cannot load the DLL.
+                self._compile_c_file(path)
+            elif self._use_c_eval:
+                try:
+                    self._compile_c_file(path)
+                except ValueError as exc:
+                    self._print(exc)
+                    self._use_c_eval = False
+
+        if store_numpy_recipe or not self._use_c_eval:
+            # Reuse the factorisation before discarding it, including after forced C storage.
             self._compile_recipes()
 
-        if not (store_c_instr or store_numpy_recipe):
-            # by default use faster C evaluation -> compile C file
-            # if the compilers are not installed this will raise a `ValueError`
-            try:
-                self._compile_c_file()
-            except ValueError as exc:
-                self._print(exc)
-                # if C compilation does not work, use recipe (numpy+Numba based) evaluation as a fallback
-                self._use_c_eval = False
-                self._compile_recipes()
-
-    def _compute_factorisation(self) -> None:
+    def _compute_factorisation(self, *, store: bool = True) -> tuple[Node, Factors]:
         # do not compute the factorisation when it is already present
         try:
-            self.factorisation  # noqa: B018 raises if not computed yet
+            existing = self.factorisation
             self._print("factorisation already exists.")
-            return
+            return existing
         except AttributeError:
             pass
 
         self._print("computing factorisation...")
         tree = self.find_factorisation(self.exponents)
         factors = collect_factors(tree)
-        self.factorisation = (tree, factors)
+        if store:
+            self.factorisation = (tree, factors)
         if hasattr(self, "_recipe"):
             # the recipe may belong to a different factorisation, e.g. if it has been cached by another version
             # -> keep the properties required for its evaluation
-            return
+            return tree, factors
         self._root_value_idx = get_root_address(tree)
         # NOTE: only the factors appearing in the factorisation require an address
         # (e.g. the polynomial must not actually depend on all variables)
@@ -322,6 +322,7 @@ class HornerMultivarPolynomial(AbstractPolynomial):
             + len(factors.scalar_factors)
             + len(factors.monomial_factors)
         )
+        return tree, factors
 
     @property
     def factorisation_tree(self) -> Node:
@@ -390,9 +391,9 @@ class HornerMultivarPolynomial(AbstractPolynomial):
         except ValueError:
             self._print("recipe does not exist yet.")
 
-        # for compiling the recipes the factorisation must be computed first
-        self._compute_factorisation()
-        tree, factors = self.factorisation
+        # A recipe can be compiled lazily, e.g. after unpickling. Keep its tree local
+        # rather than storing and then deleting it during another thread's evaluation.
+        tree, factors = self._compute_factorisation(store=self.keep_tree)
         # the values of the factors are being stored after the coefficients
         addresses = assign_addresses(factors, first_address=self.num_monomials)
         copy_recipe, scalar_recipe, monomial_recipe = compile_factors(
@@ -556,17 +557,21 @@ class HornerMultivarPolynomial(AbstractPolynomial):
         """
         if hasattr(self, "_c_eval_fct"):
             return
-        if not self.c_file_compiled.exists():
-            self._compile_c_file()
+        # The cache may have changed since construction, e.g. after unpickling.
+        path = self.c_file_compiled
+        if not _can_load_library(path):
+            raise ValueError("cannot load a DLL from the temporary cache on Windows")
+        if not path.exists():
+            self._compile_c_file(path)
         try:
-            self._load_c_functions()
+            self._load_c_functions(path)
         except OSError as exc:
             # e.g. the file system does not allow executing files (`noexec`),
             # or the library has been compiled for another C standard library
             raise ValueError(f"loading the compiled C file failed: {exc}") from exc
 
-    def _load_c_functions(self) -> None:
-        cdll = ctypes.CDLL(str(self.c_file_compiled))
+    def _load_c_functions(self, path: Path) -> None:
+        cdll = ctypes.CDLL(str(path))
         fct = getattr(cdll, c_evaluation.EVAL_FCT)
         fct.argtypes = (self._ctype_x, self._ctype_coeff)
         fct.restype = c_evaluation.C_TYPE_DOUBLE
@@ -576,8 +581,8 @@ class HornerMultivarPolynomial(AbstractPolynomial):
         fct_many.argtypes = (ctypes.c_void_p,) * 4 + (ctypes.c_size_t,) * 2
         fct_many.restype = None
 
-        self._c_eval_fct = fct
         self._c_eval_many_fct = fct_many
+        self._c_eval_fct = fct
 
     @property
     def _eval_fct(self) -> Callable:
@@ -585,13 +590,13 @@ class HornerMultivarPolynomial(AbstractPolynomial):
         try:
             return self._c_eval_fct
         except AttributeError:
-            self._load_c_functions()
+            self._ensure_compiled()
         return self._c_eval_fct
 
     @property
     def _eval_many_fct(self) -> Callable:
         if not hasattr(self, "_c_eval_many_fct"):
-            self._load_c_functions()
+            self._ensure_compiled()
         return self._c_eval_many_fct
 
     def _eval_c(self, x: np.ndarray) -> float | np.ndarray:
@@ -690,8 +695,9 @@ class HornerMultivarPolynomial(AbstractPolynomial):
             instr = c_file.read()
         return instr
 
-    def _compile_c_file(self) -> None:
-        path_out = self.c_file_compiled
+    def _compile_c_file(self, path_out: Path | None = None) -> None:
+        if path_out is None:
+            path_out = self.c_file_compiled
         # NOTE: do not look up the cache directory again
         path_in = path_out.with_name(self._get_c_file_name())
         if path_out.exists():

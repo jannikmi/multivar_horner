@@ -449,6 +449,9 @@ the cached files are being stored in the cache directory of the current user:
 
 If this directory is not writable, a temporary directory is being used, which is deleted when the process ends.
 The instructions then have to be compiled again by every process.
+On Windows a loaded DLL would prevent this cleanup. In this temporary directory
+the package therefore uses the slower recipe evaluation. ``store_c_instr=True``
+still compiles the C instructions, but the DLL is not loaded.
 
 Set the environment variable ``MULTIVAR_HORNER_CACHE_DIR`` to use another directory.
 Use an absolute path, since relative ones depend on the current working directory.

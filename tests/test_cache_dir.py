@@ -162,6 +162,60 @@ def test_deleted_temporary_directory_is_replaced(temporary_dir):
     assert get_cache_dir() != temporary_dir
 
 
+def test_temporary_cache_is_deleted_after_evaluation(tmp_path):
+    # The parent can check cleanup only after the interpreter has exited.
+    script = """
+import os
+import pickle
+import sys
+import numpy as np
+from multivar_horner import HornerMultivarPolynomial
+from multivar_horner.cache import CACHE_DIR_ENV, get_cache_dir
+
+directory = get_cache_dir()
+args = ([2., 3.], [[0], [2]])
+p = HornerMultivarPolynomial(*args, rectify_input=True)
+assert p(np.array([4.])) == 50.
+assert p._use_c_eval == (sys.platform != "win32")
+assert p.c_file_compiled.exists() == p._use_c_eval
+
+# Use different exponents so that no recipe is cached for the forced case.
+forced = HornerMultivarPolynomial([2., 3.], [[0], [3]], store_c_instr=True)
+assert forced.c_file_compiled.is_file()
+assert np.array_equal(forced(np.array([[0.], [4.]])), [2., 194.])
+assert not hasattr(forced, "factorisation")
+
+os.environ[CACHE_DIR_ENV] = sys.argv[1]
+explicit = HornerMultivarPolynomial([2., 3.], [[0], [1]])
+assert explicit(np.array([4.])) == 14.
+assert explicit._use_c_eval
+if sys.platform == "win32":
+    del os.environ[CACHE_DIR_ENV]
+    loaded = pickle.loads(pickle.dumps(explicit))
+    assert loaded(np.array([4.])) == 14.
+    assert not hasattr(loaded, "factorisation")
+print(directory)
+"""
+    file = tmp_path / "file"
+    file.touch()
+    env = dict(
+        os.environ,
+        HOME=str(file),
+        XDG_CACHE_HOME=str(file),
+        LOCALAPPDATA=str(file),
+        TMPDIR=str(tmp_path),
+    )
+    env.pop(CACHE_DIR_ENV, None)
+    explicit = tmp_path / "multivar_horner-explicit"
+    output = subprocess.check_output(
+        [sys.executable, "-c", script, str(explicit)], env=env, text=True
+    )
+    directory = Path(output.strip())
+    assert directory.parent == tmp_path
+    assert not directory.exists()
+    assert explicit.is_dir()
+
+
 @pytest.mark.skipif(not hasattr(os, "fork"), reason="requires fork()")
 def test_forked_process_keeps_directory_of_parent(tmp_path):
     # use another process, since pytest must not be forked

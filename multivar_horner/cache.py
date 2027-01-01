@@ -67,6 +67,14 @@ def _get_temporary_cache_dir() -> Path:
     return _temporary_dirs.setdefault(pid, (path, path.lstat().st_uid))[0]
 
 
+def _can_load_library(path: Path) -> bool:
+    # Windows keeps a loaded DLL locked past the directory finalizer.
+    if sys.platform != "win32" or not _temporary_dirs:
+        return True
+    entry = _temporary_dirs.get(os.getpid())
+    return entry is None or path.parent != entry[0]
+
+
 def get_cache_dir() -> Path:
     """
     NOTE: the directory is not being remembered, because it could be deleted at any time
