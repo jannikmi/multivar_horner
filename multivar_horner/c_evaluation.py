@@ -206,4 +206,11 @@ def compile_c_file(compiler: str, path_in: Path, path_out: Path) -> None:
             raise ValueError(f"C compilation failed: {exc.stderr}") from exc
         if not temporary_output.exists():
             raise ValueError(f"expected compiled file missing: {temporary_output}")
-        temporary_output.replace(path_out)
+        # On Windows, replacing a DLL already loaded by another process fails
+        # with PermissionError. rename() reports an existing destination instead.
+        try:
+            temporary_output.rename(path_out)
+        except FileExistsError:
+            # Another compiler published the same cache entry first.
+            if not path_out.is_file():
+                raise
