@@ -22,6 +22,33 @@ def test_evaluation_does_not_modify_the_input(poly):
     assert poly.coefficients.flatten().tolist() == [2.0, 3.0]
 
 
+def test_only_squares_use_multiplication(monkeypatch, tmp_path):
+    monkeypatch.setenv(CACHE_DIR_ENV, str(tmp_path))
+    poly = HornerMultivarPolynomial([1.0], [[1, 2, 3]], store_c_instr=True)
+    source = poly.get_c_instructions()
+    assert "x[1]*x[1]" in source
+    assert source.count("pow(") == 1
+    assert "pow(x[2],3)" in source
+    assert poly.num_ops == 6
+    assert poly._eval_c(np.array([2.0, -3.0, -4.0])) == -1152.0
+
+
+def test_square_special_values(monkeypatch, tmp_path):
+    monkeypatch.setenv(CACHE_DIR_ENV, str(tmp_path))
+    poly = HornerMultivarPolynomial([1.0], [[2]], store_c_instr=True)
+    limits = np.finfo(float)
+    points = np.array(
+        [0.0, -0.0, -1.5, limits.tiny, 2.0**-537, limits.max, np.inf, -np.inf, np.nan]
+    )
+    with np.errstate(over="ignore", under="ignore"):
+        expected = np.square(points)
+    batch = points[:, None]
+    single = np.array([poly._eval_c(point) for point in batch])
+    for result in (single, poly._eval_c(batch)):
+        np.testing.assert_array_equal(result, expected)
+        assert not np.signbit(result[expected == 0]).any()
+
+
 @pytest.mark.parametrize(
     "x",
     [
