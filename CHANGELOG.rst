@@ -4,6 +4,12 @@ Changelog
 Unreleased
 __________
 
+bugfixes:
+
+* Compiling the same polynomial concurrently on Windows no longer fails when another
+  process has already loaded the compiled library.
+  Contributed by `dubstefu <https://github.com/dubstefu>`__ in `#261 <https://github.com/jannikmi/multivar_horner/pull/261>`__.
+
 documentation:
 
 * The documentation uses the Furo theme, which has a dark mode and works better on phones.

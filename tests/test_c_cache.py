@@ -109,6 +109,36 @@ def test_compiler_targets_process_architecture(system, machine, monkeypatch, tmp
     assert output.read_bytes() == b"compiled"
 
 
+def test_another_compiler_has_already_published_and_loaded_the_library(
+    monkeypatch, tmp_path
+):
+    monkeypatch.setenv(CACHE_DIR_ENV, str(tmp_path))
+    args = ([2.0, 3.0], [[0], [2]])
+    x = np.array([4.0])
+    first = HornerMultivarPolynomial(*args, rectify_input=True, store_c_instr=True)
+    assert first(x) == 50.0
+    assert first._use_c_eval
+
+    # A second process passed the cache check before the first one published its library.
+    c_evaluation.compile_c_file(
+        c_evaluation.get_compiler(), first.c_file, first.c_file_compiled
+    )
+    second = HornerMultivarPolynomial(*args, rectify_input=True, store_c_instr=True)
+    assert second(x) == first(x) == 50.0
+    assert second._use_c_eval
+    assert set(tmp_path.iterdir()) == {first.c_file, first.c_file_compiled}
+
+
+def test_directory_in_place_of_library_is_not_a_cache_hit(tmp_path):
+    source = tmp_path / "evaluation.c"
+    source.write_text("int example(void) {return 42;}")
+    output = tmp_path / f"library{c_evaluation.COMPILED_C_ENDING}"
+    output.mkdir()
+    with pytest.raises(OSError):
+        c_evaluation.compile_c_file(c_evaluation.get_compiler(), source, output)
+    assert set(tmp_path.iterdir()) == {source, output}
+
+
 def test_compiler_failure_does_not_publish_partial_library(monkeypatch, tmp_path):
     def fail(cmd, **kwargs):
         from pathlib import Path
