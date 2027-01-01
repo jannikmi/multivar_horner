@@ -1,14 +1,22 @@
 Changelog
 =========
 
-Unreleased
-__________
+4.1.1 (2027-01-01)
+__________________
 
 bugfixes:
 
 * Compiling the same polynomial concurrently on Windows no longer fails when another
   process has already loaded the compiled library.
   Contributed by `dubstefu <https://github.com/dubstefu>`__ in `#261 <https://github.com/jannikmi/multivar_horner/pull/261>`__.
+
+performance:
+
+* C evaluation is faster for polynomials with squares, which are now computed by multiplication instead of calling ``pow()``.
+  Previously cached C instructions are not reused.
+  Contributed by `dubstefu <https://github.com/dubstefu>`__ in `#249 <https://github.com/jannikmi/multivar_horner/pull/249>`__.
+* Constructing polynomials with many coefficients is faster, also with cached instructions: duplicate exponent vectors are found more quickly.
+  Contributed by `dubstefu <https://github.com/dubstefu>`__ in `#255 <https://github.com/jannikmi/multivar_horner/pull/255>`__.
 
 documentation:
 
@@ -21,13 +29,8 @@ internal:
 
 * The cache tests no longer try to delete loaded libraries on Windows.
   Contributed by `dubstefu <https://github.com/dubstefu>`__ in `#258 <https://github.com/jannikmi/multivar_horner/pull/258>`__.
-* The C evaluator computes squares by multiplication instead of calling ``pow()``.
-  Previously cached C instructions are not reused.
-  Contributed by `dubstefu <https://github.com/dubstefu>`__ in `#249 <https://github.com/jannikmi/multivar_horner/pull/249>`__.
 * Use uv for development and building the package, and tox-uv for isolated test environments.
   Contributed by `dubstefu <https://github.com/dubstefu>`__ in `#236 <https://github.com/jannikmi/multivar_horner/pull/236>`__.
-* Check for duplicate exponent vectors faster when constructing polynomials.
-  Contributed by `dubstefu <https://github.com/dubstefu>`__ in `#255 <https://github.com/jannikmi/multivar_horner/pull/255>`__.
 
 4.1.0 (2026-12-31)
 __________________
