@@ -1,0 +1,6 @@
+/* phones: do not break the name of the package in the title of the landing page */
+@media (max-width: 46em) {
+  h1 {
+    font-size: 1.9em;
+  }
+}

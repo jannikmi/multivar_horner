@@ -6,10 +6,14 @@ __________
 
 documentation:
 
+* The documentation uses the Furo theme, which has a dark mode and works better on phones.
 * The comparison with SymPy and NumPy and the conversion of polynomials from other libraries have their own pages.
 
 internal:
 
+* The C evaluator computes squares by multiplication instead of calling ``pow()``.
+  Previously cached C instructions are not reused.
+  Contributed by `dubstefu <https://github.com/dubstefu>`__ in `#249 <https://github.com/jannikmi/multivar_horner/pull/249>`__.
 * Use uv for development and building the package, and tox-uv for isolated test environments.
   Contributed by `dubstefu <https://github.com/dubstefu>`__ in `#236 <https://github.com/jannikmi/multivar_horner/pull/236>`__.
 * Check for duplicate exponent vectors faster when constructing polynomials.

@@ -641,7 +641,7 @@ class HornerMultivarPolynomial(AbstractPolynomial):
     def _get_c_file_name(self, ending: str = ".c") -> str:
         # NOTE: increase the version whenever the generated C functions change,
         # in order to not reuse incompatible cached files
-        return f"eval_poly_v4{self._factorisation_tag}_{hash(self)}{ending}"
+        return f"eval_poly_v5{self._factorisation_tag}_{hash(self)}{ending}"
 
     @property
     def c_file(self) -> Path:

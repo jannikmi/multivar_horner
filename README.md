@@ -1,4 +1,11 @@
-# multivar_horner
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/jannikmi/multivar_horner/master/docs/_static/banner_dark.svg">
+    <img src="https://raw.githubusercontent.com/jannikmi/multivar_horner/master/docs/_static/banner_light.svg" alt="multivar_horner: fast and numerically stable evaluation of multivariate polynomials in Python">
+  </picture>
+</p>
+
+<div align="center">
 
 [![Build status](https://github.com/jannikmi/multivar_horner/actions/workflows/build.yml/badge.svg?branch=master)](https://github.com/jannikmi/multivar_horner/actions?query=branch%3Amaster)
 [![documentation status](https://readthedocs.org/projects/multivar_horner/badge/?version=latest)](https://multivar-horner.readthedocs.io/en/latest/?badge=latest)
@@ -11,7 +18,7 @@
 [![DOI](https://zenodo.org/badge/155578190.svg)](https://zenodo.org/badge/latestdoi/155578190)
 [![Ruff](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/ruff/main/assets/badge/v2.json)](https://github.com/astral-sh/ruff)
 
-Fast and numerically stable evaluation of multivariate polynomials in Python.
+</div>
 
 `multivar_horner` takes the coefficients and exponents of a polynomial in any number of variables and
 rewrites it with a multivariate [Horner scheme ("Horner's method", "Horner's rule")](https://en.wikipedia.org/wiki/Horner%27s_method).
@@ -55,6 +62,13 @@ pip install "multivar_horner[numba]"
 
 Already have a polynomial in another library?
 [Convert it from SymPy, NumPy or scikit-learn](https://multivar-horner.readthedocs.io/en/latest/conversions.html) in a few lines.
+
+## Numerical error
+
+<img src="https://raw.githubusercontent.com/jannikmi/multivar_horner/master/docs/_static/num_err_growth.png" width="560" alt="Median relative numerical error of random polynomials by number of coefficients, on logarithmic axes: the error of the canonical form grows from about 1e-16 to 1e-14, the error of the Horner factorisation stays below 3e-16.">
+
+The larger the polynomial, the more accurate is the Horner factorisation compared to the canonical form (the plain sum of all monomials).
+Other Horner schemes have a similar advantage, see the [benchmarks](https://multivar-horner.readthedocs.io/en/latest/comparison.html#numerical-error).
 
 ## Compared to SymPy and NumPy
 

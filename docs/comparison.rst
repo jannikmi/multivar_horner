@@ -11,11 +11,6 @@ Which method is the fastest for evaluating a multivariate polynomial in Python d
 and the number of points. This page compares ``multivar_horner`` with SymPy and NumPy and explains when to use which.
 How to :ref:`convert existing polynomials <conversions>` is described on a separate page.
 
-.. contents:: On this page
-    :local:
-    :depth: 1
-
-
 .. _which_method:
 
 Which method to use

@@ -102,7 +102,9 @@ def get_factor_instructions(factors: Factors, addresses: Addresses) -> tuple[str
     # NOTE: the scalar factors must be computed first, because the monomial factors depend on them
     for scalar in factors.scalar_factors:
         value = f"x[{scalar.dimension}]"
-        if scalar.exponent > 1:
+        if scalar.exponent == 2:
+            value = f"{value}*{value}"
+        elif scalar.exponent > 2:
             value = f"pow({value},{scalar.exponent})"
         instr += f"{FACTORS}[{addresses[scalar]}] = {value};\n"
         # count exponentiations as exponent-1 multiplications
