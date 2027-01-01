@@ -17,6 +17,8 @@ documentation:
 
 internal:
 
+* The cache tests no longer try to delete loaded libraries on Windows.
+  Contributed by `dubstefu <https://github.com/dubstefu>`__ in `#258 <https://github.com/jannikmi/multivar_horner/pull/258>`__.
 * The C evaluator computes squares by multiplication instead of calling ``pow()``.
   Previously cached C instructions are not reused.
   Contributed by `dubstefu <https://github.com/dubstefu>`__ in `#249 <https://github.com/jannikmi/multivar_horner/pull/249>`__.

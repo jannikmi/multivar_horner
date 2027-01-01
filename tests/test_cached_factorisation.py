@@ -1,6 +1,7 @@
 """the factorisation must be available on demand, independent of the state of the cache"""
 
 import pickle
+import shutil
 
 import numpy as np
 import pytest
@@ -20,15 +21,14 @@ pytestmark = pytest.mark.parametrize(
 
 
 @pytest.fixture(params=["c", "c_source", "recipe", "recipe_fallback"])
-def build(request, monkeypatch, tmp_path):
+def build(request, monkeypatch, tmp_path_factory):
     """constructs polynomials with an initially empty cache"""
-    cache = tmp_path / "cache"
-    cache.mkdir()
+    cache = tmp_path_factory.mktemp("cache")
     monkeypatch.setenv(CACHE_DIR_ENV, str(cache))
     backend = request.param
     if backend == "recipe_fallback":
         # no compiler available
-        monkeypatch.setenv("PATH", str(tmp_path))
+        monkeypatch.setenv("PATH", str(cache))
 
     def construct(poly_class, **kwargs):
         poly = poly_class(
@@ -39,9 +39,13 @@ def build(request, monkeypatch, tmp_path):
         else:
             assert poly.recipe_file.exists() and not poly.c_file_compiled.exists()
         if backend == "c_source":
-            # only the C source remains cached
-            poly._eval_fct  # noqa: B018 load the library before deleting it
-            poly.c_file_compiled.unlink()
+            # Windows cannot unlink a loaded library. Keep this instance usable
+            # and give the next constructor only the source, not the library.
+            poly._eval_fct  # noqa: B018 load the library before switching caches
+            source_only = tmp_path_factory.mktemp("source-only")
+            shutil.copy(poly.c_file, source_only)
+            monkeypatch.setenv(CACHE_DIR_ENV, str(source_only))
+            assert list(source_only.iterdir()) == [poly.c_file]
         return poly
 
     return construct
