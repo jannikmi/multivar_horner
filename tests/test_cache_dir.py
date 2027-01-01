@@ -149,6 +149,9 @@ def test_incomplete_recipes_are_never_visible(monkeypatch, tmp_path):
 
 @pytest.fixture
 def temporary_dir(home, monkeypatch):
+    # An earlier fallback can still have a library loaded from the process's
+    # temporary directory. Delete only a directory created by this test.
+    monkeypatch.setattr(cache, "_temporary_dirs", {})
     monkeypatch.setattr(cache.os, "access", lambda *args: False)
     return get_cache_dir()
 
