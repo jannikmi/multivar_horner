@@ -19,10 +19,6 @@ DIM_RANGE = list(range(1, MAX_DIMENSION + 1))
 MAX_DEGREE = 6
 DEGREE_RANGE = list(range(1, MAX_DEGREE + 1))
 
-# speed tests
-NR_SAMPLES_SPEED_TEST = 100
-SPEED_RUN_PICKLE = "speed_results.pickle"
-
 # polynomials for every dimension and degree in the comparison with SymPy and NumPy
 NR_POLYNOMIALS_SPEED_COMPARISON = 2
 SPEED_COMPARISON_PICKLE = "speed_comparison.pickle"

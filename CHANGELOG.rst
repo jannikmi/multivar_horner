@@ -12,6 +12,7 @@ bugfixes:
 
 documentation:
 
+* Compare the speed of the canonical form with both the C and Numba backends of ``HornerMultivarPolynomial``.
 * The documentation uses the Furo theme, which has a dark mode and works better on phones.
 * The comparison with SymPy and NumPy and the conversion of polynomials from other libraries have their own pages.
 
