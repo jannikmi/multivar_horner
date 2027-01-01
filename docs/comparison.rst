@@ -42,7 +42,7 @@ The limits are approximate and depend on the machine and the polynomial. They as
     ``numpy.polynomial`` is faster for dense polynomials with up to three variables, and up to at least about 50,000 points
   * less than about 5000 points one at a time: ``MultivarPolynomial`` with Numba installed.
     Without Numba it is about 20 to 40 times slower: use plain NumPy instead.
-    ``numpy.polynomial`` is faster for polynomials with up to three variables and more than about 500 to 1500 coefficients
+    ``numpy.polynomial`` is faster for polynomials with up to three variables and more than about 400 to 1500 coefficients
 
 * polynomials in a single variable: ``numpy.polynomial`` is usually sufficient
 
@@ -93,10 +93,10 @@ The figures show the fastest of several measurements for every polynomial.
     time for evaluating randomly generated polynomials at a single point and at 10,000 points at once.
 
 
-* **Many points:** ``HornerMultivarPolynomial`` is the fastest for all polynomials with more than 111 coefficients.
+* **Many points:** ``HornerMultivarPolynomial`` is the fastest for all polynomials with more than 39 coefficients.
   For smaller ones ``sympy.horner()`` or ``numpy.polynomial`` are faster in some cases.
 * **Single points:** calling the compiled function takes at least about 1 microsecond,
-  and less than 3 microseconds for all polynomials with up to 1000 coefficients.
+  and less than 2 microseconds for all polynomials with up to 1000 coefficients.
   The functions created by SymPy are hence faster for small polynomials.
   ``HornerMultivarPolynomial`` is faster than ``sympy.lambdify()`` for more than about 100 coefficients,
   and faster than the combination with ``sympy.horner()`` for more than about 200.
@@ -108,7 +108,7 @@ The figures show the fastest of several measurements for every polynomial.
     The NumPy functions require almost no setup.
 
 
-The setup includes compiling C code and takes at least about 40 milliseconds, which is slower than with SymPy for small polynomials.
+The setup includes compiling C code and takes at least about 30 milliseconds, which is slower than with SymPy for small polynomials.
 It is faster than ``sympy.horner()`` for more than about 40 coefficients,
 and similar to or faster than ``sympy.lambdify()`` alone for more than about 100.
 
@@ -166,10 +166,10 @@ and the sparse ones at most 5%.
     setup and evaluation of dense random polynomials with three variables.
 
 
-* **First use:** the first result of ``HornerMultivarPolynomial`` takes about 50 milliseconds for small polynomials,
-  0.25 to 0.35 seconds for 500 coefficients and 9 to 14 seconds for 15,000, mostly for compiling the C code.
-* **Later uses:** with :ref:`cached instructions <caching>` it takes about 1 millisecond for up to 500 coefficients,
-  and 14 to 19 milliseconds for 15,000. Loading the compiled code in a new process adds about 0.5 milliseconds, measured for up to 500 coefficients.
+* **First use:** the first result of ``HornerMultivarPolynomial`` takes about 30 to 50 milliseconds for small polynomials,
+  0.2 to 0.26 seconds for 500 coefficients and 7 to 10 seconds for 15,000, mostly for compiling the C code.
+* **Later uses:** with :ref:`cached instructions <caching>` it takes less than 1 millisecond for up to 500 coefficients,
+  and 2.5 to 3.5 milliseconds for 15,000. Loading the compiled code in a new process adds about 0.5 milliseconds, measured for up to 500 coefficients.
 
 
 .. figure:: _static/fastest_method.png
@@ -190,29 +190,29 @@ and the sparse ones at most 5%.
       - later uses
     * - 3 variables, dense, at least 15 coefficients
       - all at once
-      - 60,000 to 250,000
-      - 250 to 12,000
+      - 55,000 to 220,000
+      - 50 to 7000
     * - 3 variables, sparse, at least 15 coefficients
       - all at once
-      - 18,000 to 60,000
-      - 70 to 1600
+      - 19,000 to 59,000
+      - 30 to 1300
     * - 5 variables, dense, at least 150 coefficients
       - all at once
-      - 19,000 to 27,000
-      - 70 to 500
+      - 20,000 to 31,000
+      - 30 to 410
     * - 3 variables, dense, at least 500 coefficients
       - one at a time
-      - 10,000 to 120,000
-      - 40 to 180
+      - 10,000 to 110,000
+      - 13 to 34
     * - 5 variables, dense, at least 500 coefficients
       - one at a time
-      - 6000 to 8000
-      - 4 to 13
+      - 5000 to 7000
+      - 2 to 12
 
 * **Large polynomials:** cached instructions pay off after fewer points the larger the polynomial is,
   except for single points and three variables. The first use does not pay off earlier, because compiling takes longer as well.
-* **Time saved:** for a million points at once ``HornerMultivarPolynomial`` is about 3 to 5 times faster than the best alternative
-  for 150 to 500 coefficients, and 4 to 30 times faster than NumPy and ``numpy.polynomial`` for 1500 to 15,000,
+* **Time saved:** for a million points at once ``HornerMultivarPolynomial`` is about 4 to 5 times faster than the best alternative
+  for 150 to 500 coefficients, and 4 to 35 times faster than NumPy and ``numpy.polynomial`` for 1500 to 15,000,
   including the compilation.
 * **Fewer points:** if all points are evaluated at once, NumPy or ``numpy.polynomial`` are usually the fastest.
   ``numpy.polynomial`` also evaluates the monomials with a coefficient of 0 and hence is slower for larger sparse polynomials.

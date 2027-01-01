@@ -1,6 +1,6 @@
 [project]
 name = "multivar_horner"
-version = "4.1.0"
+version = "4.1.1"
 license = "MIT"
 license-files = ["LICENSE"]
 readme = "README.md"
