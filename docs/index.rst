@@ -20,6 +20,12 @@ which requires fewer operations, and compiles the evaluation to C or with Numba.
 
     pip install multivar_horner
 
+or, including Numba:
+
+.. code-block:: console
+
+    conda install -c conda-forge multivar_horner
+
 .. code-block:: python
 
     from multivar_horner import HornerMultivarPolynomial

@@ -24,6 +24,15 @@ If you don't have a C compiler (``gcc`` or ``cc``) installed you also need to in
     pip install multivar_horner[numba]
 
 
+Installation with conda, from `conda-forge <https://anaconda.org/conda-forge/multivar_horner>`__:
+
+.. code-block:: console
+
+    conda install -c conda-forge multivar_horner
+
+This always includes Numba. A C compiler is still being used if there is one.
+
+
 .. note::
 
     With ``Numba`` installed, the first import of this package takes several seconds, because the just in time compiled functions are being compiled.

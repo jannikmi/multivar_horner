@@ -60,6 +60,12 @@ If none is installed, install Numba as well:
 pip install "multivar_horner[numba]"
 ```
 
+The package on conda-forge always includes Numba:
+
+``` console
+conda install -c conda-forge multivar_horner
+```
+
 Already have a polynomial in another library?
 [Convert it from SymPy, NumPy or scikit-learn](https://multivar-horner.readthedocs.io/en/latest/conversions.html) in a few lines.
 
@@ -112,6 +118,7 @@ Also see:
 - [Documentation](https://multivar-horner.readthedocs.io/en/latest/)
 - [GitHub](https://github.com/jannikmi/multivar_horner)
 - [PyPI](https://pypi.python.org/pypi/multivar_horner/)
+- [conda-forge](https://anaconda.org/conda-forge/multivar_horner)
 - [paper (JOSS)](https://joss.theoj.org/papers/10.21105/joss.02392)
 - [paper (arXiv)](https://arxiv.org/abs/2007.13152)
 

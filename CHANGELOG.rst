@@ -1,6 +1,13 @@
 Changelog
 =========
 
+Unreleased
+__________
+
+documentation:
+
+* The package is available on conda-forge, where it always includes Numba. See the installation instructions.
+
 4.1.1 (2027-01-01)
 __________________
 
