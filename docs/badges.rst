@@ -26,6 +26,10 @@
     :alt: latest version on PyPI
     :target: https://pypi.python.org/pypi/multivar-horner
 
+.. image:: https://img.shields.io/conda/vn/conda-forge/multivar_horner.svg
+    :alt: latest version on conda-forge
+    :target: https://anaconda.org/conda-forge/multivar_horner
+
 .. image:: https://joss.theoj.org/papers/0b514c6894780f3cc81ed88c141631d4/status.svg
     :alt: JOSS status
     :target: https://joss.theoj.org/papers/0b514c6894780f3cc81ed88c141631d4
