@@ -14,6 +14,7 @@
 [![pre-commit](https://img.shields.io/badge/pre--commit-enabled-brightgreen?logo=pre-commit&logoColor=white)](https://github.com/pre-commit/pre-commit)
 [![Total PyPI downloads](https://pepy.tech/badge/multivar-horner)](https://pepy.tech/project/multivar-horner)
 [![latest version on PyPI](https://img.shields.io/pypi/v/multivar_horner.svg)](https://pypi.python.org/pypi/multivar-horner)
+[![latest version on conda-forge](https://img.shields.io/conda/vn/conda-forge/multivar_horner.svg)](https://anaconda.org/conda-forge/multivar_horner)
 [![JOSS status](https://joss.theoj.org/papers/0b514c6894780f3cc81ed88c141631d4/status.svg)](https://joss.theoj.org/papers/0b514c6894780f3cc81ed88c141631d4)
 [![DOI](https://zenodo.org/badge/155578190.svg)](https://zenodo.org/badge/latestdoi/155578190)
 [![Ruff](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/ruff/main/assets/badge/v2.json)](https://github.com/astral-sh/ruff)
@@ -58,6 +59,12 @@ If none is installed, install Numba as well:
 
 ``` console
 pip install "multivar_horner[numba]"
+```
+
+The package on conda-forge always includes Numba:
+
+``` console
+conda install -c conda-forge multivar_horner
 ```
 
 Already have a polynomial in another library?
@@ -112,6 +119,7 @@ Also see:
 - [Documentation](https://multivar-horner.readthedocs.io/en/latest/)
 - [GitHub](https://github.com/jannikmi/multivar_horner)
 - [PyPI](https://pypi.python.org/pypi/multivar_horner/)
+- [conda-forge](https://anaconda.org/conda-forge/multivar_horner)
 - [paper (JOSS)](https://joss.theoj.org/papers/10.21105/joss.02392)
 - [paper (arXiv)](https://arxiv.org/abs/2007.13152)
 
